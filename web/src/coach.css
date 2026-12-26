@@ -16,7 +16,7 @@
   flex-wrap: wrap;
 }
 .coach .gc-day {
-  color: #536583;
+  color: var(--muted);
   margin-bottom: 16px;
   font-size: 13px;
 }
@@ -34,12 +34,12 @@
 }
 .coach small,
 .gc-detail small {
-  color: #5d708c;
+  color: var(--muted);
   font-size: 12px;
 }
 .coach p {
   margin: 8px 0;
-  color: #455777;
+  color: var(--body);
   font-size: 14px;
 }
 .coach h2 {
@@ -49,7 +49,7 @@
 .gc-box,
 .gc-hero,
 .gc-metrics > div {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 20px 22px;
@@ -68,7 +68,7 @@
 .gc-metrics > div {
   padding: 16px 18px;
   font-size: 13px;
-  color: #51617b;
+  color: var(--muted);
 }
 .gc-metrics strong {
   display: block;
@@ -78,21 +78,21 @@
   margin: 2px 0;
 }
 .coach .red {
-  color: #b43544;
+  color: var(--red);
 }
 .coach .green {
-  color: #08765b;
+  color: var(--green);
 }
 .gc-hero {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
   gap: 28px;
   background: linear-gradient(112deg, #eef3ff, #fafcff 70%);
-  border-color: #d5dffc;
+  border-color: var(--border);
   align-items: center;
 }
 .gc-brand {
-  color: #294fc5;
+  color: var(--blue);
   font-weight: 650;
   font-size: 14px;
   margin-bottom: 10px;
@@ -121,8 +121,8 @@
   padding: 11px 15px;
   white-space: normal;
   height: auto;
-  border-color: #dbe4fa;
-  background: white;
+  border-color: var(--border);
+  background: var(--surface);
   box-shadow: 0 2px 5px #25429b08;
 }
 .gc-pair button:hover {
@@ -143,7 +143,7 @@
 }
 .coach summary {
   font-size: 13px;
-  color: #385497;
+  color: var(--blue);
   cursor: pointer;
   margin-top: 8px;
 }
@@ -159,7 +159,7 @@
   padding: 8px 12px;
 }
 .gc-tabs button[aria-pressed="true"] {
-  background: #006e5b;
+  background: #3651ef;
   color: white;
   border-color: #006e5b;
 }
@@ -178,12 +178,12 @@
   text-align: right;
   padding: 10px 12px;
   font-size: 13px;
-  border-bottom: 1px solid #e7edf5;
+  border-bottom: 1px solid var(--border);
 }
 .coach th {
-  background: #f6f8fc;
+  background: var(--subtle);
   font-size: 12px;
-  color: #536380;
+  color: var(--muted);
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -204,8 +204,8 @@
 }
 .gc-tip {
   padding: 11px 14px;
-  background: #eef8f3;
-  color: #294065;
+  background: var(--accent);
+  color: var(--body);
   border-radius: 10px;
   font-size: 14px;
   margin: 10px 0;
@@ -218,7 +218,7 @@
   font-size: 13px;
 }
 .gc-leg.chosen {
-  background: #e6f5f0;
+  background: var(--accent);
   padding-left: 9px;
 }
 .gc-detail textarea {
@@ -229,7 +229,7 @@
 }
 .gc-detail a,
 .gc-box a {
-  color: #2c55c9;
+  color: var(--blue);
   font-weight: 550;
   font-size: 13px;
 }
@@ -282,13 +282,13 @@
   height: auto;
   display: block;
   text-align: left;
-  background: #f8faff;
+  background: var(--subtle);
   padding: 14px;
   white-space: normal;
 }
 .gc-cross button[aria-pressed="true"] {
   border-color: var(--blue);
-  background: #e6f5ef;
+  background: var(--accent);
 }
 .gc-cross strong {
   display: block;

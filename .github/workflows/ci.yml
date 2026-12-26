@@ -1,4 +1,4 @@
-name: Yukiview checks
+name: YukiView checks
 on:
   push:
   pull_request:

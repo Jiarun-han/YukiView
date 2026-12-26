@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import {
   route,
+  dayWindow,
+  query,
+  money,
+  shares,
   base,
   asDate,
   pretty,
@@ -18,7 +22,7 @@ import {
   useWrite,
   type Schema,
 } from "./api";
-import { type Screen, ErrorNote, Empty, Pending, Panel } from "./ui";
+import { SymbolTag, type Screen, ErrorNote, Empty, Pending, Panel } from "./ui";
 import "./review.css";
 export function Opportunities({ p, params }: Screen) {
   const [status, setStatus] = useState(params.get("status") || "pending"),
@@ -491,14 +495,22 @@ export function Assistant({ p, params }: Screen) {
   const [symbol, setSymbol] = useState(params.get("symbol") || "");
   const [cursor, setCursor] = useState("");
   const did = params.get("decision");
+  const date = params.get("day") || "";
+  const day =
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+      ? date
+      : "";
   const list = useRead<Schema["Page_Event_"]>(
     did
       ? ""
       : base(p.id) +
-          "/decisions?limit=25&symbol=" +
-          encodeURIComponent(symbol) +
-          "&cursor=" +
-          cursor,
+          "/decisions" +
+          query({
+            limit: "25",
+            symbol,
+            cursor,
+            ...(day ? dayWindow(day) : {}),
+          }),
     p.id,
   );
   if (did)
@@ -507,6 +519,7 @@ export function Assistant({ p, params }: Screen) {
         key={did + params.toString()}
         p={p}
         id={did}
+        back={route(p.id, "review" + query({ day, symbol }))}
         initial={params.get("run") || ""}
         initialView={params.get("view") || "then"}
       />
@@ -516,37 +529,88 @@ export function Assistant({ p, params }: Screen) {
       <div className="heading">
         <div>
           <h1>AI review</h1>
-          <p>Select an order to review its evidence with a local model.</p>
+          <p>
+            Choose an order to check what was known at the time of the trade.
+          </p>
         </div>
-        <input
-          aria-label="Find order by symbol"
-          placeholder="Search symbol"
-          value={symbol}
-          onChange={(e) => {
-            setSymbol(e.target.value.toUpperCase());
-            setCursor("");
-          }}
-        />
       </div>
-      <section className="card block">
+      <section className="review-guide">
+        <div>
+          <Clock3 />
+          <div>
+            <b>At the trade</b>
+            <span>Check the evidence available before your first fill.</span>
+          </div>
+        </div>
+        <div>
+          <BookOpen />
+          <div>
+            <b>In hindsight</b>
+            <span>Compare later disclosures with your original notes.</span>
+          </div>
+        </div>
+        <a href={route(p.id, "evaluations")}>
+          <Sparkles />
+          <div>
+            <b>
+              TraceDance <ArrowUpRight />
+            </b>
+            <span>Turn a flagged review into a regression test.</span>
+          </div>
+        </a>
+      </section>
+      <section className="card block review-list">
+        <div className="bar">
+          <h2>Orders</h2>
+          {day && (
+            <div className="review-date">
+              <Clock3 />
+              {asDate(day)} · ET{" "}
+              <a
+                className="textlink"
+                href={route(p.id, "review" + query({ symbol }))}
+              >
+                All dates
+              </a>
+            </div>
+          )}
+          <input
+            aria-label="Find order by symbol"
+            placeholder="Search symbol"
+            value={symbol}
+            onChange={(e) => {
+              setSymbol(e.target.value.toUpperCase());
+              setCursor("");
+            }}
+          />
+        </div>
         {!list.data ? (
           <Pending error={list.error} retry={list.retry} />
         ) : !list.data.items.length ? (
           <Empty>No matching orders.</Empty>
         ) : (
           list.data.items.map((x) => (
-            <div className="row" key={x.id}>
-              <div className="grow">
-                <b>
-                  {x.symbol} · {x.side} {x.filled_quantity}
-                </b>
-                <small>
-                  {asDate(x.trade_date)} · {x.order_id || "Single execution"}
-                </small>
+            <div className="row review-order" key={x.id}>
+              <SymbolTag symbol={x.symbol} />
+              <div>
+                <b className={x.side === "BUY" ? "green" : "red"}>{x.side}</b>{" "}
+                {shares(x.filled_quantity)}{" "}
+                <span>at {money(Number(x.avg_price))}</span>
+              </div>
+              <div className="execution-date">
+                {asDate(x.first_at || x.trade_date, !!x.first_at)}
+                <small>{x.order_id || "Single execution"}</small>
+              </div>
+              <div className="position-delta">
+                <small>Position</small>
+                {shares(x.before_quantity)} → {shares(x.after_quantity)}
               </div>
               <a
                 className="button"
-                href={route(p.id, "review?decision=" + x.id)}
+                href={route(
+                  p.id,
+                  "review" + query({ decision: x.id, day, symbol }),
+                )}
               >
                 Review order <ArrowUpRight />
               </a>
@@ -565,6 +629,7 @@ export function Assistant({ p, params }: Screen) {
 }
 function Inspect({
   p,
+  back,
   id,
   initial,
   initialView,
@@ -572,6 +637,7 @@ function Inspect({
   p: Screen["p"];
   id: string;
   initial: string;
+  back: string;
   initialView: string;
 }) {
   const [view, setView] = useState(initialView === "later" ? "later" : "then"),
@@ -619,8 +685,8 @@ function Inspect({
     <div className="research">
       <div className="heading">
         <div>
-          <a className="textlink" href={route(p.id, "review")}>
-            ← All orders
+          <a className="textlink" href={back}>
+            ← Back to orders
           </a>
           <h1>
             {o.symbol} <span> / </span> Order review
@@ -637,7 +703,7 @@ function Inspect({
       </div>
       <div className="study">
         <div>
-          <section className="card block">
+          <section className="card block order-analysis">
             <div className="bar">
               <h2>
                 <Sparkles /> AI review
@@ -850,56 +916,93 @@ function Inspect({
             )}
           </section>
         </div>
-        <section className="card block">
-          <h2>
-            <BookOpen /> Research file
-          </h2>
-          <p>Reconstructed · {asDate(e?.cutoff, true)} ET</p>
-          {!e ? (
-            <Pending error={packet.error} retry={packet.retry} />
-          ) : (
-            <>
-              {[...e.public_evidence, ...e.later_evidence].map((a) => (
-                <div className="source" key={a.id}>
-                  <small>
-                    {e.later_evidence.includes(a) ? "Later" : "Before trade"} ·{" "}
-                    {asDate(a.published_at, a.precision === "second")}{" "}
-                    {a.late ? "· Collected later" : ""}
-                  </small>
-                  <b>
-                    {a.label} · v{a.version}
-                  </b>
-                  <p>{a.body}</p>
-                  <details>
-                    <summary>Source</summary>
-                    {a.source_ref}
-                    <small>{a.id}</small>
-                  </details>
-                </div>
-              ))}
-              {e.user_records.map((n) => (
-                <div className="source" key={n.id}>
-                  <small>
-                    {pretty(n.kind)} · {asDate(n.recorded_at, true)}
-                  </small>
-                  <p>{n.body}</p>
-                </div>
-              ))}
-              {!e.user_records.length &&
-                !e.public_evidence.length &&
-                !e.later_evidence.length && <p>No research linked yet.</p>}
-              {[...new Set(e.exclusions)].map((x) => (
-                <small key={x}>Excluded · {x}</small>
-              ))}
-            </>
-          )}
-          <a
-            className="textlink"
-            href={route(p.id, "theses?symbol=" + o.symbol + "&decision=" + id)}
-          >
-            Add research or recollection <ArrowUpRight />
-          </a>
-        </section>
+        <div>
+          <section className="card block execution">
+            <div className="bar">
+              <SymbolTag symbol={o.symbol} />
+              <strong>
+                {o.side} · {shares(o.filled_quantity)} shares
+              </strong>
+            </div>
+            <div className="order-balance">
+              <span>
+                Position before<b>{shares(o.before_quantity)}</b>
+              </span>
+              <span aria-hidden="true">→</span>
+              <span>
+                Position after<b>{shares(o.after_quantity)}</b>
+              </span>
+            </div>
+            {(o.sequence_uncertain || o.interleaved) && (
+              <p>
+                {o.interleaved
+                  ? "Other orders also affected the balance."
+                  : "Intraday order is uncertain."}
+              </p>
+            )}
+            <dl>
+              <dt>Average price</dt>
+              <dd>{money(Number(o.avg_price))}</dd>
+              <dt>Executions</dt>
+              <dd>{o.fills.length}</dd>
+              <dt>First fill · ET</dt>
+              <dd>{asDate(o.first_at || o.trade_date, !!o.first_at)}</dd>
+            </dl>
+          </section>
+          <section className="card block">
+            <h2>
+              <BookOpen /> Research file
+            </h2>
+            <p>Reconstructed · {asDate(e?.cutoff, true)} ET</p>
+            {!e ? (
+              <Pending error={packet.error} retry={packet.retry} />
+            ) : (
+              <>
+                {[...e.public_evidence, ...e.later_evidence].map((a) => (
+                  <div className="source" key={a.id}>
+                    <small>
+                      {e.later_evidence.includes(a) ? "Later" : "Before trade"}{" "}
+                      · {asDate(a.published_at, a.precision === "second")}{" "}
+                      {a.late ? "· Collected later" : ""}
+                    </small>
+                    <b>
+                      {a.label} · v{a.version}
+                    </b>
+                    <p>{a.body}</p>
+                    <details>
+                      <summary>Source</summary>
+                      {a.source_ref}
+                      <small>{a.id}</small>
+                    </details>
+                  </div>
+                ))}
+                {e.user_records.map((n) => (
+                  <div className="source" key={n.id}>
+                    <small>
+                      {pretty(n.kind)} · {asDate(n.recorded_at, true)}
+                    </small>
+                    <p>{n.body}</p>
+                  </div>
+                ))}
+                {!e.user_records.length &&
+                  !e.public_evidence.length &&
+                  !e.later_evidence.length && <p>No research linked yet.</p>}
+                {[...new Set(e.exclusions)].map((x) => (
+                  <small key={x}>Excluded · {x}</small>
+                ))}
+              </>
+            )}
+            <a
+              className="textlink"
+              href={route(
+                p.id,
+                "theses?symbol=" + o.symbol + "&decision=" + id,
+              )}
+            >
+              Add research or recollection <ArrowUpRight />
+            </a>
+          </section>
+        </div>
       </div>
     </div>
   );

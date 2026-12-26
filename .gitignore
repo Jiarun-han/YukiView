@@ -19,6 +19,8 @@
 *.mp4
 *.png
 !docs/media/overview.png
+!docs/media/night.png
+!docs/media/review.png
 !docs/media/coach.png
 !docs/media/warehouse.png
 .env.*

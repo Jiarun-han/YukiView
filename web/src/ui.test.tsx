@@ -1,12 +1,22 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { Badge } from "./ui";
-import { request, shares, query, asDate } from "./api";
+import { request, shares, query, asDate, dayWindow, dayHistory } from "./api";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 describe("portfolio boundaries", () => {
+  it("uses the same exclusive end date for history and day reviews", () => {
+    expect(dayWindow("2024-02-29")).toEqual({
+      from: "2024-02-29",
+      to: "2024-03-01",
+    });
+    expect(dayHistory("paper", "2025-12-31")).toContain(
+      "from=2025-12-31&to=2026-01-01",
+    );
+    expect(dayWindow("2026-03-08").to).toBe("2026-03-09");
+  });
   it("distinguishes a blocked candidate from an unchecked estimate", () => {
     const { rerender } = render(<Badge status="unverified" blocked />);
     expect(screen.getByText("Review required")).toBeTruthy();

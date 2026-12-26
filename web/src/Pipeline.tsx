@@ -401,8 +401,8 @@ function Curve({ r, pid, initial }: Props & { initial?: string }) {
         >
           <defs>
             <linearGradient id="pl-blue" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#07a17f" stopOpacity=".24" />
-              <stop offset="100%" stopColor="#07a17f" stopOpacity=".02" />
+              <stop offset="0%" stopColor="var(--plot)" stopOpacity=".24" />
+              <stop offset="100%" stopColor="var(--plot)" stopOpacity=".02" />
             </linearGradient>
           </defs>
           <polygon
@@ -418,13 +418,19 @@ function Curve({ r, pid, initial }: Props & { initial?: string }) {
             strokeDasharray="6 4"
           />
           <polyline
-            stroke="#008573"
+            stroke="var(--plot)"
             strokeWidth="2.3"
             vectorEffect="non-scaling-stroke"
             fill="none"
             points={points}
           />
-          <line x1={x(index)} x2={x(index)} y1={0} y2={175} stroke="#008573" />
+          <line
+            x1={x(index)}
+            x2={x(index)}
+            y1={0}
+            y2={175}
+            stroke="var(--plot)"
+          />
         </svg>
         <b
           style={{

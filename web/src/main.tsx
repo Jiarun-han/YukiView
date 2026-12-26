@@ -14,6 +14,9 @@ import {
   Upload,
   ChevronDown,
   PanelLeft,
+  PanelLeftClose,
+  Moon,
+  Sun,
   FileUp,
   Plus,
   Pencil,
@@ -110,8 +113,8 @@ function Manage({
             </small>
             <h2>Start with your own trades.</h2>
             <p>
-              Keep a separate ledger for each account. Your first import starts
-              with a preview.
+              Trace daily P&amp;L back to individual orders and review decisions
+              with evidence from your own ledger.
             </p>
             <button onClick={() => setEdit("create")}>
               <Plus /> Create your first portfolio
@@ -278,7 +281,31 @@ function Manage({
     </>
   );
 }
+function usePreference(key: string) {
+  const [enabled, set] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "on";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    set(!enabled);
+    try {
+      localStorage.setItem(key, enabled ? "off" : "on");
+    } catch {
+      // The control still works when storage is disabled.
+    }
+  };
+  return [enabled, toggle] as const;
+}
+
 export function App() {
+  const [dark, toggleTheme] = usePreference("yukiview.dark");
+  const [compact, toggleNav] = usePreference("yukiview.compact");
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
   const [hash, setHash] = useState(location.hash),
     [mobile, setMobile] = useState(false),
     [picker, setPicker] = useState(false),
@@ -366,12 +393,20 @@ export function App() {
   const current = p || active[0];
   const readOnly = !!p?.archived_at;
   return (
-    <div className={"shell " + (mobile ? "mobile" : "")}>
+    <div
+      className={
+        "shell " + (mobile ? "mobile" : "") + (compact ? " compact" : "")
+      }
+    >
       {mobile && <div className="shade" onClick={() => setMobile(false)} />}
       <aside>
-        <a href={current ? route(current.id) : "#/portfolios"} className="logo">
+        <a
+          href={current ? route(current.id) : "#/portfolios"}
+          className="logo"
+          aria-label="YukiView"
+        >
           <img className="brand-icon" src={yukiviewIcon} alt="" />
-          <span>Yukiview</span>
+          <span>YukiView</span>
         </a>
         {current &&
           (
@@ -386,12 +421,14 @@ export function App() {
               {entries.map(([key, title, Icon]) => (
                 <a
                   key={key}
+                  aria-label={title}
+                  title={compact ? title : undefined}
                   href={route(current.id, key)}
                   aria-current={!manage && key === page ? "page" : undefined}
                   className={!manage && key === page ? "active" : ""}
                 >
                   <Icon />
-                  {title}
+                  <span>{title}</span>
                   {key === "quality" && open > 0 && (
                     <span className="count">{open}</span>
                   )}
@@ -400,9 +437,14 @@ export function App() {
             </nav>
           ))}
         <nav>
-          <a href="#/portfolios" className={manage ? "active" : ""}>
+          <a
+            href="#/portfolios"
+            aria-label="Portfolios"
+            title={compact ? "Portfolios" : undefined}
+            className={manage ? "active" : ""}
+          >
             <Layers3 />
-            Portfolios
+            <span>Portfolios</span>
           </a>
         </nav>
         <div className="foot">
@@ -412,6 +454,15 @@ export function App() {
       </aside>
       <main>
         <header>
+          <button
+            className="icon fold"
+            onClick={toggleNav}
+            aria-expanded={!compact}
+            aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+            title={compact ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {compact ? <PanelLeft /> : <PanelLeftClose />}
+          </button>
           <button
             aria-label="Toggle navigation"
             className="menu icon"
@@ -475,6 +526,15 @@ export function App() {
               tabs={tabs}
             />
           )}
+          <button
+            type="button"
+            className="icon theme-switch"
+            aria-label={dark ? "Use light theme" : "Use dark theme"}
+            title={dark ? "Use light theme" : "Use dark theme"}
+            onClick={toggleTheme}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
           {p && !readOnly && page !== "imports" && (
             <a href={route(p.id, "imports")} className="primary">
               <Upload />
@@ -503,7 +563,9 @@ export function App() {
               {page === "performance" && <Performance {...props} />}
               {page === "coach" && <Coach {...props} />}
               {page === "history" && <History {...props} />}
-              {page === "review" && <Assistant {...props} />}
+              {page === "review" && (
+                <Assistant key={params.toString()} {...props} />
+              )}
               {page === "evaluations" && <TraceDance {...props} />}
               {page === "opportunities" && <Opportunities {...props} />}
               {page === "theses" && <Notebook {...props} />}

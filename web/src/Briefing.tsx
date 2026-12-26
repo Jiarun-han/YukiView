@@ -6,6 +6,10 @@ import {
   ChartSpline,
   CalendarDays,
   BrainCircuit,
+  Sparkles,
+  ChartColumn,
+  ArrowLeftRight,
+  CalendarCheck,
   Database,
   ListFilter,
 } from "lucide-react";
@@ -42,11 +46,24 @@ function EquityCurve({
   const first = range ? rows.findIndex((d) => Date.parse(d[0]) >= cutoff) : 0;
   const days = rows.slice(first);
   const base = first ? cents(rows[first - 1][6]) : 0;
-  const values = days.map((d) => (cents(d[6]) - base) / 100);
+  const [daily, setDaily] = useState(false);
+  const totals = days.map((d) => (cents(d[6]) - base) / 100);
+  const values = daily ? days.map((d) => Number(d[3])) : totals;
+  const maxTrades = Math.max(1, ...days.map((d) => d[1]));
+  const barWidth = Math.min(42, 650 / days.length);
+  const periodNet = totals.at(-1)!;
   const flat = values.every((v) => v === 0);
   const high = flat ? 1 : Math.max(0, ...values),
     low = flat ? -1 : Math.min(0, ...values);
   const span = high - low;
+  // Use round dollar intervals while keeping zero aligned with the daily bars.
+  const unit = 10 ** Math.floor(Math.log10(span / 4));
+  const step =
+    ([1, 2, 2.5, 5, 10].find((n) => n * unit >= span / 5) ?? 10) * unit;
+  const ticks = Array.from(
+    { length: Math.floor(high / step) - Math.ceil(low / step) + 1 },
+    (_, i) => (Math.floor(high / step) - i) * step,
+  );
   const x = (i: number) =>
     days.length === 1 ? 50 : (100 * i) / (days.length - 1);
   const y = (n: number) => 5 + (90 * (high - n)) / span;
@@ -63,12 +80,14 @@ function EquityCurve({
         : index;
   const won = days.filter((d) => Number(d[3]) > 0).length;
   const lost = days.filter((d) => Number(d[3]) < 0).length;
+  const directionDays = won + lost;
+  const upRate = directionDays
+    ? Math.round((1000 * won) / directionDays) / 10
+    : null;
   return (
     <section className="equity">
       <div className="equity-title">
-        <h2>
-          <ChartSpline /> Realized P&amp;L
-        </h2>
+        <h2>Realized P&amp;L</h2>
         <div>
           {[30, 90, 365, 0].map((n) => (
             <button
@@ -84,22 +103,44 @@ function EquityCurve({
           ))}
         </div>
       </div>
-      <div className="amount">
-        {money(values.at(-1)!)} <span>USD</span>
-      </div>
-      <div className="equity-period">
-        {asDate(days[0][0])} – {asDate(last[0])} ·{" "}
-        {report.cash ? "Statement cash" : "Fill prices"}
+      <div className="chart-head">
+        <div>
+          <div className="amount">
+            {periodNet > 0 ? "+" : ""}
+            {money(periodNet)} <span>USD</span>
+          </div>
+          <div className="equity-period">
+            {asDate(days[0][0])} – {asDate(last[0])} ·{" "}
+            {report.cash ? "Statement cash" : "Fill prices"}
+          </div>
+        </div>
+        <div className="chart-mode" role="group" aria-label="Chart type">
+          <button
+            aria-pressed={!daily}
+            title="Cumulative P&L"
+            aria-label="Cumulative P&L"
+            onClick={() => setDaily(false)}
+          >
+            <ChartSpline />
+          </button>
+          <button
+            aria-pressed={daily}
+            title="Daily P&L"
+            aria-label="Daily P&L"
+            onClick={() => setDaily(true)}
+          >
+            <ChartColumn />
+          </button>
+        </div>
       </div>
       <div className="equity-plot">
-        {[0, 1, 2, 3, 4].map((i) => {
-          const v = high - (i * span) / 4;
+        {ticks.map((v) => {
           return (
-            <span key={i} style={{ top: y(v) + "%" }}>
+            <span key={v} style={{ top: y(v) + "%" }}>
               <span>
                 {v.toLocaleString("en-US", {
                   notation: "compact",
-                  maximumFractionDigits: 2,
+                  maximumFractionDigits: step < 0.01 ? 4 : 2,
                 })}
               </span>
             </span>
@@ -112,21 +153,65 @@ function EquityCurve({
         >
           <defs>
             <linearGradient id="equityShade" x2="0" y2="1">
-              <stop stopColor="#52ecc4" stopOpacity=".33" />
-              <stop offset="1" stopColor="#41cec4" stopOpacity=".01" />
+              <stop stopColor="var(--plot)" stopOpacity=".24" />
+              <stop offset="1" stopColor="var(--plot)" stopOpacity=".015" />
             </linearGradient>
           </defs>
-          {days.length > 1 && (
-            <path d={path + " L1000 200 L0 200 Z"} fill="url(#equityShade)" />
+          {daily ? (
+            <>
+              <path
+                d={"M0 " + y(0) * 2 + "h1000"}
+                stroke="var(--muted)"
+                strokeOpacity=".6"
+              />
+              {values.map((v, i) => (
+                <rect
+                  key={days[i][0]}
+                  x={x(i) * 10 - barWidth / 2}
+                  y={Math.min(y(v), y(0)) * 2}
+                  width={barWidth}
+                  rx={Math.min(3, barWidth / 3)}
+                  height={Math.max(1, Math.abs(y(v) - y(0)) * 2)}
+                  fill={
+                    v < 0 ? "var(--down)" : v > 0 ? "var(--up)" : "var(--muted)"
+                  }
+                  opacity={i === focus ? 1 : 0.8}
+                />
+              ))}
+            </>
+          ) : (
+            <>
+              {days.length > 1 && (
+                <path
+                  d={path + " L1000 200 L0 200 Z"}
+                  fill="url(#equityShade)"
+                />
+              )}
+              {days.map((d, i) => {
+                const height = (d[1] / maxTrades) * 33;
+                return (
+                  <rect
+                    key={d[0]}
+                    x={x(i) * 10 - barWidth / 2}
+                    y={200 - height}
+                    height={height}
+                    width={barWidth}
+                    rx={1.4}
+                    fill="var(--plot)"
+                    opacity=".15"
+                  />
+                );
+              })}
+              <path
+                d={path}
+                fill="none"
+                stroke="var(--plot)"
+                strokeLinejoin="round"
+                strokeWidth="2.4"
+                vectorEffect="non-scaling-stroke"
+              />
+            </>
           )}
-          <path
-            d={path}
-            fill="none"
-            stroke="#76f1cc"
-            strokeLinejoin="round"
-            strokeWidth="2.4"
-            vectorEffect="non-scaling-stroke"
-          />
         </svg>
         <i style={{ left: x(focus) + "%" }}>
           <em style={{ top: y(values[focus]) + "%" }} />
@@ -155,14 +240,22 @@ function EquityCurve({
           type="range"
           min={0}
           max={days.length - 1}
-          value={index}
-          aria-valuetext={asDate(day[0]) + " " + money(values[index])}
+          value={index < 0 ? days.length - 1 : index}
+          aria-valuetext={
+            asDate(day[0]) +
+            " " +
+            money(daily ? Number(day[3]) : (cents(day[6]) - base) / 100)
+          }
           onChange={(e) => choose(days[Number(e.target.value)])}
         />
         <b style={{ left: "clamp(70px," + x(focus) + "%,100% - 70px)" }}>
-          {asDate(days[focus][0])}
-          <br />
-          {money(values[focus])}
+          {asDate(days[focus][0])} · {days[focus][1]} trades
+          <span>
+            Day <strong>{money(Number(days[focus][3]))}</strong>
+          </span>
+          <span>
+            To date <strong>{money(totals[focus])}</strong>
+          </span>
         </b>
       </div>
       <div className="equity-axis">
@@ -180,18 +273,33 @@ function EquityCurve({
         ))}
       </div>
       <div className="equity-stats">
-        <div>
-          <b>{days.reduce((a, d) => a + d[1], 0).toLocaleString("en-US")}</b>{" "}
-          Trades
+        <div title="Bars below the cumulative curve show daily trade counts">
+          <ArrowLeftRight />
+          <div>
+            Trades
+            <b>{days.reduce((a, d) => a + d[1], 0).toLocaleString("en-US")}</b>
+          </div>
         </div>
         <div>
-          <b>{days.length}</b> Active days
+          <CalendarCheck />
+          <div>
+            Active days<b>{days.length}</b>
+          </div>
         </div>
-        <div>
-          <b>
-            {won} <span>/</span> {lost}
-          </b>{" "}
-          Up / down days
+        <div title={won + " up / " + lost + " down days. Flat days excluded."}>
+          <div
+            className="up-ring"
+            aria-hidden="true"
+            style={{
+              background:
+                upRate === null
+                  ? "var(--border)"
+                  : "conic-gradient(var(--up) " + upRate + "%, var(--down) 0)",
+            }}
+          />
+          <div>
+            Up days<b>{upRate == null ? "—" : upRate + "%"}</b>
+          </div>
         </div>
       </div>
     </section>
@@ -290,6 +398,13 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
   const [day, choose] = useState(report.days.at(-1)![0]);
   const selected = report.days.find((d) => d[0] === day) ?? report.days.at(-1)!;
   const [date, count, symbols, net] = selected;
+  const leader = report.activity
+    .filter((t) => t[1] === date)
+    .reduce<Report["activity"][number] | undefined>(
+      (top, row) =>
+        !top || Math.abs(Number(row[4])) > Math.abs(Number(top[4])) ? row : top,
+      undefined,
+    );
   const select = (d: Day) => {
     if (
       range &&
@@ -310,31 +425,52 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
         />
         <Calendar days={report.days} day={selected} choose={select} />
       </div>
-      <section className="day-strip">
-        <div aria-live="polite">
-          <small>Selected day · ET</small>
-          <b>{asDate(date)}</b>
+      <section className="day-strip" aria-label="Session review">
+        <svg
+          className="contours"
+          aria-hidden="true"
+          viewBox="0 0 640 120"
+          preserveAspectRatio="none"
+        >
+          {Array.from({ length: 24 }, (_, i) => (
+            <path
+              key={i}
+              d={
+                "M0 " +
+                (i * 3 + 100) +
+                "Q145 " +
+                (i * -6 + 185) +
+                " 290 " +
+                (i * 5 + 40) +
+                "T640 " +
+                (i * 5 - 36)
+              }
+            />
+          ))}
+        </svg>
+        <div className="session-summary" aria-live="polite">
+          <small>{asDate(date)} · ET</small>
+          <b className={tint(Number(net))}>
+            {Number(net) > 0 ? "+" : ""}
+            {money(Number(net))}
+          </b>
         </div>
-        <div>
+        <div className="session-driver">
           <small>
-            {count} trades · {symbols} {symbols === 1 ? "symbol" : "symbols"}
+            {count} {count === 1 ? "trade" : "trades"} · {symbols}{" "}
+            {symbols === 1 ? "symbol" : "symbols"}
           </small>
-          <b className={tint(Number(net))}>{money(Number(net))}</b>
-        </div>
-        <div className="focus-symbols">
-          {report.activity
-            .filter((t) => t[1] === date)
-            .sort((a, b) => Math.abs(Number(b[4])) - Math.abs(Number(a[4])))
-            .slice(0, 3)
-            .map(([ticker, , , , realized]) => (
-              <a
-                key={ticker}
-                title={ticker + " · " + money(Number(realized))}
-                href={dayHistory(pid, date, ticker)}
-              >
-                {ticker}
-              </a>
-            ))}
+          {leader && Number(leader[4]) !== 0 ? (
+            <a href={dayHistory(pid, date, leader[0])}>
+              Largest impact{" "}
+              <strong>
+                {leader[0]} {money(Number(leader[4]))}
+              </strong>
+              <ArrowUpRight />
+            </a>
+          ) : (
+            <span>Session P&amp;L</span>
+          )}
         </div>
         <div className="day-actions">
           <a href={dayHistory(pid, date)}>
@@ -347,7 +483,10 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
           </a>
           <a href={route(pid, "coach?day=" + date)}>
             <BrainCircuit />
-            Trading coach <ArrowUpRight />
+            Trading coach
+          </a>
+          <a href={route(pid, "review?day=" + date)}>
+            <Sparkles /> AI review <ArrowUpRight />
           </a>
         </div>
       </section>

@@ -22,7 +22,7 @@
 }
 .pl .heading p,
 .pl p {
-  color: #536583;
+  color: var(--muted);
   margin: 6px 0;
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -33,13 +33,13 @@
 }
 .pl small {
   font-size: 12px;
-  color: #57708e;
+  color: var(--muted);
 }
 .pl .pl-neg {
-  color: #b33144;
+  color: var(--red);
 }
 .pl .pl-pos {
-  color: #04775a;
+  color: var(--green);
 }
 .pl-controls {
   gap: 7px;
@@ -52,23 +52,23 @@
 .pl a,
 .pl summary {
   font-weight: 550;
-  color: #315bc7;
+  color: var(--blue);
   font-size: 13px;
   cursor: pointer;
 }
 .pl-notice,
 .pl-section,
 .pl-banner {
-  background: white;
-  border: 1px solid #dfe6f2;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 15px;
   margin-bottom: 16px;
   padding: 20px 24px;
   min-width: 0;
 }
 .pl-notice {
-  background: #e8f0ff;
-  color: #2e509a;
+  background: var(--accent);
+  color: var(--blue);
 }
 .pl .warn {
   background: #fff3e0;
@@ -111,8 +111,8 @@
   margin: 14px 0 10px;
 }
 .pl-chain > div {
-  background: #f6f9ff;
-  border: 1px solid #e4ecfb;
+  background: var(--subtle);
+  border: 1px solid var(--border);
   padding: 13px;
   border-radius: 10px;
   font-size: 14px;
@@ -122,7 +122,7 @@
   gap: 7px;
 }
 .pl-chain svg {
-  color: #345cda;
+  color: var(--blue);
   width: 18px;
   height: 18px;
 }
@@ -133,7 +133,7 @@
   font-size: 12px;
 }
 .pl-chain b {
-  color: #196850;
+  color: var(--green);
   margin-top: 8px;
 }
 .pl details {
@@ -156,7 +156,7 @@
 }
 .pl-chart b {
   position: absolute;
-  background: #315eea;
+  background: var(--blue);
   border-radius: 50%;
   border: 2px solid white;
   box-shadow: 0 1px 5px #2136804a;
@@ -177,7 +177,7 @@
 }
 .pl-summary {
   font-size: 13px;
-  background: #eff5ff;
+  background: var(--accent);
   padding: 11px 15px;
   border-radius: 9px;
   margin: 15px 0 4px;
@@ -199,18 +199,18 @@
 .pl :is(td, th) {
   text-align: right;
   padding: 10px;
-  border-bottom: 1px solid #ebeff7;
+  border-bottom: 1px solid var(--border);
   font-size: 13px;
 }
 .pl :is(td, th):first-child {
   text-align: left;
 }
 .pl th {
-  background: #f5f8fc;
+  background: var(--subtle);
   position: sticky;
   top: 0;
   font-size: 12px;
-  color: #62718a;
+  color: var(--muted);
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -255,14 +255,14 @@
   }
 }
 .pl-month {
-  background: #f4f8ff;
+  background: var(--accent);
   padding: 11px 15px;
   border-radius: 12px;
   margin: 9px 0 16px;
   font-size: 13px;
 }
 .pl-month svg {
-  color: #315eea;
+  color: var(--blue);
   vertical-align: middle;
 }
 .pl-month button {

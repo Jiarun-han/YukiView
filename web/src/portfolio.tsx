@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from "react";
+import { useMemo, useState, type PointerEvent } from "react";
 import {
   ArrowRight,
   ChevronRight,
@@ -268,6 +268,56 @@ function QualityChart({ s, id }: { s: Summary; id: string }) {
     </section>
   );
 }
+function realizedPaths(report: Schema["Release"] | null) {
+  const histories = new Map<string, number[]>();
+  if (!report) return histories;
+  const sorted = [...report.activity].sort((a, b) => a[1].localeCompare(b[1]));
+  for (const [symbol, , , , pnl] of sorted) {
+    const series = histories.get(symbol) ?? [0];
+    series.push(series[series.length - 1] + Math.round(Number(pnl) * 100));
+    histories.set(symbol, series);
+  }
+  return histories;
+}
+
+function Trend({ series }: { series?: number[] }) {
+  if (!series || series.length < 2) return <>—</>;
+  const low = Math.min(...series),
+    spread = Math.max(...series) - low;
+  const path = series
+    .map(
+      (v, i) =>
+        (i ? "L" : "M") +
+        ((i * 100) / (series.length - 1)).toFixed(1) +
+        " " +
+        (spread ? 26 - (24 * (v - low)) / spread : 14).toFixed(1),
+    )
+    .join(" ");
+  const net = series[series.length - 1];
+  const color =
+    net > 0 ? "var(--up)" : net < 0 ? "var(--down)" : "var(--muted)";
+  return (
+    <svg
+      viewBox="0 0 100 28"
+      className="trend"
+      role="img"
+      aria-label={
+        "Cumulative realized P&L over " + (series.length - 1) + " active days"
+      }
+    >
+      <path d={path + " V28 H0 Z"} fill={color} fillOpacity=".08" />
+      <path
+        d={path}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all");
@@ -287,6 +337,7 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
     q.data?.published && !stale && q.data.report?.days.length
       ? q.data.report
       : null;
+  const paths = useMemo(() => realizedPaths(report), [report]);
   const pnl = new Map(report?.positions.map((row) => [row[0], Number(row[5])]));
   const held = (r: Summary["positions"][number]) =>
     !!Number(r.reconstructed_quantity);
@@ -415,7 +466,15 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                   <th>{report ? "Realized · All" : "Net change"}</th>
                   <th>Broker shares</th>
                   <th>Status</th>
-                  <th>As of (ET)</th>
+                  {report && (
+                    <th
+                      className="trend-col"
+                      title="Cumulative realized P&L by active day"
+                    >
+                      P&amp;L trend
+                    </th>
+                  )}
+                  <th className="as-of">As of (ET)</th>
                   <th />
                 </tr>
               </thead>
@@ -436,7 +495,9 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                       </td>
                       {report ? (
                         <td className={net ? (net > 0 ? "green" : "red") : ""}>
-                          {net == null ? "—" : money(net)}
+                          {net == null
+                            ? "—"
+                            : (net > 0 ? "+" : "") + money(net)}
                         </td>
                       ) : (
                         <td
@@ -469,7 +530,17 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                           />
                         </a>
                       </td>
-                      <td>{asDate(r.as_of, true)}</td>
+                      {report && (
+                        <td className="trend-col">
+                          <a
+                            href={history}
+                            aria-label={"Trade history for " + r.symbol}
+                          >
+                            <Trend series={paths.get(r.symbol)} />
+                          </a>
+                        </td>
+                      )}
+                      <td className="as-of">{asDate(r.as_of, true)}</td>
                       <td>
                         <a
                           className="icon"

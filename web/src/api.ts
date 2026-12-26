@@ -9,12 +9,12 @@ export const ROOT = "/api/v1/portfolios";
 export const route = (id: string, page = "overview") =>
   "#/p/" + id + "/" + page;
 // The history API uses a half-open interval of New York calendar dates.
-export function dayHistory(id: string, day: string, symbol?: string) {
+export function dayWindow(day: string) {
   const next = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
-  return route(
-    id,
-    "history" + query({ from: day, to: next, symbol: symbol || "" }),
-  );
+  return { from: day, to: next };
+}
+export function dayHistory(id: string, day: string, symbol?: string) {
+  return route(id, "history" + query({ ...dayWindow(day), symbol }));
 }
 export const base = (id: string) => ROOT + "/" + id;
 export const navigate = (hash: string) => {

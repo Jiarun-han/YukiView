@@ -1,11 +1,19 @@
 """Inspect the Git index without printing matching text. Run before committing."""
 
+import hashlib
 import re
 import subprocess
 import sys
 from pathlib import PurePosixPath
 
-MEDIA = {"docs/media/" + file + ".png" for file in ("overview", "coach", "warehouse")}
+# Only manually reviewed images from an isolated synthetic workspace.
+MEDIA = {
+    "docs/media/overview.png": "a5073488bb0bf480b688137b5008bee7c233b2977e163fff3e31abc3e5f9fa34",
+    "docs/media/night.png": "e2a9bf6790dea2b5a7bd8112d2e970246e9465b64d311a79f246af50d0fb0423",
+    "docs/media/review.png": "8e65a4615f88181e521da671ee01eac202fb84269451452e91b64af1877776ce",
+    "docs/media/coach.png": "3f6031d6e0d30df4ce6256ee800967a44f564853a6fddb8ac01cc021e5e19edb",
+    "docs/media/warehouse.png": "2157e2ca76805b35fbfd519ecc0b1dbf7ae8e0bcce760a5c7cecd9e9acc02024",
+}
 PRIVATE = {
     "private",
     "exports",
@@ -76,6 +84,8 @@ def check(name: str, data: bytes) -> str | None:
     if name in MEDIA:
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
             return "invalid documentation image"
+        if hashlib.sha256(data).hexdigest() != MEDIA[name]:
+            return "unreviewed replacement screenshot"
         return None
     if b"\x00" in data or path.suffix in {
         ".png",

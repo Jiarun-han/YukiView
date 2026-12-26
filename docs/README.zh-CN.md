@@ -1,4 +1,4 @@
-# Yukiview · 美股交易记录、盈亏分析与 AI 复盘
+# YukiView · 美股交易记录、盈亏分析与 AI 复盘
 
 [English](../README.md) · [安装与 CSV 格式](setup.md) · [架构与源码](architecture/README.md)
 
@@ -9,8 +9,8 @@
 先准备 Python 3.10 或更高版本，以及带 Compose 的 Docker。启动 Docker 后执行以下命令。
 
 ```sh
-git clone https://github.com/Jiarun-han/yukiview.git
-cd yukiview
+git clone https://github.com/Jiarun-han/YukiView.git
+cd YukiView
 python start.py
 ```
 
@@ -18,7 +18,11 @@ python start.py
 
 ![使用合成交易展示的账户总览](media/overview.png)
 
-交易日历可直接跳转当天的成交明细、核算记录或复盘。日盈亏仅统计已实现部分。Trading coach 顶部显示当日数据，下方统计累计到该日的交易习惯。
+[深色模式](media/night.png) · [当日订单复盘](media/review.png)
+
+首页可以在累计盈亏和单日盈亏间切换。选中交易日后，深色栏会显示当日盈亏及影响最大的股票。点击 **AI review** 只查看该交易日在纽约时间内的订单。打开一笔订单，核对成交均价和持仓变化，再对比交易时与事后可用的证据。
+
+交易日历也可直接跳转当天的成交明细、核算记录或复盘。日盈亏仅统计已实现部分。Trading coach 顶部显示当日数据，下方统计累计到该日的交易习惯。
 
 ## 系统全景
 

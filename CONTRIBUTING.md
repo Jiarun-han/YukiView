@@ -12,3 +12,5 @@ Use the disposable `yukiview_test` database with a non-superuser owner. Set `APP
 - Stage specific files. Run `git diff --cached --check` and `python tools/check_public.py`. Inspect the diff, including binary previews. The index check cannot determine what a screenshot depicts.
 
 The application must start with an empty database. Keep tests isolated. Do not add seed files, real records or sample trading histories.
+
+Documentation images are pinned by SHA-256 in `tools/check_public.py`. Review each new screenshot for personal data and make sure it visibly identifies its synthetic source before updating the matching digest. Never capture the development ledger for publication.

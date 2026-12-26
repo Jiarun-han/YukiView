@@ -161,7 +161,7 @@ function PriceEditor({
               ) : (
                 <p>
                   Manual quotes work offline. To enable provider refresh, set
-                  ALPHAVANTAGE_API_KEY on the server and restart Yukiview.
+                  ALPHAVANTAGE_API_KEY on the server and restart YukiView.
                 </p>
               )}
             </div>

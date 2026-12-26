@@ -9,12 +9,20 @@ test("First launch has no ledgers, transactions, reports or evaluation cases", a
   )
     throw Error("Use the isolated test runner");
   await page.goto("/");
-  await expect(page).toHaveTitle(/Yukiview/);
-  await expect(page.locator(".logo")).toHaveText("Yukiview");
+  await expect(page).toHaveTitle(/YukiView/);
+  await expect(page.locator(".logo")).toHaveText("YukiView");
   await expect(
     page.getByRole("heading", { name: "Start with your own trades." }),
   ).toBeVisible();
   await expect(page.locator(".accounts")).toHaveCount(0);
+  await page.getByRole("button", { name: "Use dark theme" }).click();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Expand sidebar" }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
@@ -31,7 +39,10 @@ test("First launch has no ledgers, transactions, reports or evaluation cases", a
     page.getByText("No positions yet.", { exact: false }),
   ).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 850 });
-  await page.getByRole("link", { name: "TraceDance" }).click();
+  await page.getByRole("link", { name: "AI review", exact: true }).click();
+  await expect(page.getByText("No matching orders.")).toBeVisible();
+  await page.getByRole("button", { name: "Use light theme" }).click();
+  await page.getByRole("link", { name: "TraceDance", exact: true }).click();
   await expect(page.getByText("暂无符合条件的候选")).toBeVisible();
   await page.getByRole("link", { name: "Data pipeline" }).click();
   await expect(page.getByText("建立第一份报表")).toBeVisible();

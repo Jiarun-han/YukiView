@@ -30,10 +30,10 @@
   color: #c6d4f1;
 }
 .pf-up {
-  color: #027957;
+  color: var(--green);
 }
 .pf-down {
-  color: #b33939;
+  color: var(--red);
 }
 .pf-kpi:first-child .pf-up {
   color: #81ecc0;
@@ -86,8 +86,8 @@
 .pf-success,
 .rv-instructions {
   border-radius: 8px;
-  color: #2d529a;
-  background: #e6f5f0;
+  color: var(--blue);
+  background: var(--accent);
   margin-bottom: 14px;
 }
 .rv-instructions {
@@ -96,7 +96,7 @@
   margin: 0;
 }
 .rv-instructions p {
-  color: #435978;
+  color: var(--body);
 }
 .pf-scroll {
   overflow: auto;
@@ -137,7 +137,7 @@
 }
 .pf-magnitude {
   height: 4px;
-  background: #edf1f8;
+  background: var(--subtle);
   border-radius: 6px;
   margin: 6px 0 0 auto;
   width: 72px;
@@ -169,7 +169,7 @@
 .pf-provider {
   display: grid;
   gap: 10px;
-  background: #f4f7fc;
+  background: var(--subtle);
   padding: 14px;
   border-radius: 10px;
   margin-top: 18px;
@@ -270,7 +270,7 @@
 }
 .pf .pf-top button[aria-pressed="true"] {
   color: var(--blue);
-  background: #e5f4f0;
+  background: var(--accent);
 }
 @media (max-width: 680px) {
   .pf-statement {
