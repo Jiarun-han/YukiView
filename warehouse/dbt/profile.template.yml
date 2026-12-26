@@ -1,4 +1,4 @@
-cockpit_lab:
+yukiview_lab:
   target: local
   outputs:
     local:
@@ -15,7 +15,7 @@ cockpit_lab:
       account: offline
       user: offline
       password: unused
-      database: COCKPIT
+      database: YUKIVIEW
       warehouse: LOCAL
       schema: LAB
       threads: 1

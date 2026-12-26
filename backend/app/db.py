@@ -6,12 +6,11 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event, text
 
-from app.config import Settings
+from app.config import DATABASES, Settings
 
 
 def assert_database(mode: str, actual: str, superuser: bool) -> None:
-    expected = {"local": "cockpit_dev", "test": "cockpit_test"}
-    if superuser or expected.get(mode) != actual:
+    if superuser or actual not in DATABASES.get(mode, ()):
         raise RuntimeError("Unsafe database connection")
 
 

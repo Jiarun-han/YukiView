@@ -5,10 +5,12 @@ test("First launch has no ledgers, transactions, reports or evaluation cases", a
 }) => {
   if (
     process.env.APP_ENV !== "test" ||
-    !process.env.COCKPIT_TEST_SCHEMA?.startsWith("test_")
+    !process.env.YUKIVIEW_TEST_SCHEMA?.startsWith("test_")
   )
     throw Error("Use the isolated test runner");
   await page.goto("/");
+  await expect(page).toHaveTitle(/Yukiview/);
+  await expect(page.locator(".logo")).toHaveText("Yukiview");
   await expect(
     page.getByRole("heading", { name: "Start with your own trades." }),
   ).toBeVisible();

@@ -8,7 +8,7 @@ COPY warehouse/requirements.txt /work/warehouse/requirements.txt
 RUN uv venv /work/warehouse/.venv && uv pip install --no-cache --python /work/warehouse/.venv/bin/python -r /work/warehouse/requirements.txt
 COPY warehouse/ /work/warehouse/
 COPY backend/ ./
-RUN useradd -m -u 10001 cockpit && mkdir -p /work/warehouse/dbt/logs && chown cockpit /work/warehouse/dbt/logs
+RUN useradd -m -u 10001 yukiview && mkdir -p /work/warehouse/dbt/logs && chown yukiview /work/warehouse/dbt/logs
 USER 10001
 ENV PATH="/work/backend/.venv/bin:$PATH"
 CMD ["python","-m","uvicorn","app.main:app","--host","127.0.0.1","--port","8000","--no-access-log"]

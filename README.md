@@ -1,8 +1,8 @@
-# Investment Cockpit
+# Yukiview
 
-[![CI](https://github.com/Jiarun-han/investment-cockpit/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiarun-han/investment-cockpit/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-087965)](LICENSE) [中文说明](docs/README.zh-CN.md) · [Architecture](docs/architecture/README.md) · [Setup](docs/setup.md) · [Contributing](CONTRIBUTING.md)
+[![CI](https://github.com/Jiarun-han/yukiview/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiarun-han/yukiview/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-087965)](LICENSE) [中文说明](docs/README.zh-CN.md) · [Architecture](docs/architecture/README.md) · [Setup](docs/setup.md) · [Contributing](CONTRIBUTING.md)
 
-A local-first workspace for US equity investors. Start with a losing day, find the fills behind the number, and check whether an AI review used evidence that was available at the time.
+**US stock trades, P&L analysis and AI review in a local workspace.** Start with a losing day, find the fills behind the number, and check whether an AI review used evidence that was available at the time.
 
 ![Portfolio overview with a realized P&L curve, daily calendar and reconciled positions](docs/media/overview.png)
 
@@ -13,8 +13,8 @@ A local-first workspace for US equity investors. Start with a losing day, find t
 Install Python 3.10+ and Docker with the Compose plugin. Start Docker, then run
 
 ```sh
-git clone https://github.com/Jiarun-han/investment-cockpit.git
-cd investment-cockpit
+git clone https://github.com/Jiarun-han/yukiview.git
+cd yukiview
 python start.py
 ```
 

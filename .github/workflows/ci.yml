@@ -1,4 +1,4 @@
-name: Cockpit checks
+name: Yukiview checks
 on:
   push:
   pull_request:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: cockpit-${{ github.workflow }}-${{ github.ref }}
+  group: yukiview-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -18,10 +18,10 @@ jobs:
       ALLOW_CLOUD: "false"
       PGHOST: 127.0.0.1
       PGPORT: "5432"
-      PGUSER: cockpit_ci
-      PGDATABASE: cockpit_test
+      PGUSER: yukiview_ci
+      PGDATABASE: yukiview_test
       PGPASSWORD: temporary-runner-only
-      COCKPIT_TEST_SCHEMA: public
+      YUKIVIEW_TEST_SCHEMA: public
       UV_PYTHON: "3.12"
       PYTHONUTF8: "1"
     services:
@@ -29,11 +29,11 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_PASSWORD: runner-bootstrap-only
-          POSTGRES_DB: cockpit_test
+          POSTGRES_DB: yukiview_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d cockpit_test"
+          --health-cmd "pg_isready -U postgres -d yukiview_test"
           --health-interval 5s --health-timeout 4s --health-retries 12
     steps:
       - uses: actions/checkout@v5
@@ -48,9 +48,9 @@ jobs:
       - name: Provision isolated application role
         run: |
           PGPASSWORD=runner-bootstrap-only psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE ROLE cockpit_ci LOGIN PASSWORD 'temporary-runner-only' NOSUPERUSER;
-          ALTER DATABASE cockpit_test OWNER TO cockpit_ci;
-          GRANT ALL ON SCHEMA public TO cockpit_ci;
+          CREATE ROLE yukiview_ci LOGIN PASSWORD 'temporary-runner-only' NOSUPERUSER;
+          ALTER DATABASE yukiview_test OWNER TO yukiview_ci;
+          GRANT ALL ON SCHEMA public TO yukiview_ci;
           SQL
       - name: Install locked dependencies
         run: |
@@ -65,7 +65,7 @@ jobs:
           uv pip install --python warehouse/.venv/bin/python -r warehouse/requirements.txt
           warehouse/.venv/bin/python -c "import fakesnow, duckdb, psycopg2"
           warehouse/.venv/bin/dbt --version
-          COCKPIT_APP_PASS=ci-config-only COCKPIT_DB_PASS=ci-admin-config-only docker compose -f infra/containers/compose.yml config -q
+          YUKIVIEW_APP_PASS=ci-config-only YUKIVIEW_DB_PASS=ci-admin-config-only docker compose -f infra/containers/compose.yml config -q
       - name: Verify public files
         run: python tools/check_public.py
       - name: Python, migrations, API and isolated PostgreSQL tests

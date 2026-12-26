@@ -1,3 +1,4 @@
+import yukiviewIcon from "./yukiview.svg";
 import { useEffect, useState, type FormEvent } from "react";
 
 import {
@@ -369,14 +370,8 @@ export function App() {
       {mobile && <div className="shade" onClick={() => setMobile(false)} />}
       <aside>
         <a href={current ? route(current.id) : "#/portfolios"} className="logo">
-          <svg className="brand-icon" viewBox="0 0 36 36" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M33 8 18 2 3 10v16l15 8 15-7-6-4-9 4.3L9 22v-8l9-5 9 4z"
-            />
-            <path fill="#f3fffd" d="M14 20v-4l19-4-10 10-4-3-5 4z" />
-          </svg>
-          Cockpit
+          <img className="brand-icon" src={yukiviewIcon} alt="" />
+          <span>Yukiview</span>
         </a>
         {current &&
           (

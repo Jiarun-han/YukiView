@@ -19,14 +19,14 @@ ROOT = "/api/v1/portfolios"
 def isolated():
     settings = Settings()
     if settings.env != "test" or settings.db_schema != "public":
-        pytest.fail("Set APP_ENV=test and PGDATABASE=cockpit_test in a separate terminal")
+        pytest.fail("Set APP_ENV=test and PGDATABASE=yukiview_test in a separate terminal")
     bootstrap = build_engine(settings)
     schema = "test_" + uuid4().hex
     with bootstrap.begin() as conn:
         conn.execute(CreateSchema(schema))
     try:
         with pytest.MonkeyPatch.context() as m:
-            m.setenv("COCKPIT_TEST_SCHEMA", schema)
+            m.setenv("YUKIVIEW_TEST_SCHEMA", schema)
             cfg = Config("alembic.ini")
             command.upgrade(cfg, "001")
             with TestClient(create_app()) as c:

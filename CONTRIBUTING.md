@@ -4,7 +4,7 @@ Start from [local setup](docs/setup.md). Create a topic branch and describe a re
 
 ## Verify the change
 
-Use the disposable `cockpit_test` database with a non-superuser owner. Set `APP_ENV=test`, `PGDATABASE=cockpit_test` and `COCKPIT_TEST_SCHEMA=public`. The test runner creates a temporary schema and drops it on exit. Keep development and test credentials separate. The [workflow](.github/workflows/ci.yml) lists the exact commands.
+Use the disposable `yukiview_test` database with a non-superuser owner. Set `APP_ENV=test`, `PGDATABASE=yukiview_test` and `YUKIVIEW_TEST_SCHEMA=public`. The test runner creates a temporary schema and drops it on exit. Keep development and test credentials separate. The [workflow](.github/workflows/ci.yml) lists the exact commands.
 
 - In `backend` run Ruff, mypy, migration checks, `python -m app.cli contract check` and pytest in the project environment.
 - After an API change, run `python -m app.cli contract export` in `backend` and `npm run generate` in `contracts`. Review both snapshots.

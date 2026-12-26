@@ -1,5 +1,5 @@
 {
-  "name": "cockpit-api-contract",
+  "name": "yukiview-api-contract",
   "private": true,
   "scripts": {
     "generate": "openapi-typescript openapi.json -o api.d.ts",

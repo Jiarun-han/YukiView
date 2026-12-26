@@ -57,7 +57,6 @@ docs/verification-*.md
 docs/*-a2-b2.md
 docs/baseline.md
 docs/use-ai.md
-docs/use-cockpit.md
 *.dump
 *.pdf
 *.gguf

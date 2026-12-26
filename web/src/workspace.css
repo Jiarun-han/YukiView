@@ -20,11 +20,21 @@ aside {
 .logo {
   min-height: 70px;
   font-size: 23px;
+  padding-left: 10px;
+  gap: 9px;
+  white-space: nowrap;
 }
 .brand-icon {
   width: 32px;
   height: 32px;
-  color: #61e5c4;
+  flex: none;
+}
+@media (min-width: 961px) and (max-width: 1190px) {
+  .logo {
+    font-size: 18px;
+    padding-left: 4px;
+    gap: 8px;
+  }
 }
 aside nav .caption {
   color: #89a7ab;

@@ -1,4 +1,4 @@
-# Investment Cockpit 中文导览
+# Yukiview · 美股交易记录、盈亏分析与 AI 复盘
 
 [English](../README.md) · [安装与 CSV 格式](setup.md) · [架构与源码](architecture/README.md)
 
@@ -9,8 +9,8 @@
 先准备 Python 3.10 或更高版本，以及带 Compose 的 Docker。启动 Docker 后执行以下命令。
 
 ```sh
-git clone https://github.com/Jiarun-han/investment-cockpit.git
-cd investment-cockpit
+git clone https://github.com/Jiarun-han/yukiview.git
+cd yukiview
 python start.py
 ```
 

@@ -22,12 +22,12 @@ from app.main import create_app
 def run() -> None:
     settings = Settings()
     if settings.env != "test" or settings.db_schema != "public":
-        raise RuntimeError("Only cockpit_test is allowed")
+        raise RuntimeError("Only yukiview_test is allowed")
     engine = build_engine(settings)
     schema = "test_" + uuid4().hex
     with engine.begin() as conn:
         conn.execute(CreateSchema(schema))
-    os.environ.update(COCKPIT_TEST_SCHEMA=schema, API_PORT="8100", WEB_PORT="5174")
+    os.environ.update(YUKIVIEW_TEST_SCHEMA=schema, API_PORT="8100", WEB_PORT="5174")
     try:
         command.upgrade(Config("alembic.ini"), "head")
         web = Path(__file__).resolve().parents[2] / "web"

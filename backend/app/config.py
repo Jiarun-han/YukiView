@@ -7,6 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Mode = Literal["test", "local"]
 
 
+# Previous installations keep their physical databases. Never cross the test/dev boundary.
+DATABASES = {
+    "local": ("yukiview_dev", "cockpit_dev"),
+    "test": ("yukiview_test", "cockpit_test"),
+}
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(frozen=True, validate_default=True)
     env: Mode = Field(default_factory=lambda: cast(Mode, os.getenv("APP_ENV", "local")))
@@ -15,9 +22,9 @@ class Settings(BaseModel):
             os.getenv("APP_OWNER_ID", "00000000-0000-4000-8000-000000000101")
         )
     )
-    database: str = Field(default_factory=lambda: os.getenv("PGDATABASE", "cockpit_dev"))
+    database: str = Field(default_factory=lambda: os.getenv("PGDATABASE", "yukiview_dev"))
     db_schema: str = Field(
-        default_factory=lambda: os.getenv("COCKPIT_TEST_SCHEMA", "public"),
+        default_factory=lambda: os.getenv("YUKIVIEW_TEST_SCHEMA", "public"),
         pattern=r"^(public|test_[0-9a-f]{32})$",
     )
     max_bytes: int = Field(
@@ -40,7 +47,7 @@ class Settings(BaseModel):
     def local_only(self) -> "Settings":
         if self.allow_cloud or self.ai_mode == "cloud":
             raise ValueError("Cloud models are disabled")
-        if self.database != f"cockpit_{'test' if self.env == 'test' else 'dev'}":
+        if self.database not in DATABASES[self.env]:
             raise ValueError("Database does not match APP_ENV")
         if self.env != "test" and self.db_schema != "public":
             raise ValueError("Test schema in local mode")

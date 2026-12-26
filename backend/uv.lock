@@ -194,7 +194,7 @@ wheels = [
 ]
 
 [[package]]
-name = "investment-cockpit"
+name = "yukiview"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

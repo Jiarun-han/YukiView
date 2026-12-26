@@ -16,7 +16,7 @@ type Data = dict[str, Any]
 
 def complete(bundle: Data, schema: type[BaseModel]) -> tuple[Data, Data]:
     payload = {
-        "model": "cockpit-instruct",
+        "model": "yukiview-instruct",
         "messages": [
             {"role": "system", "content": bundle["system"]},
             {

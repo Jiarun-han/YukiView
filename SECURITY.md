@@ -1,6 +1,6 @@
 # Privacy and vulnerability reporting
 
-Investment Cockpit is a local, single-user application. It has no public login or tenant authentication. Do not expose the HTTP listener to a network, proxy it to the internet or share the workspace with untrusted users.
+Yukiview is a local, single-user application. It has no public login or tenant authentication. Do not expose the HTTP listener to a network, proxy it to the internet or share the workspace with untrusted users.
 
 Keep local keys, database volumes, statements, review evidence, model responses and exports private. A local database backup can contain the complete ledger. Ignore rules and automated scans are supplemental checks. Inspect every public change manually.
 

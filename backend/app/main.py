@@ -85,7 +85,7 @@ def create_app(
                 worker.join(timeout=32)
             engine.dispose()
 
-    app = FastAPI(title="Investment Cockpit", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Yukiview", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestLimit, limit=cfg.max_bytes + 65536)
     app.state.settings = cfg
     app.state.engine = engine
@@ -109,7 +109,7 @@ def create_app(
         try:
             response = await call_next(req)
         except Exception as exc:
-            logging.getLogger("cockpit").error(
+            logging.getLogger("yukiview").error(
                 "request=%s failure=%s", req.state.rid, type(exc).__name__
             )
             response = failure(req, Problem(500, "internal_error"))

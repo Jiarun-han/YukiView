@@ -8,7 +8,7 @@
 <radialGradient id="glow" cx="85%" cy="0%" r="94%"><stop stop-color="#113D40"/><stop offset="1" stop-color="#0B1C22"/></radialGradient><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#AACDCA" opacity=".14"/></pattern></defs>
 <rect x="0" y="0" width="1280" height="760" rx="25" fill="url(#glow)" stroke="none"/>
 <rect x="0" y="0" width="1280" height="760" rx="25" fill="url(#grid)" stroke="none"/>
-<text x="48" y="50" font-size="15.5" fill="#75EBC6" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">INVESTMENT COCKPIT     /     TRACEDANCE WORKFLOW</text>
+<text x="48" y="50" font-size="15.5" fill="#75EBC6" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">YUKIVIEW     /     TRACEDANCE WORKFLOW</text>
 <text x="1230" y="50" font-size="17" fill="#AEC7C8" font-weight="600" text-anchor="end" letter-spacing="1" font-family="Consolas,monospace">03   /   03</text>
 <text x="46" y="111" font-size="41" fill="#F1FBFA" font-weight="660" text-anchor="start" letter-spacing="-1">From a flagged answer to a regression test</text>
 <text x="48" y="164" font-size="15.5" fill="#C8B6FF" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">01   CAPTURE</text>

@@ -1,6 +1,6 @@
 name: podium
 version: '1.0'
-profile: cockpit_lab
+profile: yukiview_lab
 models:
   podium:
     +materialized: table

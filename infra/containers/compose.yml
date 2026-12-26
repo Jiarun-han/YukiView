@@ -1,4 +1,4 @@
-name: cockpit-local
+name: yukiview
 x-runtime: &runtime
   image: ${COMPOSE_PROJECT_NAME}-api:local
   network_mode: service:db
@@ -6,9 +6,9 @@ x-runtime: &runtime
     APP_ENV: local
     PGHOST: 127.0.0.1
     PGPORT: "5432"
-    PGUSER: cockpit_app
-    PGPASSWORD: ${COCKPIT_APP_PASS:?generate a sandbox password}
-    PGDATABASE: cockpit_dev
+    PGUSER: ${YUKIVIEW_ROLE:-yukiview_app}
+    PGPASSWORD: ${YUKIVIEW_APP_PASS:?generate a sandbox password}
+    PGDATABASE: ${YUKIVIEW_DATABASE:-yukiview_dev}
     WEB_PORT: "8080"
     SEPARATE_WORKER: "1"
     AI_MODE: fixed
@@ -20,15 +20,16 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: cockpit_dev
-      POSTGRES_PASSWORD: ${COCKPIT_DB_PASS:?generate a sandbox admin password}
-      COCKPIT_APP_PASS: ${COCKPIT_APP_PASS:?generate a sandbox password}
+      POSTGRES_DB: ${YUKIVIEW_DATABASE:-yukiview_dev}
+      YUKIVIEW_ROLE: ${YUKIVIEW_ROLE:-yukiview_app}
+      POSTGRES_PASSWORD: ${YUKIVIEW_DB_PASS:?generate a sandbox admin password}
+      YUKIVIEW_APP_PASS: ${YUKIVIEW_APP_PASS:?generate a sandbox password}
     ports: ["127.0.0.1:8080:8080"]
     volumes:
       - store:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h","127.0.0.1","-U", "cockpit_app", "-d", "cockpit_dev"]
+      test: ["CMD", "pg_isready", "-h","127.0.0.1","-U", "${YUKIVIEW_ROLE:-yukiview_app}", "-d", "${YUKIVIEW_DATABASE:-yukiview_dev}"]
       interval: 3s
       timeout: 3s
       retries: 20

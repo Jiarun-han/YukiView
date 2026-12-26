@@ -32,7 +32,7 @@ def start() -> None:
             )
             res = c.getresponse()
             return (
-                res.status == 200 and json.loads(res.read())["data"][0]["id"] == "cockpit-instruct"
+                res.status == 200 and json.loads(res.read())["data"][0]["id"] == "yukiview-instruct"
             )
         except (OSError, ValueError, KeyError):
             return False
@@ -55,7 +55,7 @@ def start() -> None:
             "--api-key-file",
             str(TOKEN),
             "--alias",
-            "cockpit-instruct",
+            "yukiview-instruct",
             "-m",
             str(model),
             "-ngl",

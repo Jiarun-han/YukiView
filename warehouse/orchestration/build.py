@@ -227,7 +227,7 @@ def snow_check(data, models):
 
     fs = FakeSnow()
     try:
-        con = connect_dbapi(fs, database="COCKPIT", schema="LAB", paramstyle="qmark")
+        con = connect_dbapi(fs, database="YUKIVIEW", schema="LAB", paramstyle="qmark")
         cur = con.cursor()
         for name, ddl in TABLES.items():
             cur.execute(f"create table {name} ({ddl})")
@@ -237,7 +237,7 @@ def snow_check(data, models):
         cur.execute(f"create table carry ({CARRY})")
         for name in MODELS:
             sql = re.sub(
-                r'"cockpit_(?:dev|test)"\."wh_[a-f0-9]{32}"\."([a-z_]+)"', r"\1", models[name]
+                r'"(?:yukiview|cockpit)_(?:dev|test)"\."wh_[a-f0-9]{32}"\."([a-z_]+)"', r"\1", models[name]
             )
             cur.execute("create table " + name + " as " + sql)
         cur.execute(
@@ -260,6 +260,8 @@ def snow_check(data, models):
 
 def build(snap, previous=None, force=None, interrupt=False):
     if os.getenv("PGHOST") != "127.0.0.1" or os.getenv("PGDATABASE") not in (
+        "yukiview_dev",
+        "yukiview_test",
         "cockpit_dev",
         "cockpit_test",
     ):
@@ -281,7 +283,7 @@ def build(snap, previous=None, force=None, interrupt=False):
         with conn, conn.cursor() as c:
             info = stage(c, schema, snap, rows, sigs, previous or {}, force)
         step("stage")
-        with tempfile.TemporaryDirectory(prefix="cockpit_") as tmp:
+        with tempfile.TemporaryDirectory(prefix="yukiview_") as tmp:
             tests, models = dbt_run(Path(tmp), schema)
         step("dbt")
         with conn, conn.cursor() as c:

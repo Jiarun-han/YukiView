@@ -30,9 +30,9 @@ def signature(db):
 
 
 def main():
-    if os.getenv("PGHOST") != "127.0.0.1" or os.getenv("PGDATABASE") != "cockpit_dev":
-        raise RuntimeError("local cockpit_dev only")
-    home = Path(os.environ["COCKPIT_DATA"]).resolve()
+    if os.getenv("PGHOST") != "127.0.0.1" or os.getenv("PGDATABASE") not in ("yukiview_dev","cockpit_dev"):
+        raise RuntimeError("local development database only")
+    home = Path(os.getenv("YUKIVIEW_DATA") or os.environ["COCKPIT_DATA"]).resolve()
     backups = home / "backups"
     backups.mkdir(exist_ok=True)
     file = backups / ("warehouse-" + datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + ".dump")

@@ -20,9 +20,9 @@ def test_g02_liveness_does_not_open_database():
 
 def test_g02_fail_closed(monkeypatch):
     monkeypatch.setenv("APP_ENV", "test")
-    monkeypatch.setenv("PGDATABASE", "cockpit_dev")
+    monkeypatch.setenv("PGDATABASE", "yukiview_dev")
     with pytest.raises(ValueError):
         Settings()
-    for db, admin in [("cockpit_dev", False), ("cockpit_test", True)]:
+    for db, admin in [("yukiview_dev", False), ("yukiview_test", True)]:
         with pytest.raises(RuntimeError):
             assert_database("test", db, admin)
