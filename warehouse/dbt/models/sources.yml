@@ -1,0 +1,46 @@
+version: 2
+sources:
+  - name: landing
+    schema: "{{ target.schema }}"
+    tables:
+      - name: carry
+      - name: observations
+      - name: executions
+models:
+  - name: dim_portfolio
+    columns:
+      - name: portfolio_key
+        data_tests: [unique, not_null]
+  - name: dim_instrument
+    columns:
+      - name: symbol
+        data_tests: [unique, not_null]
+  - name: stg_fills
+    columns:
+      - name: event_key
+        data_tests: [unique, not_null]
+      - name: trade_day
+        data_tests: [not_null]
+      - name: side
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['BUY','SELL']
+  - name: fct_fills
+    columns:
+      - name: symbol
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_instrument')
+                field: symbol
+      - name: portfolio_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_portfolio')
+                field: portfolio_key
+  - name: mart_portfolio_review
+    columns:
+      - name: trade_day
+        data_tests: [unique, not_null]

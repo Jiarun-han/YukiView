@@ -1,0 +1,8 @@
+name: podium
+version: '1.0'
+profile: cockpit_lab
+models:
+  podium:
+    +materialized: table
+flags:
+  send_anonymous_usage_stats: false

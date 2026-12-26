@@ -1,0 +1,279 @@
+.pf {
+  min-width: 0;
+}
+.pf .pf-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.pf .pf-kpi {
+  padding: 21px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.pf-kpi strong {
+  display: block;
+  font-size: clamp(20px, 1.9vw, 31px);
+  letter-spacing: -0.7px;
+  margin: 12px 0 7px;
+  font-weight: 640;
+}
+.pf .pf-kpi:first-child {
+  background: var(--ink);
+  color: white;
+  border: 0;
+}
+.pf .pf-kpi:first-child small {
+  color: #c6d4f1;
+}
+.pf-up {
+  color: #027957;
+}
+.pf-down {
+  color: #b33939;
+}
+.pf-kpi:first-child .pf-up {
+  color: #81ecc0;
+}
+.pf-kpi:first-child .pf-down {
+  color: #ffb6ac;
+}
+.pf-top,
+.pf-method,
+.pf-empty {
+  padding: 22px;
+}
+.pf-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 56px 20px;
+}
+.pf-empty > svg {
+  width: 36px;
+  height: 36px;
+  color: var(--blue);
+}
+.pf-empty p {
+  max-width: 510px;
+}
+.pf-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pf-top p {
+  margin-top: 5px;
+}
+.pf-warning,
+.pf-success,
+.rv-instructions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #865219;
+  background: #fff7e7;
+  padding: 12px 22px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pf-success,
+.rv-instructions {
+  border-radius: 8px;
+  color: #2d529a;
+  background: #e6f5f0;
+  margin-bottom: 14px;
+}
+.rv-instructions {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.rv-instructions p {
+  color: #435978;
+}
+.pf-scroll {
+  overflow: auto;
+  border-radius: 0 0 14px 14px;
+}
+.pf-scroll table {
+  min-width: 940px;
+  width: 100%;
+}
+.pf-scroll td,
+.pf-scroll th {
+  padding: 16px 13px;
+  text-align: right;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pf-scroll th {
+  font-size: 11px;
+}
+.pf-scroll td:first-child,
+.pf-scroll th:first-child {
+  text-align: left;
+  padding-left: 22px;
+}
+.pf-scroll td:last-child {
+  padding-right: 20px;
+}
+.pf-scroll td:last-child button {
+  min-height: 32px;
+  padding: 6px 9px;
+  margin-left: auto;
+}
+.pf-scroll small {
+  font-size: 11px;
+}
+.pf-problem {
+  color: #98600f;
+}
+.pf-magnitude {
+  height: 4px;
+  background: #edf1f8;
+  border-radius: 6px;
+  margin: 6px 0 0 auto;
+  width: 72px;
+}
+.pf-magnitude span {
+  display: block;
+  background: currentColor;
+  height: 100%;
+  border-radius: 6px;
+  margin-left: auto;
+}
+.pf-method > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 18px 0;
+}
+.pf-method svg {
+  color: var(--blue);
+}
+.pf-method small {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.pf-ledger {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.pf-provider {
+  display: grid;
+  gap: 10px;
+  background: #f4f7fc;
+  padding: 14px;
+  border-radius: 10px;
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .pf .pf-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .pf .pf-kpi {
+    padding: 16px;
+  }
+}
+@media (max-width: 680px) {
+  .pf-method > div {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .pf .pf-kpi {
+    padding: 14px;
+  }
+  .pf .pf-kpi small {
+    font-size: 11px;
+  }
+  .pf-scroll table,
+  .pf-scroll tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .pf-scroll thead {
+    display: none;
+  }
+  .pf-scroll tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .pf-scroll tr td {
+    display: block;
+    padding: 0 !important;
+    white-space: normal;
+    text-align: left;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+  .pf-scroll td:last-child {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .pf-scroll td:nth-child(2)::before {
+    content: "Price";
+  }
+  .pf-scroll td:nth-child(3)::before {
+    content: "Avg. cost";
+  }
+  .pf-scroll td:nth-child(4)::before {
+    content: "Market value";
+  }
+  .pf-scroll td:nth-child(5)::before {
+    content: "Realized";
+  }
+  .pf-scroll td:nth-child(6)::before {
+    content: "Unrealized";
+  }
+  .pf-scroll td:nth-child(7)::before {
+    content: "Gross P&L";
+  }
+  .pf-scroll td::before {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 5px;
+  }
+  .pf-magnitude {
+    margin-left: 0;
+  }
+}
+.pf-statement {
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 2fr;
+  gap: 15px;
+  align-items: center;
+}
+.pf-statement strong {
+  display: block;
+  font-size: 23px;
+  margin-top: 6px;
+  letter-spacing: -0.4px;
+}
+.pf-statement b {
+  font-size: 13px;
+  font-weight: 550;
+}
+.pf .pf-top button[aria-pressed="true"] {
+  color: var(--blue);
+  background: #e5f4f0;
+}
+@media (max-width: 680px) {
+  .pf-statement {
+    grid-template-columns: 1fr;
+  }
+}

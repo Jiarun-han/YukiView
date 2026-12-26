@@ -1,0 +1,38 @@
+import { test, expect } from "@playwright/test";
+
+test("First launch has no ledgers, transactions, reports or evaluation cases", async ({
+  page,
+}) => {
+  if (
+    process.env.APP_ENV !== "test" ||
+    !process.env.COCKPIT_TEST_SCHEMA?.startsWith("test_")
+  )
+    throw Error("Use the isolated test runner");
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Start with your own trades." }),
+  ).toBeVisible();
+  await expect(page.locator(".accounts")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await page
+    .getByRole("button", { name: "Create your first portfolio" })
+    .click();
+  const pane = page.getByRole("dialog");
+  await pane.locator('[name="name"]').fill("Empty ledger");
+  await pane.locator('[name="broker"]').fill("Local");
+  await pane.locator('[name="ledger_code"]').fill("EMPTY");
+  await pane.getByRole("button", { name: "Create portfolio" }).click();
+  await expect(
+    page.getByText("No positions yet.", { exact: false }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.getByRole("link", { name: "TraceDance" }).click();
+  await expect(page.getByText("暂无符合条件的候选")).toBeVisible();
+  await page.getByRole("link", { name: "Data pipeline" }).click();
+  await expect(page.getByText("建立第一份报表")).toBeVisible();
+  await page.getByRole("link", { name: "Trade history" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+});

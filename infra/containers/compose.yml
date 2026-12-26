@@ -1,0 +1,69 @@
+name: cockpit-local
+x-runtime: &runtime
+  image: ${COMPOSE_PROJECT_NAME}-api:local
+  network_mode: service:db
+  environment:
+    APP_ENV: local
+    PGHOST: 127.0.0.1
+    PGPORT: "5432"
+    PGUSER: cockpit_app
+    PGPASSWORD: ${COCKPIT_APP_PASS:?generate a sandbox password}
+    PGDATABASE: cockpit_dev
+    WEB_PORT: "8080"
+    SEPARATE_WORKER: "1"
+    AI_MODE: fixed
+    ALLOW_CLOUD: "false"
+  security_opt: ["no-new-privileges:true"]
+  depends_on:
+    db: {condition: service_healthy}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cockpit_dev
+      POSTGRES_PASSWORD: ${COCKPIT_DB_PASS:?generate a sandbox admin password}
+      COCKPIT_APP_PASS: ${COCKPIT_APP_PASS:?generate a sandbox password}
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - store:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h","127.0.0.1","-U", "cockpit_app", "-d", "cockpit_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *runtime
+    build:
+      context: ../..
+      dockerfile: infra/containers/backend.Dockerfile
+    command: ["python","-m","alembic","upgrade","head"]
+  api:
+    <<: *runtime
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u;u.urlopen('http://127.0.0.1:8000/ready',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    restart: unless-stopped
+  worker:
+    <<: *runtime
+    depends_on:
+      api: {condition: service_healthy}
+    command: ["python","-m","app.worker"]
+    stop_grace_period: 220s
+    restart: unless-stopped
+  web:
+    image: ${COMPOSE_PROJECT_NAME}-web:local
+    build:
+      context: ../..
+      dockerfile: infra/containers/web.Dockerfile
+    network_mode: service:db
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  store: {}

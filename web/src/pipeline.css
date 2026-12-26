@@ -1,0 +1,282 @@
+.pl {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+.pl .heading,
+.pl-head,
+.pl-banner,
+.pl-controls,
+.pl-check,
+.pl-chain > div > div,
+.pl-numbers {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pl .heading,
+.pl-head,
+.pl-banner {
+  justify-content: space-between;
+}
+.pl .heading p,
+.pl p {
+  color: #536583;
+  margin: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pl h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.pl small {
+  font-size: 12px;
+  color: #57708e;
+}
+.pl .pl-neg {
+  color: #b33144;
+}
+.pl .pl-pos {
+  color: #04775a;
+}
+.pl-controls {
+  gap: 7px;
+}
+.pl :is(input, select) {
+  width: auto;
+  margin: 0;
+  max-width: 100%;
+}
+.pl a,
+.pl summary {
+  font-weight: 550;
+  color: #315bc7;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pl-notice,
+.pl-section,
+.pl-banner {
+  background: white;
+  border: 1px solid #dfe6f2;
+  border-radius: 15px;
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  min-width: 0;
+}
+.pl-notice {
+  background: #e8f0ff;
+  color: #2e509a;
+}
+.pl .warn {
+  background: #fff3e0;
+  color: #982d19;
+}
+.pl-banner {
+  background: linear-gradient(112deg, #112448, #1e4081);
+  color: white;
+  border: none;
+  padding: 22px 26px;
+}
+.pl-banner h2 {
+  font-size: 32px;
+  letter-spacing: -0.7px;
+  margin: 6px 0 0;
+}
+.pl-banner p,
+.pl-numbers {
+  margin: 0;
+  color: #d4e5ff;
+}
+.pl-check {
+  font-size: 13px;
+  color: #91efcb;
+  gap: 6px;
+}
+.pl-numbers {
+  gap: 26px;
+  font-size: 13px;
+}
+.pl-numbers strong {
+  display: block;
+  color: white;
+  font-size: 24px;
+}
+.pl-chain {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.pl-chain > div {
+  background: #f6f9ff;
+  border: 1px solid #e4ecfb;
+  padding: 13px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.pl-chain > div > div {
+  gap: 7px;
+}
+.pl-chain svg {
+  color: #345cda;
+  width: 18px;
+  height: 18px;
+}
+.pl-chain b,
+.pl-chain small {
+  display: block;
+  font-weight: 450;
+  font-size: 12px;
+}
+.pl-chain b {
+  color: #196850;
+  margin-top: 8px;
+}
+.pl details {
+  margin-top: 9px;
+  font-size: 13px;
+}
+.pl li {
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.pl-chart {
+  position: relative;
+  height: 172px;
+  margin: 10px 6px;
+}
+.pl-chart svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pl-chart b {
+  position: absolute;
+  background: #315eea;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 1px 5px #2136804a;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+}
+.pl-chart input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.pl-chart:focus-within {
+  outline: 2px solid #94b0ff;
+}
+.pl-summary {
+  font-size: 13px;
+  background: #eff5ff;
+  padding: 11px 15px;
+  border-radius: 9px;
+  margin: 15px 0 4px;
+}
+.pl-scroll {
+  overflow: auto;
+  max-width: 100%;
+  margin: 12px 0;
+}
+.pl-limited {
+  max-height: 300px;
+}
+.pl table {
+  border-collapse: collapse;
+  min-width: 0;
+  width: 100%;
+  white-space: nowrap;
+}
+.pl :is(td, th) {
+  text-align: right;
+  padding: 10px;
+  border-bottom: 1px solid #ebeff7;
+  font-size: 13px;
+}
+.pl :is(td, th):first-child {
+  text-align: left;
+}
+.pl th {
+  background: #f5f8fc;
+  position: sticky;
+  top: 0;
+  font-size: 12px;
+  color: #62718a;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@media (max-width: 1100px) {
+  .pl-chain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .pl-section,
+  .pl-banner {
+    padding: 16px;
+  }
+  .pl-numbers {
+    gap: 17px;
+  }
+  .pl-numbers strong {
+    font-size: 20px;
+  }
+  .pl-numbers,
+  .pl-chain > div {
+    font-size: 12px;
+  }
+  .pl-chain > div {
+    padding: 10px;
+  }
+  .pl h2 {
+    font-size: 16px;
+  }
+  .pl-banner h2 {
+    font-size: 26px;
+  }
+  .pl-controls {
+    gap: 5px;
+  }
+  .pl-controls button,
+  .pl-controls select {
+    padding: 8px 10px;
+  }
+  .pl-head {
+    gap: 7px;
+  }
+}
+.pl-month {
+  background: #f4f8ff;
+  padding: 11px 15px;
+  border-radius: 12px;
+  margin: 9px 0 16px;
+  font-size: 13px;
+}
+.pl-month svg {
+  color: #315eea;
+  vertical-align: middle;
+}
+.pl-month button {
+  font-size: 12px;
+  white-space: normal;
+  height: auto;
+  padding: 7px 9px;
+}
+.pl-month pre {
+  max-width: 100%;
+  overflow: auto;
+  background: #182845;
+  color: #e3efff;
+  border-radius: 8px;
+  padding: 13px;
+  line-height: 1.75;
+}
