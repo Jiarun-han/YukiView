@@ -1268,12 +1268,6 @@ dialog.quick {
   .equity-axis {
     margin-left: 35px;
   }
-  .holdings table tr > *:nth-child(3) {
-    display: table-cell;
-  }
-  .holdings table tr > *:nth-child(2) {
-    display: none;
-  }
   .holdings td,
   .holdings th {
     font-size: 12px;
@@ -1325,11 +1319,19 @@ dialog.quick {
   .day-actions a:last-child {
     padding-inline: 3px;
   }
-  .holdings :is(td, th):nth-child(5) {
+  .holdings .ticker {
     display: none;
   }
-  .holdings :is(td, th):nth-child(3) {
-    padding-right: 12px;
+  .holdings .symbol {
+    min-width: 0;
+  }
+  .holdings td:first-child,
+  .holdings th:first-child {
+    padding-left: 9px;
+  }
+  .holdings .badge {
+    gap: 3px;
+    padding: 3px 4px;
   }
 }
 
@@ -1358,6 +1360,13 @@ dialog.quick {
   }
 }
 @media (max-width: 750px) {
+  .holdings td.strong .mobile-only {
+    margin-top: 2px;
+    font-weight: 555;
+  }
+  .holdings th .mobile-only {
+    font-size: 10px;
+  }
   .holdings .bar .tools {
     width: 100%;
   }

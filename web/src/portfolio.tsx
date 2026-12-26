@@ -462,7 +462,12 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
               <thead>
                 <tr>
                   <th>Symbol</th>
-                  <th>Shares</th>
+                  <th>
+                    Shares
+                    {report && (
+                      <small className="mobile-only">Realized P&amp;L</small>
+                    )}
+                  </th>
                   <th>{report ? "Realized · All" : "Net change"}</th>
                   <th>Broker shares</th>
                   <th>Status</th>
@@ -482,6 +487,9 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                 {rows.map((r) => {
                   const history = route(p.id, "history?symbol=" + r.symbol);
                   const net = pnl.get(r.symbol);
+                  const netClass = net ? (net > 0 ? "green" : "red") : "";
+                  const netText =
+                    net == null ? "—" : (net > 0 ? "+" : "") + money(net);
                   return (
                     <tr key={r.symbol}>
                       <td>
@@ -491,14 +499,16 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                       </td>
                       <td className="strong">
                         {shares(r.reconstructed_quantity)}
-                        <small className="mobile-only">shares</small>
+                        {report ? (
+                          <small className={"mobile-only " + netClass}>
+                            {netText}
+                          </small>
+                        ) : (
+                          <small className="mobile-only">shares</small>
+                        )}
                       </td>
                       {report ? (
-                        <td className={net ? (net > 0 ? "green" : "red") : ""}>
-                          {net == null
-                            ? "—"
-                            : (net > 0 ? "+" : "") + money(net)}
-                        </td>
+                        <td className={netClass}>{netText}</td>
                       ) : (
                         <td
                           className={
