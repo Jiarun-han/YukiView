@@ -1,0 +1,102 @@
+name: Cockpit checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cockpit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP_ENV: test
+      AI_MODE: fixed
+      ALLOW_CLOUD: "false"
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: cockpit_ci
+      PGDATABASE: cockpit_test
+      PGPASSWORD: temporary-runner-only
+      COCKPIT_TEST_SCHEMA: public
+      UV_PYTHON: "3.12"
+      PYTHONUTF8: "1"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: runner-bootstrap-only
+          POSTGRES_DB: cockpit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cockpit_test"
+          --health-interval 5s --health-timeout 4s --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Provision isolated application role
+        run: |
+          PGPASSWORD=runner-bootstrap-only psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE cockpit_ci LOGIN PASSWORD 'temporary-runner-only' NOSUPERUSER;
+          ALTER DATABASE cockpit_test OWNER TO cockpit_ci;
+          GRANT ALL ON SCHEMA public TO cockpit_ci;
+          SQL
+      - name: Install locked dependencies
+        run: |
+          python -m pip install uv==0.14.0
+          npm install --global pnpm@11.25.0
+          (cd backend && uv sync --locked)
+          (cd contracts && npm ci --ignore-scripts)
+          (cd web && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium)
+      - name: Install and verify local warehouse tools
+        run: |
+          uv venv warehouse/.venv --python 3.12
+          uv pip install --python warehouse/.venv/bin/python -r warehouse/requirements.txt
+          warehouse/.venv/bin/python -c "import fakesnow, duckdb, psycopg2"
+          warehouse/.venv/bin/dbt --version
+          COCKPIT_APP_PASS=ci-config-only COCKPIT_DB_PASS=ci-admin-config-only docker compose -f infra/containers/compose.yml config -q
+      - name: Verify public files
+        run: python tools/check_public.py
+      - name: Python, migrations, API and isolated PostgreSQL tests
+        working-directory: backend
+        run: |
+          source .venv/bin/activate
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m mypy app
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m app.cli contract check
+          python -m pytest -q
+      - name: Contract and React
+        run: |
+          (cd contracts && npm run check)
+          (cd web && pnpm lint && pnpm exec vitest run && pnpm build)
+      - name: Browser journeys from an empty workspace
+        working-directory: backend
+        run: .venv/bin/python -m tests.browser
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build the workspace and verify empty startup
+        run: |
+          python3 start.py
+          curl -fsS http://127.0.0.1:8080/api/v1/portfolios | python3 -c 'import json,sys; assert json.load(sys.stdin)["data"]["items"] == []'
+      - name: Stop isolated containers
+        if: always()
+        run: python3 start.py down
