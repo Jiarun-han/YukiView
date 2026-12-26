@@ -1,6 +1,7 @@
 """Durable PostgreSQL jobs. Never keep a transaction open for inference."""
 
 import logging
+import signal
 import subprocess
 from datetime import UTC, datetime, timedelta
 from threading import Event
@@ -195,4 +196,11 @@ def loop(engine: Engine, settings: Settings, stop: Event) -> None:
 
 if __name__ == "__main__":
     cfg = Settings()
-    loop(build_engine(cfg), cfg, Event())
+    stopping = Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
+    signal.signal(signal.SIGINT, lambda *_: stopping.set())
+    database = build_engine(cfg)
+    try:
+        loop(database, cfg, stopping)
+    finally:
+        database.dispose()

@@ -2,7 +2,6 @@
 
 import http.client
 import json
-import os
 import secrets
 import subprocess
 import time
@@ -69,7 +68,7 @@ def start() -> None:
             "16384",
         ],
         cwd=HOME,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
