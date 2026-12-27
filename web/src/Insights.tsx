@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { lazy, Suspense, useState, useRef } from "react";
 import {
   Sparkles,
   ArrowUpRight,
@@ -20,65 +20,13 @@ import {
 import { say as t, language } from "./language";
 import { ErrorNote, Pending } from "./ui";
 import "./insights.css";
+const DecisionReview = lazy(async () => ({
+  default: (await import("./DecisionReview")).DecisionReview,
+}));
 type Facts = Record<string, string>;
 type Data = Schema["Insight"];
 const usd = (n: string) => money(Number(n));
 const change = (v: string) => (Number(v) > 0 ? "+" + usd(v) : usd(v));
-function KeyFinding({ f }: { f: Facts }) {
-  const smaller = Number(f.mix_effect) < 0 && Number(f.size_effect) > 0;
-  let title = "",
-    line = "";
-  if (
-    f.same_size &&
-    Number(f.extra_wins) > 0 &&
-    Number(f.reversed_to_loss) > 0
-  ) {
-    title = t(
-      "把这次加仓和剩下的底仓分开评价",
-      "Judge the add separately from the original holding",
-    );
-    line = t(
-      `减回 ${f.initial_qty} 股后，比一直持有${Number(f.cash_change) >= 0 ? "多" : "少"}了 ${money(Math.abs(Number(f.cash_change)))} 现金。过去 ${f.extra_wins} 次相似的往返赚了钱，其中 ${f.reversed_to_loss} 次整轮仍亏。别用这段差价替底仓的判断打分。`,
-      `At ${f.initial_qty} shares again, cash changed by ${change(f.cash_change)} versus holding. Of ${f.extra_wins} profitable adds in matching cycles, ${f.reversed_to_loss} still ended in a loss for the full cycle.`,
-    );
-  } else if (f.same_spend && smaller && Number(f.replayed) >= 15) {
-    title = t(
-      "先验证总投入上限，再判断第三笔买入是否多余",
-      "Test overall outlay before ruling out a third buy",
-    );
-    line = t(
-      `把每轮投入都控制在前两笔的金额，按原节奏缩小每笔会亏 ${money(Math.abs(Number(f.same_spend)))}，只留前两笔会亏 ${money(Math.abs(Number(f.capped)))}。同样的买入额，取消后续买入反而多亏 ${money(Math.abs(Number(f.mix_effect)))}。`,
-      `At the same purchase outlay, scaling all fills returned ${usd(f.same_spend)} vs ${usd(f.capped)} keeping only two buys. Dropping later buys did ${money(Math.abs(Number(f.mix_effect)))} worse.`,
-    );
-    if (Number(f.same_spend) > 0 || Number(f.capped) > 0)
-      line = t(
-        `同等买入额下，按原节奏缩小每笔的结果为 ${usd(f.same_spend)}，只保留前两笔的结果为 ${usd(f.capped)}。`,
-        line,
-      );
-  } else if (f.two_change && Number(f.two_change) > 0) {
-    title = t(
-      "把整轮损益和最后一笔卖出分开看",
-      "Compare the entire cycle with its final sale",
-    );
-    line = t(
-      `这轮实际 ${usd(f.cycle_realized)}。如果保留前两笔买入、每次仍按相同比例退出，模拟为 ${usd(f.first_two)}，改善 ${usd(f.two_change)}。这同时改变了投入，不能据此把差额全算作选时失误。`,
-      `Actual ${usd(f.cycle_realized)} vs ${usd(f.first_two)} with two buy fills and the same exit fractions. This also changes outlay, so the gap cannot be attributed entirely to timing.`,
-    );
-  }
-  if (!title) return null;
-  return (
-    <div className="iv-lead">
-      <small>
-        {t(
-          "从你的记录看 · 历史对照",
-          "In your records · historical comparison",
-        )}
-      </small>
-      <h2>{title}</h2>
-      <p>{line}</p>
-    </div>
-  );
-}
 function PortfolioStory({ f, pid }: { f: Facts; pid: string }) {
   const better = Number(f.difference) > 0;
   const efficient = Number(f.capped_per_1k) > Number(f.actual_per_1k);
@@ -478,7 +426,7 @@ function Report({
   setup: boolean;
   onDraft?: (text: string) => void;
 }) {
-  const f = { ...data.facts, ...data.comparison };
+  const f = { ...data.facts, ...data.comparison, ...data.breakdown.facts };
   const [configured, ready] = useState(data.configured),
     [settings, open] = useState(setup),
     [issue, setIssue] = useState(""),
@@ -488,6 +436,64 @@ function Report({
   const w = useWrite(p.id);
   const writing = w.busy || changing;
   const cloud = saved?.result;
+  const reading = saved?.reading;
+  const ref = data.breakdown.selected[0];
+  const alert = data.breakdown.trials
+    .find((r) => r.multiple === 2)
+    ?.examples.find((e) => e.decision === ref?.decision);
+  const takeaway =
+    reading?.action === "budget"
+      ? (alert
+          ? t(
+              "以首笔两倍试算，" +
+                alert.symbol +
+                " 第 " +
+                alert.first_hit +
+                " 笔买入前只剩 " +
+                usd(alert.allowed) +
+                " 额度，实际又花了 " +
+                usd(alert.requested) +
+                "。",
+              "Under the 2× scenario, " +
+                alert.symbol +
+                " had " +
+                usd(alert.allowed) +
+                " left before buy " +
+                alert.first_hit +
+                " but the fill cost " +
+                usd(alert.requested) +
+                ". ",
+            )
+          : "") +
+        t(
+          "下次加仓前，用自己的本金上限减去剩余持仓成本。订单超过差额就先暂停核对，别因为均价变低就扩大预算。",
+          "Before adding, subtract the remaining cost basis from your own limit. Pause for review when a proposed order exceeds that difference. A lower average cost alone does not justify a larger budget.",
+        )
+      : reading?.action === "drawdown"
+        ? (ref && +ref.peak_shares > +ref.first_shares
+            ? t(
+                "这轮每跌 $1 要承受的损失从 " +
+                  usd(ref.first_shares) +
+                  " 扩大到 " +
+                  usd(ref.peak_shares) +
+                  "。",
+                "In this cycle exposure to a $1 drop grew from " +
+                  usd(ref.first_shares) +
+                  " to " +
+                  usd(ref.peak_shares) +
+                  ". ",
+              )
+            : "") +
+          t(
+            "下次加仓前，按原计划能承受的跌幅，算一遍加仓后的总亏损。超出可承受金额就先暂停，别用更低的均价代替风险判断。",
+            "Before adding, test the full position at the decline in your plan. Pause for review if the loss exceeds your tolerance. A lower average cost alone does not reduce exposure.",
+          )
+        : reading?.action === "separate"
+          ? t(
+              "先把临时往返的盈利剔除，再复核原持仓允许的亏损范围。不要把这笔已赚的差价算作新预算。",
+              "Revisit the original loss budget independently of the cash gain. Keep the gain out of the new budget.",
+            )
+          : "";
   async function session(remove = false) {
     if (writing) return;
     wait(true);
@@ -532,230 +538,274 @@ function Report({
   );
   return (
     <section className="iv" data-testid="insights">
-      <KeyFinding f={f} />{" "}
-      <div className="iv-deep">
-        <div className="iv-head">
-          <span className="iv-kicker">
-            <Sparkles size={17} />
-            DeepSeek Flash · {t("思考模式已关闭", "Thinking off")}
-          </span>
-          {!p.archived_at && (
-            <div className="iv-buttons">
-              <button
-                className="textlink"
-                disabled={writing}
-                onClick={() => open(!settings)}
-              >
-                {settings
-                  ? t("收起设置", "Hide settings")
-                  : configured
-                    ? t("管理密钥", "Manage key")
-                    : t("设置密钥", "Set API key")}
-              </button>
-              <button
-                className="primary"
-                disabled={writing}
-                onClick={() => {
-                  if (!configured) {
-                    open(true);
-                    return;
-                  }
-                  w.send<Schema["Commentary"]>(
-                    url + "/generate",
-                    {
-                      focus: { ...target, lang: language },
-                      signature: data.signature,
-                      consent: true,
-                    },
-                    (r) => {
-                      if (r.signature === data.signature) {
-                        set(r);
-                        open(false);
+      <Suspense fallback={<Pending />}>
+        <DecisionReview data={data} pid={p.id}>
+          <div className="iv-deep">
+            <div className="iv-head">
+              <span className="iv-kicker">
+                <Sparkles size={17} />
+                {t("AI 复盘", "AI review")} · DeepSeek Flash
+              </span>
+              {!p.archived_at && (
+                <div className="iv-buttons">
+                  <button
+                    className="textlink"
+                    disabled={writing}
+                    onClick={() => open(!settings)}
+                  >
+                    {settings
+                      ? t("收起设置", "Hide settings")
+                      : configured
+                        ? t("管理密钥", "Manage key")
+                        : t("设置密钥", "Set API key")}
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={writing}
+                    onClick={() => {
+                      if (!configured) {
+                        open(true);
+                        return;
                       }
-                    },
-                  );
+                      w.send<Schema["Commentary"]>(
+                        url + "/generate",
+                        {
+                          focus: { ...target, lang: language },
+                          signature: data.signature,
+                          consent: true,
+                        },
+                        (r) => {
+                          if (r.signature === data.signature) {
+                            set(r);
+                            open(false);
+                          }
+                        },
+                      );
+                    }}
+                  >
+                    <Sparkles size={16} />
+                    {w.busy
+                      ? t("正在解读…", "Analyzing…")
+                      : saved
+                        ? t("重新生成解读", "Analyze again")
+                        : t("生成 AI 复盘", "Generate AI review")}
+                  </button>
+                </div>
+              )}
+            </div>
+            {settings && !p.archived_at && (
+              <form
+                className="iv-settings"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void session();
                 }}
-              >
-                <Sparkles size={16} />
-                {w.busy
-                  ? t("正在解读…", "Analyzing…")
-                  : saved
-                    ? t("重新生成解读", "Analyze again")
-                    : t("生成 AI 复盘", "Generate AI review")}
-              </button>
-            </div>
-          )}
-        </div>
-        {settings && !p.archived_at && (
-          <form
-            className="iv-settings"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void session();
-            }}
-            autoComplete="off"
-          >
-            <label>
-              {t(
-                "在本机输入 DeepSeek API 密钥",
-                "Enter your DeepSeek API key locally",
-              )}
-              <input
-                type="password"
-                ref={input}
-                autoFocus={setup}
-                placeholder="sk-…"
                 autoComplete="off"
-                disabled={writing}
-                required
-                minLength={16}
-                maxLength={256}
-              />
-            </label>
-            <div className="iv-buttons">
-              <button className="primary" disabled={writing}>
-                {data.persistent
-                  ? t("加密保存", "Save encrypted")
-                  : t("本次运行使用", "Use for this session")}
-              </button>
-              {configured && (
-                <button
-                  type="button"
-                  disabled={writing}
-                  onClick={() => void session(true)}
-                >
-                  {t("清除密钥", "Forget key")}
-                </button>
+              >
+                <label>
+                  {t(
+                    "在本机输入 DeepSeek API 密钥",
+                    "Enter your DeepSeek API key locally",
+                  )}
+                  <input
+                    type="password"
+                    ref={input}
+                    autoFocus={setup}
+                    placeholder="sk-…"
+                    autoComplete="off"
+                    disabled={writing}
+                    required
+                    minLength={16}
+                    maxLength={256}
+                  />
+                </label>
+                <div className="iv-buttons">
+                  <button className="primary" disabled={writing}>
+                    {data.persistent
+                      ? t("加密保存", "Save encrypted")
+                      : t("本次运行使用", "Use for this session")}
+                  </button>
+                  {configured && (
+                    <button
+                      type="button"
+                      disabled={writing}
+                      onClick={() => void session(true)}
+                    >
+                      {t("清除密钥", "Forget key")}
+                    </button>
+                  )}
+                </div>
+                <small>
+                  {data.persistent
+                    ? t(
+                        "仅在本机用当前 Windows 账户加密保存，重启后自动读取。保存不扣费。",
+                        "Encrypted for this Windows account. Restored at startup. Saving is free.",
+                      )
+                    : t(
+                        "密钥只保留在本机服务的内存中，重启服务即清除。保存不扣费，不验证余额。",
+                        "The local service keeps this key in memory until restart. Saving does not validate the balance or incur a charge.",
+                      )}
+                </small>
+                <ErrorNote error={issue} />
+              </form>
+            )}
+            <ErrorNote error={w.error} />
+            <div aria-live="polite">
+              {cloud && saved ? (
+                <div className="iv-answer">
+                  <small>
+                    {t("DeepSeek 解读节选", "DeepSeek excerpt")} ·{" "}
+                    {asDate(saved.created, true)} ET
+                  </small>
+                  {reading?.analysis ? (
+                    <p className="dr-opinion">{reading.analysis}</p>
+                  ) : (
+                    <p>
+                      {t(
+                        "这次回答没有可核对的解释。下面只展示本机算出的结果。",
+                        "No verifiable interpretation was found. The analysis below uses the local ledger.",
+                      )}
+                    </p>
+                  )}
+                  {takeaway && (
+                    <div className="dr-advice">
+                      <b>{t("下一笔怎么做", "Practical step")}</b>
+                      <p>{takeaway}</p>
+                    </div>
+                  )}
+                  {onDraft && !p.archived_at && takeaway && (
+                    <button
+                      className="iv-note"
+                      type="button"
+                      onClick={() =>
+                        onDraft(
+                          takeaway +
+                            "\n" +
+                            t(
+                              "原计划的本金上限　\n哪些新事实会改变这项预算　",
+                              "Original capital budget  \nWhat new evidence would justify a change  ",
+                            ),
+                        )
+                      }
+                    >
+                      {t(
+                        "把这条规则写入笔记草稿",
+                        "Use this in a journal draft",
+                      )}{" "}
+                      →
+                    </button>
+                  )}
+                  <details className="dr-source">
+                    <summary>
+                      {t(
+                        "查看依据与原始回答存档",
+                        "Evidence & original answer archive",
+                      )}
+                    </summary>
+                    <p>
+                      {t(
+                        "解读仅展示能与本地指标核对的片段。具体操作步骤由本机按账本和风险规则整理。没有证据支持的交易指令不予采用。",
+                        "Only selected excerpts appear here. Practical steps use local records and risk checks. Unsupported trading instructions are excluded.",
+                      )}
+                    </p>
+                    <FactList
+                      fields={cloud.evidence}
+                      values={{ ...data.preview, ...f }}
+                    />
+                    <a
+                      className="ce-inspect"
+                      href={route(
+                        p.id,
+                        "evaluations?track=deepseek&stage=review" +
+                          (saved.trace_id ? "&trace=" + saved.trace_id : ""),
+                      )}
+                    >
+                      {t(
+                        "打开原回答存档，可能包含已拦截的错误内容",
+                        "Inspect the archived response, including rejected content",
+                      )}{" "}
+                      <ArrowUpRight />
+                    </a>
+                  </details>
+                </div>
+              ) : (
+                <p>
+                  {w.busy
+                    ? t(
+                        "正在核对亏损来源和相反证据…",
+                        "Comparing outcomes, counterevidence and a test for next time.",
+                      )
+                    : configured
+                      ? t(
+                          "生成后将分析这组结果支持什么判断，以及哪些解释站不住脚。",
+                          "Key set. The replay below is calculated locally. Generate to see the model interpretation here.",
+                        )
+                      : t(
+                          "下方为本机模拟。填写密钥后，可让 DeepSeek 解释哪条判断最值得质疑，以及下次怎么验证。",
+                          "The replay below runs locally. Set a key to ask DeepSeek which conclusion to challenge and how to test it.",
+                        )}
+                </p>
               )}
             </div>
-            <small>
-              {data.persistent
-                ? t(
-                    "仅在本机用当前 Windows 账户加密保存，重启后自动读取。保存不扣费。",
-                    "Encrypted for this Windows account. Restored at startup. Saving is free.",
-                  )
-                : t(
-                    "密钥只保留在本机服务的内存中，重启服务即清除。保存不扣费，不验证余额。",
-                    "The local service keeps this key in memory until restart. Saving does not validate the balance or incur a charge.",
-                  )}
-            </small>
-            <ErrorNote error={issue} />
-          </form>
-        )}
-        <ErrorNote error={w.error} />
-        <div aria-live="polite">
-          {cloud && saved ? (
-            <div className="iv-answer">
-              <small>
-                {t("模型提出的假设 · ", "Model hypothesis · ")}
-                {asDate(saved.created, true)} ET
-              </small>
-              <h2>{cloud.verdict}</h2>
-              <p>{cloud.explanation}</p>
-              <p>
-                <b>{t("检验的局限", "What could change that conclusion")}　</b>
-                <span>{cloud.challenge}</span>
-              </p>
-              <Action>{cloud.experiment}</Action>
-              <a
-                className="ce-inspect"
-                href={route(
-                  p.id,
-                  "evaluations?track=deepseek&stage=review" +
-                    (saved.trace_id ? "&trace=" + saved.trace_id : ""),
-                )}
-              >
-                {t(
-                  "在 TraceDance 检查这条建议",
-                  "Check this suggestion in TraceDance",
-                )}{" "}
-                <ArrowUpRight />
-              </a>
-              {onDraft && !p.archived_at && (
-                <button
-                  type="button"
-                  className="iv-note"
-                  onClick={() =>
-                    onDraft(
-                      t("待验证 · ", "To test · ") +
-                        cloud.verdict +
-                        "\n" +
-                        cloud.experiment +
-                        "\n" +
-                        (f.same_size
-                          ? t(
-                              "底仓的判断依据　\n临时加仓的退出条件　\n回到原股数后的现金差　\n整轮清仓后核对　",
-                              "Original thesis  \nExit condition for the add  \nCash vs holding  \nFull-cycle result  ",
-                            )
-                          : t(
-                              "当时的依据　\n事先设定的条件　\n实际结果和反例　",
-                              "Evidence at the time  \nPlanned condition  \nOutcome and counterexample  ",
-                            )),
-                    )
-                  }
-                >
-                  {t(
-                    "把验证计划带到这笔交易的笔记里 →",
-                    "Start a journal draft with this test →",
-                  )}
-                </button>
-              )}
-              <details>
+            {!p.archived_at && (
+              <details className="iv-privacy">
                 <summary>
-                  {t("核对模型引用的指标", "Check cited metrics")}
+                  <ShieldCheck size={14} />
+                  {t(
+                    "生成或确认回归时发送脱敏指标，按用量计费。查看发送内容",
+                    "Generation and confirmed replays send de-identified metrics. Usage charges apply. Preview data",
+                  )}
                 </summary>
+                <p>
+                  {t(
+                    "不发送股票代码、日期、绝对金额、账户、成交明细或笔记。盈亏方向、比例、笔数和每千美元结果仍属于个人交易信息。",
+                    "No symbols, dates, absolute amounts, account IDs, fills or notes are sent. Directions, ratios, counts and normalized returns are still personal trading information.",
+                  )}
+                </p>
                 <FactList
-                  fields={cloud.evidence}
-                  values={{ ...data.preview, ...f }}
+                  fields={Object.keys(data.preview)}
+                  values={data.preview}
                 />
               </details>
-            </div>
-          ) : (
-            <p>
-              {w.busy
-                ? t(
-                    "正在比较实际结果、相反证据和下次可做的实验。",
-                    "Comparing outcomes, counterevidence and a test for next time.",
-                  )
-                : configured
-                  ? t(
-                      "密钥已设置。点击生成后，这里会显示模型的判断和可验证的建议。",
-                      "Key set. The replay below is calculated locally. Generate to see the model interpretation here.",
-                    )
-                  : t(
-                      "下方为本机模拟。填写密钥后，可让 DeepSeek 解释哪条判断最值得质疑，以及下次怎么验证。",
-                      "The replay below runs locally. Set a key to ask DeepSeek which conclusion to challenge and how to test it.",
-                    )}
-            </p>
+            )}
+          </div>
+        </DecisionReview>
+      </Suspense>
+      <details className="dr-more">
+        <summary>
+          {t(
+            "展开盈亏计算与其他历史对照",
+            "P&L calculations and other comparisons",
           )}
-        </div>
-        {!p.archived_at && (
-          <details className="iv-privacy">
-            <summary>
-              <ShieldCheck size={14} />
-              {t(
-                "生成或确认回归时发送脱敏指标，按用量计费。查看发送内容",
-                "Generation and confirmed replays send de-identified metrics. Usage charges apply. Preview data",
-              )}
-            </summary>
-            <p>
-              {t(
-                "不发送股票代码、日期、绝对金额、账户、成交明细或笔记。盈亏方向、比例、笔数和每千美元结果仍属于个人交易信息。",
-                "No symbols, dates, absolute amounts, account IDs, fills or notes are sent. Directions, ratios, counts and normalized returns are still personal trading information.",
-              )}
-            </p>
-            <FactList
-              fields={Object.keys(data.preview)}
-              values={data.preview}
-            />
-          </details>
-        )}
-      </div>
-      {story}
+        </summary>
+        {story}
+      </details>
     </section>
   );
 }
 const labels: Facts = {
+  tail_n: "大额亏损轮数",
+  tail_loss: "大额亏损合计",
+  tail_with_adds: "其中有追加的轮数",
+  rest_net: "其他轮次合计",
+  tail_adds: "其中追加贡献",
+  tail_three: "其中第三笔及以后贡献",
+  tail_add_loss_pct: "其中追加占净亏 %",
+  rest_loss_pct: "其他轮次占净亏 %",
+  clip_n: "触及两倍预算的轮数",
+  clip_help: "两倍上限改善轮数",
+  clip_hurt: "两倍上限变差轮数",
+  clip_net: "两倍上限盈亏变化",
+  clip_rest: "排除最佳改善后的变化",
+  retained_pct: "排除最佳后保留的改善 %",
+  first_result: "首笔贡献",
+  added_result: "追加贡献",
+  later_result: "第三笔起贡献",
+  add_loss_pct: "追加占净亏 %",
+  underwater_count: "浮亏时追加次数",
+  pre_add_mark: "最后一次追加前的浮盈亏",
+  marked_cycle: "最后成交价估算整轮",
+  down_five: "再跌 5% 的整轮试算",
   prior_lower_second: "第二笔更低",
   same_size: "首次减回首笔股数",
   extra_wins: "往返现金增加",

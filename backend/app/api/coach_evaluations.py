@@ -219,12 +219,27 @@ def restore(
             # Refuse changes in ledger facts or unsupported prompt generations. This
             # reconstructs approved indicators, not a byte-for-byte historical prompt.
             focus = x.model_dump(mode="json")
-            versions = ("execution-review-2", "execution-review-3", ds.VERSION)
+            versions = (
+                "execution-review-2",
+                "execution-review-3",
+                "execution-review-4",
+                ds.VERSION,
+            )
             ver = next(
                 (
                     v
                     for v in versions
-                    if a.signature == digest([v, ds.MODEL, p.id, p.data_version, focus, item.facts])
+                    if a.signature
+                    == digest(
+                        [
+                            v,
+                            ds.MODEL,
+                            p.id,
+                            p.data_version,
+                            focus,
+                            (item.facts | item.breakdown.facts if v == ds.VERSION else item.facts),
+                        ]
+                    )
                 ),
                 None,
             )
@@ -239,7 +254,7 @@ def restore(
                 focus=focus,
                 data_version=p.data_version,
                 signature=a.signature,
-                inputs=item.preview,
+                inputs=item.preview if ver == ds.VERSION else ds.outbound(item.facts),
                 answer=a.result,
                 restored_at=now,
             )

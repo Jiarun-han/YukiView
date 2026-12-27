@@ -55,7 +55,7 @@ Choose **Trading coach** for the selected date, or **AI review** and an order fo
 
 Inspect the metrics under the generation control. **Generate AI review** explicitly calls the official DeepSeek Chat Completions endpoint with `deepseek-flash`, [thinking disabled](https://api-docs.deepseek.com/guides/thinking_mode/) and [JSON output](https://api-docs.deepseek.com/guides/json_mode/). Check [usage pricing](https://api-docs.deepseek.com/quick_start/pricing/). The server limits the payload to calculated counts, categories, directions, ratios and normalized amounts. It excludes absolute money amounts, tickers, quantities held, account identifiers, dates, notes, original fills and local evidence-worker inputs. The provider still sees sensitive trading characteristics. Generation is optional. Loading a page, switching languages and reading a stored answer do not invoke a model.
 
-The result is a hypothesis, a limitation and a proposed paper test. The app checks language, structure and evidence keys. Those checks cannot establish whether the interpretation is correct. The stored response is scoped to the portfolio, ledger version, language, prompt version, view and calculated facts. Regenerating incurs another call. Changing the language requires a new request to get generated text in that language. The original notes and source evidence retain their language. A suggested trade test can be copied into an editable hindsight draft. Only saving the note writes it to the journal.
+The app checks language, structure and evidence keys, then screens excerpts against the selected comparison. The review shows an excerpt when available and uses local rules for the practical step. The archive retains the unfiltered answer, which may contain unsupported claims. These checks do not establish causality or the value of the advice. The stored response is scoped to the portfolio, ledger version, language, prompt version, view and calculated facts. Regenerating incurs another call. Changing the language requires a new request to get generated text in that language. The original notes and source evidence retain their language. A local review step can be copied into an editable hindsight draft. Only saving the note writes it to the journal.
 
 ## DeepSeek regression
 
@@ -78,6 +78,12 @@ Optional external data requests use the server settings `SEC_USER_AGENT` for SEC
 ## Interpreting a review
 
 **Trading coach** uses the New York cutoff date for the whole report. Daily realized P&L can include partial sales. The habit analysis compares only completed positions, from zero shares back to zero. Reconciliation, statement amounts, missing executions and exclusions are summarized at the bottom of the report. A gap between price-based and statement P&L can include rounding and fees.
+
+### Review a proposed add
+
+1. Compare the worst five closed cycles with the rest. Each sale credits earlier purchases in proportion to the shares still held. Inspect the pre-buy mark at the observed execution price and the final contribution allocated to each buy. Open cycles have no final attribution.
+2. Select a multiple of the first purchase. Each subsequent buy uses at most the unspent cost budget. A sale releases average cost in the original proportion. The replay holds prices and exit proportions fixed, allows fractional sizes and scales cash flows including costs. Compare gains with missed winners and remove the largest improvement to check for concentration. Changes are summed in cents per cycle. The limit is a scenario, not an optimal policy.
+3. For an open position enter your own limit and proposed spend. Move the decline slider to see the cycle result at the historical fill price after a shock, including realized proceeds. Incremental loss assumes the same entry price with no future fees. Enter an optional loss tolerance to see whether the existing shares or the additional spend put the cycle beyond it. The two components are rounded separately to cents. Inputs stay on this page and do not place orders or request a model.
 
 | Group | Comparison |
 | --- | --- |

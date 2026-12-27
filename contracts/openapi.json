@@ -264,6 +264,54 @@
         "title": "Body_R07",
         "type": "object"
       },
+      "Breakdown": {
+        "properties": {
+          "facts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Facts",
+            "type": "object"
+          },
+          "open_positions": {
+            "items": {
+              "$ref": "#/components/schemas/PathReview"
+            },
+            "title": "Open Positions",
+            "type": "array"
+          },
+          "selected": {
+            "items": {
+              "$ref": "#/components/schemas/PathReview"
+            },
+            "title": "Selected",
+            "type": "array"
+          },
+          "thirds": {
+            "items": {
+              "$ref": "#/components/schemas/ThirdGroup"
+            },
+            "title": "Thirds",
+            "type": "array"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/LimitTrial"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "thirds",
+          "selected",
+          "trials",
+          "open_positions",
+          "facts"
+        ],
+        "title": "Breakdown",
+        "type": "object"
+      },
       "Brief": {
         "properties": {
           "daily_fills": {
@@ -1000,6 +1048,16 @@
             ],
             "title": "Lang",
             "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "result": {
             "$ref": "#/components/schemas/Interpretation"
@@ -2375,6 +2433,9 @@
       },
       "Insight": {
         "properties": {
+          "breakdown": {
+            "$ref": "#/components/schemas/Breakdown"
+          },
           "comparison": {
             "additionalProperties": {
               "type": "string"
@@ -2427,6 +2488,7 @@
         "required": [
           "configured",
           "persistent",
+          "breakdown",
           "facts",
           "comparison",
           "preview",
@@ -2744,6 +2806,127 @@
           "fingerprint"
         ],
         "title": "LaunchBrief",
+        "type": "object"
+      },
+      "LimitEffect": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "budget": {
+            "title": "Budget",
+            "type": "string"
+          },
+          "change": {
+            "title": "Change",
+            "type": "string"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "first_hit": {
+            "title": "First Hit",
+            "type": "integer"
+          },
+          "modeled": {
+            "title": "Modeled",
+            "type": "string"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "symbol",
+          "at",
+          "first_hit",
+          "original",
+          "modeled",
+          "change",
+          "budget",
+          "before",
+          "requested",
+          "allowed"
+        ],
+        "title": "LimitEffect",
+        "type": "object"
+      },
+      "LimitTrial": {
+        "properties": {
+          "affected": {
+            "title": "Affected",
+            "type": "integer"
+          },
+          "benefit": {
+            "title": "Benefit",
+            "type": "string"
+          },
+          "better": {
+            "title": "Better",
+            "type": "integer"
+          },
+          "change": {
+            "title": "Change",
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/LimitEffect"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "multiple": {
+            "title": "Multiple",
+            "type": "number"
+          },
+          "penalty": {
+            "title": "Penalty",
+            "type": "string"
+          },
+          "without_best": {
+            "title": "Without Best",
+            "type": "string"
+          },
+          "worse": {
+            "title": "Worse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "multiple",
+          "affected",
+          "better",
+          "worse",
+          "benefit",
+          "penalty",
+          "change",
+          "without_best",
+          "examples"
+        ],
+        "title": "LimitTrial",
         "type": "object"
       },
       "Manual": {
@@ -3797,6 +3980,116 @@
         "title": "Page[RunOut]",
         "type": "object"
       },
+      "PathReview": {
+        "properties": {
+          "adds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adds"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "beyond_two": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beyond Two"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "first_shares": {
+            "title": "First Shares",
+            "type": "string"
+          },
+          "first_unit_cost": {
+            "title": "First Unit Cost",
+            "type": "string"
+          },
+          "last_price": {
+            "title": "Last Price",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "peak": {
+            "title": "Peak",
+            "type": "string"
+          },
+          "peak_shares": {
+            "title": "Peak Shares",
+            "type": "string"
+          },
+          "peak_unit_cost": {
+            "title": "Peak Unit Cost",
+            "type": "string"
+          },
+          "purchases": {
+            "items": {
+              "$ref": "#/components/schemas/Purchase"
+            },
+            "title": "Purchases",
+            "type": "array"
+          },
+          "stress": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stress",
+            "type": "array"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "decision",
+          "at",
+          "paid",
+          "balance",
+          "last_price",
+          "net",
+          "adds",
+          "beyond_two",
+          "peak",
+          "first_shares",
+          "first_unit_cost",
+          "peak_shares",
+          "peak_unit_cost",
+          "stress",
+          "purchases"
+        ],
+        "title": "PathReview",
+        "type": "object"
+      },
       "Pattern": {
         "properties": {
           "common_symbols": {
@@ -4394,6 +4687,65 @@
         "title": "ProviderStatus",
         "type": "object"
       },
+      "Purchase": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "mark_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark Before"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "at",
+          "price",
+          "spent",
+          "before",
+          "mark_before",
+          "contribution"
+        ],
+        "title": "Purchase",
+        "type": "object"
+      },
       "Queue": {
         "properties": {
           "card_count": {
@@ -4456,6 +4808,49 @@
           "judgement"
         ],
         "title": "RateCoach",
+        "type": "object"
+      },
+      "Reading": {
+        "properties": {
+          "action": {
+            "enum": [
+              "budget",
+              "drawdown",
+              "separate",
+              "manual"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis"
+          },
+          "basis": {
+            "enum": [
+              "budget",
+              "adds",
+              "cash",
+              "record",
+              "unverified"
+            ],
+            "title": "Basis",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis",
+          "basis",
+          "action"
+        ],
+        "title": "Reading",
         "type": "object"
       },
       "RecentReview": {
@@ -7016,6 +7411,55 @@
           "version"
         ],
         "title": "Thesis",
+        "type": "object"
+      },
+      "ThirdGroup": {
+        "properties": {
+          "cycles": {
+            "title": "Cycles",
+            "type": "integer"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "without_worst": {
+            "title": "Without Worst",
+            "type": "string"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "cycles",
+          "negative",
+          "net",
+          "worst",
+          "symbol",
+          "decision",
+          "without_worst"
+        ],
+        "title": "ThirdGroup",
         "type": "object"
       },
       "Ticket": {

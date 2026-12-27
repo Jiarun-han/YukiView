@@ -1047,6 +1047,21 @@ export interface components {
             /** Source Timezone */
             source_timezone: string;
         };
+        /** Breakdown */
+        Breakdown: {
+            /** Facts */
+            facts: {
+                [key: string]: string;
+            };
+            /** Open Positions */
+            open_positions: components["schemas"]["PathReview"][];
+            /** Selected */
+            selected: components["schemas"]["PathReview"][];
+            /** Thirds */
+            thirds: components["schemas"]["ThirdGroup"][];
+            /** Trials */
+            trials: components["schemas"]["LimitTrial"][];
+        };
         /** Brief */
         Brief: {
             /** Daily Fills */
@@ -1306,6 +1321,7 @@ export interface components {
              * @enum {string}
              */
             lang: "en" | "zh";
+            reading?: components["schemas"]["Reading"] | null;
             result: components["schemas"]["Interpretation"];
             /** Signature */
             signature: string;
@@ -1787,6 +1803,7 @@ export interface components {
         };
         /** Insight */
         Insight: {
+            breakdown: components["schemas"]["Breakdown"];
             /** Comparison */
             comparison: {
                 [key: string]: string;
@@ -1902,6 +1919,58 @@ export interface components {
             fingerprint: string;
             /** Replay Id */
             replay_id?: string | null;
+        };
+        /** LimitEffect */
+        LimitEffect: {
+            /** Allowed */
+            allowed: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Before */
+            before: string;
+            /** Budget */
+            budget: string;
+            /** Change */
+            change: string;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** First Hit */
+            first_hit: number;
+            /** Modeled */
+            modeled: string;
+            /** Original */
+            original: string;
+            /** Requested */
+            requested: string;
+            /** Symbol */
+            symbol: string;
+        };
+        /** LimitTrial */
+        LimitTrial: {
+            /** Affected */
+            affected: number;
+            /** Benefit */
+            benefit: string;
+            /** Better */
+            better: number;
+            /** Change */
+            change: string;
+            /** Examples */
+            examples: components["schemas"]["LimitEffect"][];
+            /** Multiple */
+            multiple: number;
+            /** Penalty */
+            penalty: string;
+            /** Without Best */
+            without_best: string;
+            /** Worse */
+            worse: number;
         };
         /** Manual */
         Manual: {
@@ -2218,6 +2287,47 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** PathReview */
+        PathReview: {
+            /** Adds */
+            adds: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Balance */
+            balance: string;
+            /** Beyond Two */
+            beyond_two: string | null;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** First Shares */
+            first_shares: string;
+            /** First Unit Cost */
+            first_unit_cost: string;
+            /** Last Price */
+            last_price: string;
+            /** Net */
+            net: string;
+            /** Paid */
+            paid: string;
+            /** Peak */
+            peak: string;
+            /** Peak Shares */
+            peak_shares: string;
+            /** Peak Unit Cost */
+            peak_unit_cost: string;
+            /** Purchases */
+            purchases: components["schemas"]["Purchase"][];
+            /** Stress */
+            stress: string[];
+            /** Symbol */
+            symbol: string;
+        };
         /** Pattern */
         Pattern: {
             /** Common Symbols */
@@ -2400,6 +2510,29 @@ export interface components {
             /** Persistent */
             persistent: boolean;
         };
+        /** Purchase */
+        Purchase: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Before */
+            before: string;
+            /** Contribution */
+            contribution: string | null;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** Mark Before */
+            mark_before: string | null;
+            /** Price */
+            price: string;
+            /** Spent */
+            spent: string;
+        };
         /** Queue */
         Queue: {
             /** Card Count */
@@ -2423,6 +2556,21 @@ export interface components {
              * Format: uuid
              */
             trace_id: string;
+        };
+        /** Reading */
+        Reading: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "budget" | "drawdown" | "separate" | "manual";
+            /** Analysis */
+            analysis: string | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "budget" | "adds" | "cash" | "record" | "unverified";
         };
         /** RecentReview */
         RecentReview: {
@@ -3334,6 +3482,28 @@ export interface components {
             symbol: string;
             /** Version */
             version: number;
+        };
+        /** ThirdGroup */
+        ThirdGroup: {
+            /** Cycles */
+            cycles: number;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** Negative */
+            negative: number;
+            /** Net */
+            net: string;
+            /** State */
+            state: string;
+            /** Symbol */
+            symbol: string;
+            /** Without Worst */
+            without_worst: string;
+            /** Worst */
+            worst: string;
         };
         /** Ticket */
         Ticket: {

@@ -27,7 +27,7 @@ python start.py
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). The launcher creates random database credentials in `private/workspace.env` and runs the migrations. Keep that file for future starts. `python start.py down` stops the application and preserves the database volume.
 
-The workspace opens in English or Simplified Chinese. Use **EN / 中文** in the header to switch languages. Local analysis needs no model or paid account. **Trading coach** replays the same sales at smaller sizes and compares them with stopping after two buy fills. **AI review** separates a single sale, the entire position and an equal-share cash comparison when possible.
+The workspace opens in English or Simplified Chinese. Use **EN / 中文** in the header to switch languages. Local analysis needs no model or paid account. **Trading coach** separates the largest losses from the rest of the account. Inspect an entry, compare a position cost limit with the actual outcome, then remove the largest improvement to check how dependent the result is on one trade. **AI review** separates realized P&L, attributed losses and risk remaining on open shares. Enter a proposed spend to test an existing holding locally.
 
 [DeepSeek Flash](docs/setup.md#deepseek-review) is optional. Generation uses non-thinking mode and sends a limited set of trading metrics to the provider. You can inspect them before generating. API usage is billed separately. In [TraceDance](docs/setup.md#deepseek-regression), inspect a flagged coaching answer, check the frozen inputs and compare two independent DeepSeek replies. The [local evaluator](docs/setup.md#local-model) handles evidence checks.
 

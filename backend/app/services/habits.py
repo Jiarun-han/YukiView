@@ -38,6 +38,7 @@ class Study:
     open_fills: int
     symbols: int
     mode: str
+    open_names: dict[UUID, str]
 
 
 @dataclass
@@ -226,6 +227,7 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
         if step.at <= cut
     )
     positions = {}
+    open_names = {}
     completed = []
     all_legs = {}
     partial = realized = Fraction(0)
@@ -374,6 +376,7 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
             valid = False
         if valid and legs:
             positions[symbol] = legs[-1].balance
+            open_names[legs[0].id] = symbol
             partial += running
             opened += len(legs)
             all_legs[legs[0].id] = legs
@@ -399,4 +402,5 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
         opened,
         symbols,
         "statement" if cash else "gross",
+        open_names,
     )

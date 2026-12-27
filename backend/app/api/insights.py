@@ -13,8 +13,10 @@ from app.errors import Problem
 from app.models import Portfolio, Receipt
 from app.schemas import Input, Response
 from app.services import coach, coach_regression, debrief, deepseek, replay, vault
+from app.services.exposure import Breakdown, describe
 from app.services.habits import study
 from app.services.memory import order
+from app.services.reading import Reading, audit
 from app.services.transactions import respond, write
 
 from .review import access
@@ -48,6 +50,7 @@ class Generation(Input):
 
 
 class Commentary(BaseModel):
+    reading: Reading | None = None
     trace_id: UUID | None = None
     result: deepseek.Interpretation
     created: datetime
@@ -56,6 +59,7 @@ class Commentary(BaseModel):
 
 
 class Insight(ProviderStatus):
+    breakdown: Breakdown
     facts: dict[str, str]
     comparison: dict[str, str]
     preview: dict[str, str]
@@ -84,17 +88,29 @@ def prepare(req: Request, db: Db, pid: UUID, x: FocusView) -> tuple[Portfolio, I
         if not debrief.explain(book, d.id, d.symbol, r.filled_quantity, x.view == "later"):
             raise Problem(409, "insufficient_evidence")
         facts = replay.trade(book, x.decision, x.view == "later")
+        breakdown = describe(book, x.decision, d.symbol)
     else:
         assert x.day
         book = study(db, p, ledger, coach.boundary(x.day, now))
         facts = replay.portfolio(book)
+        breakdown = describe(book)
+    # Keep the original ledger fields separate from the versioned diagnosis.
+    evidence = {**facts, **breakdown.facts}
     signature = digest(
-        [deepseek.VERSION, deepseek.MODEL, p.id, p.data_version, x.model_dump(mode="json"), facts]
+        [
+            deepseek.VERSION,
+            deepseek.MODEL,
+            p.id,
+            p.data_version,
+            x.model_dump(mode="json"),
+            evidence,
+        ]
     )
     return p, Insight(
         facts=facts,
+        breakdown=breakdown,
         comparison=replay.equal_budget(book) if x.day else {},
-        preview=deepseek.outbound(facts),
+        preview=deepseek.outbound(evidence),
         signature=signature,
         configured=bool(req.app.state.deepseek_key),
         persistent=vault.location(req.app.state.settings) is not None,
@@ -125,6 +141,7 @@ def insights(
     )
     if previous:
         item.saved = Commentary.model_validate(previous.response["data"])
+        item.saved.reading = audit(item.preview, item.saved.result)
         item.saved.trace_id = UUID(previous.response["meta"]["request_id"])
     return respond(req, item, p)
 
@@ -146,7 +163,9 @@ def generate(
         if not db.scalar(select(func.pg_try_advisory_xact_lock(int(item.signature[:15], 16)))):
             raise Problem(409, "in_progress")
         _, ledger = access(req, db, portfolio_id)
-        result = deepseek.interpret(req.app.state.deepseek_key, item.facts, body.focus.lang)
+        result = deepseek.interpret(
+            req.app.state.deepseek_key, {**item.facts, **item.breakdown.facts}, body.focus.lang
+        )
         coach_regression.record(
             db,
             ledger,
@@ -164,6 +183,7 @@ def generate(
             Commentary(
                 trace_id=req.state.rid,
                 result=result,
+                reading=audit(item.preview, result),
                 created=now,
                 lang=body.focus.lang,
                 signature=item.signature,

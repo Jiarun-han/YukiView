@@ -154,7 +154,9 @@ function action(pid: string, r: Schema["Followed"]) {
 }
 
 export function Coach({ p, params }: Screen) {
-  const [day, pick] = useState(params.get("day") || "");
+  const day = params.get("day") || "";
+  const pick = (date: string) =>
+    navigate(route(p.id, "coach" + (date ? "?day=" + date : "")));
   const q = useRead<Brief>(
     base(p.id) + "/coach" + (day ? "?day=" + day : ""),
     p.id,
@@ -183,12 +185,12 @@ export function Coach({ p, params }: Screen) {
           <input
             type="date"
             aria-label={localize("复盘截止日", "Review through")}
-            value={day || d?.day || ""}
+            value={day || d?.latest || d?.day || ""}
             onChange={(e) => pick(e.target.value)}
           />
           {day && (
             <button onClick={() => pick("")}>
-              {localize("今天", "Today")}
+              {localize("最近成交", "Latest fill")}
             </button>
           )}
           <button
@@ -202,31 +204,38 @@ export function Coach({ p, params }: Screen) {
       {d ? (
         <>
           <div className="gc-day">
-            {d.day}
-            {localize(" 当日成交 ", " Fills ")}
-            {d.daily_fills}
-            {localize(" 笔 · 当日已实现", " fills · Day realized")}{" "}
-            {usd(d.daily_realized)}
-            {localize(
-              " · 下方统计累计至当日",
-              " · Cumulative through this date",
+            {day ? (
+              <>
+                {d.day} · {d.daily_fills} {localize("笔成交", "fills")} ·{" "}
+                {localize("当日已实现 ", "Day realized ")}
+                {usd(d.daily_realized)} ·{" "}
+                {localize(
+                  "下方为截至当日的累计复盘",
+                  "Cumulative review through this date",
+                )}
+              </>
+            ) : d.latest ? (
+              <>
+                {localize(
+                  "数据截至最近成交日 ",
+                  "Through the last active day ",
+                )}
+                {d.latest} · {d.total_fills.toLocaleString("en-US")}{" "}
+                {localize("笔成交", "fills")}
+              </>
+            ) : (
+              localize("暂无已导入的成交", "No fills imported")
             )}
-            {d.daily_fills > 0 && (
-              <a className="textlink" href={dayHistory(p.id, d.day)}>
-                {localize("查看当日成交 →", "View day →")}
+            {d.latest && (
+              <a className="textlink" href={dayHistory(p.id, d.latest)}>
+                {localize("查看成交 →", "View fills →")}
               </a>
-            )}
-            {d.latest && d.latest !== d.day && (
-              <button className="textlink" onClick={() => pick(d.latest!)}>
-                {localize("最近成交日 ", "Latest active day ")}
-                {d.latest} →
-              </button>
             )}
           </div>
           {d.groups[0].n > 0 && (
             <Insights
               p={p}
-              target={{ day: d.day }}
+              target={{ day: d.latest ?? d.day }}
               setup={params.get("setup") === "deepseek"}
             />
           )}
