@@ -43,9 +43,9 @@ test("First launch has no ledgers, transactions, reports or evaluation cases", a
   await expect(page.getByText("No matching orders.")).toBeVisible();
   await page.getByRole("button", { name: "Use light theme" }).click();
   await page.getByRole("link", { name: "TraceDance", exact: true }).click();
-  await expect(page.getByText("暂无符合条件的候选")).toBeVisible();
+  await expect(page.getByText("No matching candidates")).toBeVisible();
   await page.getByRole("link", { name: "Data pipeline" }).click();
-  await expect(page.getByText("建立第一份报表")).toBeVisible();
+  await expect(page.getByText("Create your first report")).toBeVisible();
   await page.getByRole("link", { name: "Trade history" }).click();
   await expect(page.locator("tbody tr")).toHaveCount(0);
 });

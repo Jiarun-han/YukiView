@@ -917,6 +917,38 @@
         "title": "Comment",
         "type": "object"
       },
+      "Commentary": {
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "title": "Created",
+            "type": "string"
+          },
+          "lang": {
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "title": "Lang",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Interpretation"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "created",
+          "signature",
+          "lang"
+        ],
+        "title": "Commentary",
+        "type": "object"
+      },
       "Compare": {
         "additionalProperties": false,
         "properties": {
@@ -1683,6 +1715,55 @@
         "title": "FilingResult",
         "type": "object"
       },
+      "FocusView": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "lang": {
+            "default": "zh",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "title": "Lang",
+            "type": "string"
+          },
+          "view": {
+            "default": "then",
+            "enum": [
+              "then",
+              "later"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "title": "FocusView",
+        "type": "object"
+      },
       "Follow": {
         "additionalProperties": false,
         "properties": {
@@ -1737,6 +1818,30 @@
           "status"
         ],
         "title": "Followed",
+        "type": "object"
+      },
+      "Generation": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "const": true,
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "focus": {
+            "$ref": "#/components/schemas/FocusView"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "focus",
+          "signature",
+          "consent"
+        ],
+        "title": "Generation",
         "type": "object"
       },
       "Grade": {
@@ -2079,6 +2184,115 @@
           "rule_version"
         ],
         "title": "Incident",
+        "type": "object"
+      },
+      "Insight": {
+        "properties": {
+          "comparison": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Comparison",
+            "type": "object"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "facts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Facts",
+            "type": "object"
+          },
+          "model": {
+            "default": "deepseek-flash",
+            "title": "Model",
+            "type": "string"
+          },
+          "persistent": {
+            "title": "Persistent",
+            "type": "boolean"
+          },
+          "preview": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Preview",
+            "type": "object"
+          },
+          "saved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Commentary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "persistent",
+          "facts",
+          "comparison",
+          "preview",
+          "signature"
+        ],
+        "title": "Insight",
+        "type": "object"
+      },
+      "Interpretation": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge": {
+            "maxLength": 540,
+            "minLength": 8,
+            "title": "Challenge",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "experiment": {
+            "maxLength": 540,
+            "minLength": 10,
+            "title": "Experiment",
+            "type": "string"
+          },
+          "explanation": {
+            "maxLength": 650,
+            "minLength": 10,
+            "title": "Explanation",
+            "type": "string"
+          },
+          "verdict": {
+            "maxLength": 250,
+            "minLength": 5,
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "explanation",
+          "challenge",
+          "experiment",
+          "evidence"
+        ],
+        "title": "Interpretation",
         "type": "object"
       },
       "IssueDetail": {
@@ -3970,6 +4184,29 @@
         "title": "ProblemRow",
         "type": "object"
       },
+      "ProviderStatus": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "model": {
+            "default": "deepseek-flash",
+            "title": "Model",
+            "type": "string"
+          },
+          "persistent": {
+            "title": "Persistent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "persistent"
+        ],
+        "title": "ProviderStatus",
+        "type": "object"
+      },
       "Queue": {
         "properties": {
           "card_count": {
@@ -4473,6 +4710,22 @@
         "title": "Response[Coaching]",
         "type": "object"
       },
+      "Response_Commentary_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Commentary"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[Commentary]",
+        "type": "object"
+      },
       "Response_Confirmed_": {
         "properties": {
           "data": {
@@ -4631,6 +4884,22 @@
           "meta"
         ],
         "title": "Response[Incident]",
+        "type": "object"
+      },
+      "Response_Insight_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Insight"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[Insight]",
         "type": "object"
       },
       "Response_IssueDetail_": {
@@ -4903,6 +5172,22 @@
           "meta"
         ],
         "title": "Response[ProblemRow]",
+        "type": "object"
+      },
+      "Response_ProviderStatus_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProviderStatus"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[ProviderStatus]",
         "type": "object"
       },
       "Response_Queue_": {
@@ -5978,6 +6263,29 @@
           "needs_review"
         ],
         "title": "Sample",
+        "type": "object"
+      },
+      "SessionCredential": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "SessionCredential",
         "type": "object"
       },
       "Start": {
@@ -10762,6 +11070,458 @@
           }
         },
         "summary": "Confirm"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/insights": {
+      "get": {
+        "operationId": "R54",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "zh",
+              "enum": [
+                "en",
+                "zh"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "decision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "then",
+              "enum": [
+                "then",
+                "later"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_Insight_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Insights"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/insights/generate": {
+      "post": {
+        "operationId": "R55",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Generation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_Commentary_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Generate"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/insights/session": {
+      "post": {
+        "operationId": "R56",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCredential"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_ProviderStatus_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Configure"
       }
     },
     "/api/v1/portfolios/{portfolio_id}/openings": {

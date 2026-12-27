@@ -17,11 +17,12 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api import coaching, evaluations, pipeline, review, valuation  # noqa: F401
+from app.api import coaching, evaluations, insights, pipeline, review, valuation  # noqa: F401
 from app.api.portfolio import router
 from app.config import Settings
 from app.db import build_engine, probe_database
 from app.errors import Problem
+from app.services import vault
 from app.worker import loop
 
 
@@ -87,6 +88,7 @@ def create_app(
 
     app = FastAPI(title="YukiView", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestLimit, limit=cfg.max_bytes + 65536)
+    app.state.deepseek_key = vault.restore(cfg)
     app.state.settings = cfg
     app.state.engine = engine
     app.state.requests = deque(maxlen=200)

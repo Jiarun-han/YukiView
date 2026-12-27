@@ -1,3 +1,6 @@
+import { displayCode } from "./language";
+import { say as localize } from "./language";
+import { say, changeLanguage } from "./language";
 import yukiviewIcon from "./yukiview.svg";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -51,17 +54,17 @@ import { Pipeline } from "./Pipeline";
 import { BrainCircuit } from "lucide-react";
 import { Performance } from "./Performance";
 const tabs = [
-  ["overview", "Overview", LayoutDashboard],
-  ["performance", "Performance", ChartNoAxesCombined],
-  ["history", "Trade history", ArrowLeftRight],
-  ["coach", "Trading coach", BrainCircuit],
-  ["review", "AI review", Sparkles],
-  ["opportunities", "Opportunities", Bell],
-  ["theses", "Investment notes", NotebookPen],
+  ["overview", localize("总览", "Overview"), LayoutDashboard],
+  ["performance", localize("收益表现", "Performance"), ChartNoAxesCombined],
+  ["history", localize("成交记录", "Trade history"), ArrowLeftRight],
+  ["coach", localize("交易教练", "Trading coach"), BrainCircuit],
+  ["review", localize("AI 复盘", "AI review"), Sparkles],
+  ["opportunities", localize("待办与提醒", "Opportunities"), Bell],
+  ["theses", localize("投资笔记", "Investment notes"), NotebookPen],
   ["evaluations", "TraceDance", FlaskConical],
-  ["imports", "Imports", FileUp],
-  ["quality", "Data quality", ShieldCheck],
-  ["pipeline", "Data pipeline", Database],
+  ["imports", localize("导入记录", "Imports"), FileUp],
+  ["quality", localize("数据核对", "Data quality"), ShieldCheck],
+  ["pipeline", localize("数据管道", "Data pipeline"), Database],
 ] as const;
 
 function Manage({
@@ -97,51 +100,72 @@ function Manage({
     <>
       <div className="heading">
         <div>
-          <h1>Portfolios</h1>
-          <p>Keep live and paper ledgers separate.</p>
+          <h1>{localize("组合管理", "Portfolios")}</h1>
+          <p>
+            {localize(
+              "实盘与模拟盘分账管理。",
+              "Keep live and paper ledgers separate.",
+            )}
+          </p>
         </div>
         <button className="primary" onClick={() => setEdit("create")}>
           <Plus />
-          New portfolio
+          {localize("新建组合", "New portfolio")}
         </button>
       </div>
       {!portfolios.length && (
         <section className="welcome">
           <div className="welcome-copy">
             <small>
-              <ShieldCheck /> LOCAL WORKSPACE
+              <ShieldCheck /> {localize("本机工作台", "LOCAL WORKSPACE")}
             </small>
-            <h2>Start with your own trades.</h2>
+            <h2>
+              {localize("从你的第一笔交易开始", "Start with your own trades.")}
+            </h2>
             <p>
-              Trace daily P&amp;L back to individual orders and review decisions
-              with evidence from your own ledger.
+              {localize(
+                "从每日盈亏追溯到每笔订单，用自己的成交记录复盘。",
+                "Trace daily P&L back to individual orders and review decisions with evidence from your own ledger.",
+              )}
             </p>
             <button onClick={() => setEdit("create")}>
-              <Plus /> Create your first portfolio
+              <Plus /> {localize("创建首个组合", "Create your first portfolio")}
             </button>
           </div>
           <div className="welcome-list">
             <div>
               <Wallet />
               <div>
-                <b>Choose an account alias</b>
-                <p>Use a short code and choose paper or live.</p>
+                <b>{localize("设置账户别名", "Choose an account alias")}</b>
+                <p>
+                  {localize(
+                    "填写简短代号，选择模拟或实盘。",
+                    "Use a short code and choose paper or live.",
+                  )}
+                </p>
               </div>
             </div>
             <div>
               <FileUp />
               <div>
-                <b>Import your statement</b>
-                <p>Review any duplicate or rejected rows before confirming.</p>
+                <b>{localize("导入券商报表", "Import your statement")}</b>
+                <p>
+                  {localize(
+                    "确认前先核对重复或未通过的记录。",
+                    "Review any duplicate or rejected rows before confirming.",
+                  )}
+                </p>
               </div>
             </div>
             <div>
               <ChartNoAxesCombined />
               <div>
-                <b>Reconcile and review</b>
+                <b>{localize("核对与复盘", "Reconcile and review")}</b>
                 <p>
-                  Confirm the opening and closing positions, then build your
-                  report.
+                  {localize(
+                    "确认期初、期末仓位后建立报表。",
+                    "Confirm the opening and closing positions, then build your report.",
+                  )}
                 </p>
               </div>
             </div>
@@ -157,10 +181,10 @@ function Manage({
             <section className={"card list accounts " + group} key={group}>
               <h2>
                 {group === "live"
-                  ? "Live portfolios"
+                  ? localize("实盘组合", "Live portfolios")
                   : group === "paper"
-                    ? "Paper portfolios"
-                    : "Archived"}
+                    ? localize("模拟组合", "Paper portfolios")
+                    : localize("已归档", "Archived")}
               </h2>
               {items.map((p) => (
                 <div key={p.id} className="row">
@@ -174,21 +198,24 @@ function Manage({
                   {!p.archived_at && (
                     <>
                       <button
-                        aria-label={"Rename " + p.name}
+                        aria-label={localize("重命名 ", "Rename ") + p.name}
                         onClick={() => setEdit(p)}
                       >
                         <Pencil />
-                        Rename
+                        {localize("重命名", "Rename")}
                       </button>
                       <button
-                        aria-label={"Archive " + p.name}
+                        aria-label={localize("归档 ", "Archive ") + p.name}
                         onClick={() => setArchive(p)}
                       >
                         <Archive />
                       </button>
                     </>
                   )}
-                  <a aria-label={"Open " + p.name} href={route(p.id)}>
+                  <a
+                    aria-label={localize("打开 ", "Open ") + p.name}
+                    href={route(p.id)}
+                  >
                     <ArrowUpRight />
                   </a>
                 </div>
@@ -199,12 +226,16 @@ function Manage({
       })}
       {edit && (
         <Panel
-          title={edit === "create" ? "New portfolio" : "Rename portfolio"}
+          title={
+            edit === "create"
+              ? localize("新建组合", "New portfolio")
+              : localize("重命名组合", "Rename portfolio")
+          }
           close={() => setEdit(null)}
         >
           <form onSubmit={submit}>
             <label>
-              Name
+              {localize("名称", "Name")}
               <input
                 name="name"
                 required
@@ -215,48 +246,59 @@ function Manage({
             {edit === "create" && (
               <>
                 <label>
-                  Mode
+                  {localize("模式", "Mode")}
                   <select name="mode">
-                    <option value="paper">Paper</option>
-                    <option value="live">Live</option>
+                    <option value="paper">{localize("模拟", "Paper")}</option>
+                    <option value="live">{localize("实盘", "Live")}</option>
                   </select>
                 </label>
                 <label>
-                  Broker
+                  {localize("券商", "Broker")}
                   <input
                     required
                     name="broker"
-                    placeholder="Broker alias"
+                    placeholder={localize("券商别名", "Broker alias")}
                     maxLength={80}
                   />
                 </label>
                 <label>
-                  Ledger code
+                  {localize("账本代码", "Ledger code")}
                   <input
                     name="ledger_code"
                     required
                     pattern="[A-Za-z0-9._\-]{1,80}"
-                    placeholder="Example: P1"
+                    placeholder={localize("例如 P1", "Example: P1")}
                   />
                 </label>
                 <p>
-                  Use an alias, never an account number. Match ledger_id in your
-                  CSV.
+                  {localize(
+                    "使用与 CSV 中 ledger_id 一致的别名，不要使用账号。",
+                    "Use an alias, never an account number. Match ledger_id in your CSV.",
+                  )}
                 </p>
               </>
             )}
             <ErrorNote error={error} />
             <button className="primary" disabled={busy}>
-              {edit === "create" ? "Create portfolio" : "Save changes"}
+              {edit === "create"
+                ? localize("创建组合", "Create portfolio")
+                : localize("保存修改", "Save changes")}
             </button>
           </form>
         </Panel>
       )}
       {archive && (
-        <Panel title="Archive portfolio" close={() => setArchive(null)}>
+        <Panel
+          title={localize("归档组合", "Archive portfolio")}
+          close={() => setArchive(null)}
+        >
           <p>
-            Archive {archive.name}? Its history stays available. New imports and
-            edits will stop. This action cannot be undone.
+            {localize("归档 ", "Archive ")}
+            {archive.name}
+            {localize(
+              "？归档后保留历史记录，不能再导入和编辑。操作不可撤销。",
+              "? Its history stays available. New imports and edits will stop. This action cannot be undone.",
+            )}
           </p>
           <ErrorNote error={error} />
           <button
@@ -274,7 +316,7 @@ function Manage({
               )
             }
           >
-            Confirm archive
+            {localize("确认归档", "Confirm archive")}
           </button>
         </Panel>
       )}
@@ -411,9 +453,9 @@ export function App() {
         {current &&
           (
             [
-              ["Portfolio", tabs.slice(0, 3)],
-              ["Intelligence", tabs.slice(3, 8)],
-              ["Data", tabs.slice(8)],
+              [localize("投资组合", "Portfolio"), tabs.slice(0, 3)],
+              [localize("分析与复盘", "Intelligence"), tabs.slice(3, 8)],
+              [localize("数据管理", "Data"), tabs.slice(8)],
             ] as const
           ).map(([group, entries]) => (
             <nav key={group} aria-label={group}>
@@ -439,17 +481,18 @@ export function App() {
         <nav>
           <a
             href="#/portfolios"
-            aria-label="Portfolios"
-            title={compact ? "Portfolios" : undefined}
+            aria-label={localize("组合管理", "Portfolios")}
+            title={compact ? localize("组合管理", "Portfolios") : undefined}
             className={manage ? "active" : ""}
           >
             <Layers3 />
-            <span>Portfolios</span>
+            <span>{localize("组合管理", "Portfolios")}</span>
           </a>
         </nav>
         <div className="foot">
           <span className="dot" />
-          Local workspace<small>PostgreSQL · USD</small>
+          {localize("本机工作台", "Local workspace")}
+          <small>PostgreSQL · USD</small>
         </div>
       </aside>
       <main>
@@ -458,13 +501,21 @@ export function App() {
             className="icon fold"
             onClick={toggleNav}
             aria-expanded={!compact}
-            aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
-            title={compact ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={
+              compact
+                ? localize("展开侧栏", "Expand sidebar")
+                : localize("收起侧栏", "Collapse sidebar")
+            }
+            title={
+              compact
+                ? localize("展开侧栏", "Expand sidebar")
+                : localize("收起侧栏", "Collapse sidebar")
+            }
           >
             {compact ? <PanelLeft /> : <PanelLeftClose />}
           </button>
           <button
-            aria-label="Toggle navigation"
+            aria-label={localize("切换导航", "Toggle navigation")}
             className="menu icon"
             onClick={() => setMobile(!mobile)}
           >
@@ -479,7 +530,7 @@ export function App() {
               <span className="wallet">
                 <Wallet />
               </span>
-              {current?.name || "Choose portfolio"}
+              {current?.name || localize("选择组合", "Choose portfolio")}
               <ChevronDown />
             </button>
             {picker && (
@@ -498,14 +549,14 @@ export function App() {
                       <span>
                         {item.name}
                         <small>
-                          {item.mode} · {item.ledger_label}
+                          {displayCode(item.mode)} · {item.ledger_label}
                         </small>
                       </span>
                       {p?.id === item.id && <Check />}
                     </a>
                   ))}
                   <a href="#/portfolios" onClick={() => setPicker(false)}>
-                    Manage portfolios
+                    {localize("管理组合", "Manage portfolios")}
                     <ChevronRight />
                   </a>
                 </div>
@@ -514,7 +565,9 @@ export function App() {
           </div>
           {current && (
             <span className={"pill " + (readOnly ? "" : current.mode)}>
-              {readOnly ? "Archived" : current.mode}
+              {readOnly
+                ? localize("已归档", "Archived")
+                : displayCode(current.mode)}
             </span>
           )}
           <span className="grow" />
@@ -528,9 +581,25 @@ export function App() {
           )}
           <button
             type="button"
+            className="iv-language"
+            aria-label={say("Switch to English", "切换到中文")}
+            onClick={changeLanguage}
+          >
+            {say("EN", "中文")}
+          </button>
+          <button
+            type="button"
             className="icon theme-switch"
-            aria-label={dark ? "Use light theme" : "Use dark theme"}
-            title={dark ? "Use light theme" : "Use dark theme"}
+            aria-label={
+              dark
+                ? localize("切换浅色外观", "Use light theme")
+                : localize("切换深色外观", "Use dark theme")
+            }
+            title={
+              dark
+                ? localize("切换浅色外观", "Use light theme")
+                : localize("切换深色外观", "Use dark theme")
+            }
             onClick={toggleTheme}
           >
             {dark ? <Sun /> : <Moon />}
@@ -538,7 +607,7 @@ export function App() {
           {p && !readOnly && page !== "imports" && (
             <a href={route(p.id, "imports")} className="primary">
               <Upload />
-              Import trades
+              {localize("导入交易", "Import trades")}
             </a>
           )}
         </header>
@@ -547,9 +616,9 @@ export function App() {
             <Manage portfolios={list} reload={refresh} />
           ) : !props || !name || !p ? (
             <Empty>
-              Not found.{" "}
+              {localize("未找到。", "Not found.")}{" "}
               <a className="textlink" href="#/portfolios">
-                Return to portfolios
+                {localize("返回组合管理", "Return to portfolios")}
               </a>
             </Empty>
           ) : (

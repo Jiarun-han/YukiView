@@ -36,3 +36,4 @@
 **/*.key
 **/*.csv
 **/__pycache__/**
+**/*.dpapi

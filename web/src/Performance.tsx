@@ -1,3 +1,4 @@
+import { say as localize } from "./language";
 import { PositionTabs } from "./PositionTabs";
 import { positionGroup, usePositionGroup } from "./positionView";
 import { useState, type FormEvent } from "react";
@@ -27,15 +28,21 @@ import "./performance.css";
 type Holding = Schema["Holding"];
 type Mark = Schema["MarkOut"];
 const labels: Record<string, string> = {
-  missing_quote: "Add a quote",
-  missing_opening_cost: "Add opening cost",
-  quote_out_of_range: "Quote predates the position or is in the future",
-  no_comparable_snapshot: "Add a matching broker snapshot",
-  pending_recheck: "Run a data quality recheck",
-  quantity_mismatch: "Reconcile share count",
-  missing_opening: "Add opening shares",
-  ambiguous_sequence: "Check trade sequence",
-  quarantined_rows: "Resolve quarantined rows",
+  missing_quote: localize("添加报价", "Add a quote"),
+  missing_opening_cost: localize("添加期初成本", "Add opening cost"),
+  quote_out_of_range: localize(
+    "报价早于建仓日或晚于今天",
+    "Quote predates the position or is in the future",
+  ),
+  no_comparable_snapshot: localize(
+    "添加匹配的券商快照",
+    "Add a matching broker snapshot",
+  ),
+  pending_recheck: localize("重新核对数据", "Run a data quality recheck"),
+  quantity_mismatch: localize("核对持股数", "Reconcile share count"),
+  missing_opening: localize("添加期初股数", "Add opening shares"),
+  ambiguous_sequence: localize("核对成交顺序", "Check trade sequence"),
+  quarantined_rows: localize("处理隔离记录", "Resolve quarantined rows"),
 };
 function dollars(raw?: string | null) {
   if (raw == null) return "—";
@@ -49,7 +56,7 @@ function dollars(raw?: string | null) {
 const tone = (v?: string | null) =>
   !Number(v) ? "" : Number(v) > 0 ? "pf-up" : "pf-down";
 const source = (m: Mark) =>
-  m.source === "alpha_vantage" ? "Alpha Vantage" : "Manual";
+  m.source === "alpha_vantage" ? "Alpha Vantage" : localize("手动", "Manual");
 function PriceEditor({
   p,
   row,
@@ -92,31 +99,45 @@ function PriceEditor({
     );
   };
   return (
-    <Panel close={close} title={row.symbol + " · Valuation inputs"}>
+    <Panel
+      close={close}
+      title={row.symbol + localize(" · 估值参数", " · Valuation inputs")}
+    >
       <p>
-        {p.name} · {shares(row.quantity)} shares · {asDate(row.latest_day)} ET
+        {p.name} · {shares(row.quantity)}
+        {localize(" 股 · ", " shares · ")}
+        {asDate(row.latest_day)} ET
       </p>
       {!p.archived_at && (
         <>
           <form key={mode} onSubmit={save}>
             <label>
-              Input type
+              {localize("录入类型", "Input type")}
               <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="quote">Market price</option>
+                <option value="quote">
+                  {localize("市场价格", "Market price")}
+                </option>
                 {!!Number(row.opening_quantity) && (
-                  <option value="opening_cost">Opening cost per share</option>
+                  <option value="opening_cost">
+                    {localize("期初每股成本", "Opening cost per share")}
+                  </option>
                 )}
               </select>
             </label>
             {cost ? (
               <p>
-                Original unit cost of {shares(row.opening_quantity)} opening
-                shares at {asDate(row.opening_day)}. Enter your documented cost
-                before later trades.
+                {localize("原始每股成本， ", "Original unit cost of ")}
+                {shares(row.opening_quantity)}
+                {localize(" 股期初持仓于 ", " opening shares at ")}
+                {asDate(row.opening_day)}
+                {localize(
+                  "。请按凭证录入后续交易前的成本。",
+                  ". Enter your documented cost before later trades.",
+                )}
               </p>
             ) : (
               <label>
-                Quote date (New York)
+                {localize("报价日期（纽约）", "Quote date (New York)")}
                 <input
                   name="day"
                   type="date"
@@ -127,7 +148,12 @@ function PriceEditor({
               </label>
             )}
             <label>
-              {cost ? "Opening cost per share (USD)" : "Price per share (USD)"}
+              {cost
+                ? localize(
+                    "期初每股成本（美元）",
+                    "Opening cost per share (USD)",
+                  )
+                : localize("每股价格（美元）", "Price per share (USD)")}
               <input
                 name="price"
                 inputMode="decimal"
@@ -139,31 +165,41 @@ function PriceEditor({
               />
             </label>
             <button className="primary" disabled={w.busy}>
-              {cost ? "Save opening cost" : "Save quote"}
+              {cost
+                ? localize("保存期初成本", "Save opening cost")
+                : localize("保存报价", "Save quote")}
             </button>
           </form>
           {!cost && (
             <div className="pf-provider">
-              <b>End-of-day quote</b>
+              <b>{localize("收盘报价", "End-of-day quote")}</b>
               {available ? (
                 <>
                   <p>
-                    Send only {row.symbol} to Alpha Vantage. One request uses
-                    your provider quota. A valid response updates this
-                    portfolio.
+                    {localize("仅发送 ", "Send only ")}
+                    {row.symbol}
+                    {localize(
+                      " 给 Alpha Vantage。将消耗一次额度，有效报价会更新此组合。",
+                      " to Alpha Vantage. One request uses your provider quota. A valid response updates this portfolio.",
+                    )}
                   </p>
                   <button
                     disabled={w.busy}
                     onClick={() => w.send(url + "/refresh", identity, done)}
                   >
                     <RefreshCw />
-                    Refresh from Alpha Vantage
+                    {localize(
+                      "从 Alpha Vantage 刷新",
+                      "Refresh from Alpha Vantage",
+                    )}
                   </button>
                 </>
               ) : (
                 <p>
-                  Manual quotes work offline. To enable provider refresh, set
-                  ALPHAVANTAGE_API_KEY on the server and restart YukiView.
+                  {localize(
+                    "可离线手动报价。使用在线刷新需在服务端配置 ALPHAVANTAGE_API_KEY 并重启。",
+                    "Manual quotes work offline. To enable provider refresh, set ALPHAVANTAGE_API_KEY on the server and restart YukiView.",
+                  )}
                 </p>
               )}
             </div>
@@ -171,15 +207,17 @@ function PriceEditor({
           <ErrorNote error={w.error} />
         </>
       )}
-      <h3>Input history</h3>
+      <h3>{localize("录入历史", "Input history")}</h3>
       {history.data ? (
         history.data.items.length ? (
           history.data.items.map((x) => (
             <div key={x.id} className="pf-ledger">
               <div>
                 <b>
-                  {x.kind === "quote" ? "Price" : "Opening cost"} ·{" "}
-                  {dollars(x.price)}
+                  {x.kind === "quote"
+                    ? localize("价格", "Price")
+                    : localize("期初成本", "Opening cost")}{" "}
+                  · {dollars(x.price)}
                 </b>
                 <small>
                   {asDate(x.as_of)} · {source(x)} · v{x.revision}
@@ -188,7 +226,7 @@ function PriceEditor({
             </div>
           ))
         ) : (
-          <p>No saved inputs yet.</p>
+          <p>{localize("暂无录入。", "No saved inputs yet.")}</p>
         )
       ) : (
         <Pending error={history.error} retry={history.retry} />
@@ -238,8 +276,13 @@ export function Performance({ p, params }: Screen) {
     <div className="pf">
       <div className="heading">
         <div>
-          <h1>Performance</h1>
-          <p>全账户 · 美元 · 上方按成交价计算，报表实际收付单独列出</p>
+          <h1>{localize("收益表现", "Performance")}</h1>
+          <p>
+            {localize(
+              "全账户 · 美元 · 上方按成交价计算，报表实际收付单独列出",
+              "Account · USD · Fill prices above, statement cash below",
+            )}
+          </p>
         </div>
         <div className="tools">
           <button
@@ -247,17 +290,17 @@ export function Performance({ p, params }: Screen) {
               notify("");
               q.retry();
             }}
-            aria-label="Reload performance"
+            aria-label={localize("刷新收益", "Reload performance")}
           >
             <RefreshCw />
           </button>
           <a className="primary" href={route(p.id, "coach")}>
-            Trading coach
+            {localize("交易教练", "Trading coach")}
           </a>
           {!p.archived_at && (
             <a href={route(p.id, "history")} className="button">
               <History />
-              View trades
+              {localize("查看交易", "View trades")}
             </a>
           )}
         </div>
@@ -270,24 +313,31 @@ export function Performance({ p, params }: Screen) {
       {d.unresolved_rows > 0 && (
         <div className="pf-warning">
           <Info />
-          {d.unresolved_rows} unresolved import issues. Portfolio totals are
-          withheld.{" "}
+          {d.unresolved_rows}
+          {localize(
+            " 项导入异常未解决，暂不汇总账户。",
+            " unresolved import issues. Portfolio totals are withheld.",
+          )}{" "}
           <a className="textlink" href={route(p.id, "quality")}>
-            Review issues
+            {localize("查看异常", "Review issues")}
           </a>
         </div>
       )}
       {!d.items.length ? (
         <div className="card pf-empty">
           <ChartNoAxesCombined />
-          <h2>Start with your opening shares</h2>
+          <h2>
+            {localize("先录入期初持仓", "Start with your opening shares")}
+          </h2>
           <p>
-            Add an opening position for each stock, even if it is zero. Import
-            your trades and check the ending shares against an independent
-            broker snapshot.
+            {localize(
+              "每只股票都需录入期初股数，空仓填零。导入后用独立券商快照核对期末。",
+              "Add an opening position for each stock, even if it is zero. Import your trades and check the ending shares against an independent broker snapshot.",
+            )}
           </p>
           <a className="button" href={route(p.id, "quality")}>
-            Open data quality <ArrowUpRight />
+            {localize("打开数据核对 ", "Open data quality ")}
+            <ArrowUpRight />
           </a>
         </div>
       ) : (
@@ -295,10 +345,26 @@ export function Performance({ p, params }: Screen) {
           <div className="pf-kpis">
             {(
               [
-                ["总盈亏", "total", "已实现 + 浮动盈亏"],
-                ["持仓市值", "market_value", "按最近录入的股价"],
-                ["累计已实现", "realized", "按成交价计算"],
-                ["浮动盈亏", "unrealized", "仅当前持仓"],
+                [
+                  localize("总盈亏", "Total P&L"),
+                  "total",
+                  localize("已实现 + 浮动盈亏", "Realized + unrealized"),
+                ],
+                [
+                  localize("持仓市值", "Market value"),
+                  "market_value",
+                  localize("按最近录入的股价", "Latest recorded prices"),
+                ],
+                [
+                  localize("累计已实现", "Realized to date"),
+                  "realized",
+                  localize("按成交价计算", "At fill prices"),
+                ],
+                [
+                  localize("浮动盈亏", "Unrealized"),
+                  "unrealized",
+                  localize("仅当前持仓", "Current holdings only"),
+                ],
               ] as const
             ).map(([label, key, hint]) => (
               <div key={key} className="card pf-kpi">
@@ -306,20 +372,32 @@ export function Performance({ p, params }: Screen) {
                 <strong className={key === "market_value" ? "" : tone(t[key])}>
                   {dollars(t[key])}
                 </strong>
-                <small>{t[key] == null ? "缺少股价或成本" : hint}</small>
+                <small>
+                  {t[key] == null
+                    ? localize("缺少股价或成本", "Price or cost missing")
+                    : hint}
+                </small>
               </div>
             ))}
           </div>
           {d.statement_realized != null && (
             <div className="card pf-statement">
               <div>
-                <b>按报表收付核算的累计已实现盈亏</b>
+                <b>
+                  {localize(
+                    "按报表收付核算的累计已实现盈亏",
+                    "Cumulative realized P&L on statement cash",
+                  )}
+                </b>
                 <strong className={tone(d.statement_realized)}>
                   {dollars(d.statement_realized)}
                 </strong>
               </div>
               <p>
-                按买入实际支出和卖出实际到账计算，和交易复盘使用同一口径。与按成交价计算的差额可能包含舍入或费用。股息和转账不计入。
+                {localize(
+                  "按买入实际支出和卖出实际到账计算，和交易复盘使用同一口径。与按成交价计算的差额可能包含舍入或费用。股息和转账不计入。",
+                  "Uses actual proceeds and outlays as in the journal. Gaps include rounding or fees. Dividends and transfers excluded.",
+                )}
               </p>
             </div>
           )}
@@ -328,28 +406,45 @@ export function Performance({ p, params }: Screen) {
               <div>
                 <h2>
                   {shelf.active === "current"
-                    ? "当前持仓明细"
+                    ? localize("当前持仓明细", "Current holdings")
                     : shelf.active === "closed"
-                      ? "历史清仓明细"
-                      : "持仓待核对"}
+                      ? localize("历史清仓明细", "Closed positions")
+                      : localize("持仓待核对", "Holdings to verify")}
                 </h2>
                 <p>
                   {shelf.active === "current" ? (
                     <>
-                      持仓 {open.length} 只 · 已估值 {complete} 只
-                      {dates.length ? " · 股价日期 " + dates.join(" / ") : ""}
-                      。已实现栏包含该股票过去的所有卖出。
+                      {localize("持仓 ", "Holdings ")}
+                      {open.length}
+                      {localize(" 只 · 已估值 ", "  symbols · Priced  ")}
+                      {complete}
+                      {localize(" 只", "  symbols")}
+                      {dates.length
+                        ? localize(" · 股价日期 ", " · Price date ") +
+                          dates.join(" / ")
+                        : ""}
+                      {localize(
+                        "。已实现栏包含该股票过去的所有卖出。",
+                        ". Realized includes all prior sales for the symbol.",
+                      )}
                     </>
                   ) : shelf.active === "closed" ? (
-                    "只显示已卖完的股票。两栏分别按成交价和报表收付核算。"
+                    localize(
+                      "只显示已卖完的股票。两栏分别按成交价和报表收付核算。",
+                      "Fully closed symbols only. Compare fill prices with statement cash.",
+                    )
                   ) : (
-                    "这些股票的数量或成本还未核实。请在数据核对页查看原因。"
+                    localize(
+                      "这些股票的数量或成本还未核实。请在数据核对页查看原因。",
+                      "Share count or cost not verified. See Data quality.",
+                    )
                   )}
                 </p>
               </div>
               <a className="textlink" href={route(p.id, "quality")}>
                 <ShieldCheck />
-                Data quality <ArrowUpRight />
+                {localize("数据核对 ", "Data quality ")}
+                <ArrowUpRight />
               </a>
             </div>
             <PositionTabs state={shelf} />
@@ -359,26 +454,39 @@ export function Performance({ p, params }: Screen) {
                   <Info />
                   <div>
                     {complete < open.length &&
-                      "有仓位缺少股价或成本，暂不估算账户总盈亏。点击对应股票的「补充数据」即可录入。"}
+                      localize(
+                        "有仓位缺少股价或成本，暂不估算账户总盈亏。点击对应股票的「补充数据」即可录入。",
+                        "Some prices or costs are missing. Add the inputs to see total P&L.",
+                      )}
                     {stale > 0 &&
-                      stale + " 只股票使用的是超过 4 天的历史价格。"}
-                    {dates.length > 1 && "不同股票的估值日期不一致。"}
+                      stale +
+                        localize(
+                          " 只股票使用的是超过 4 天的历史价格。",
+                          "  symbols have prices older than four days.",
+                        )}
+                    {dates.length > 1 &&
+                      localize(
+                        "不同股票的估值日期不一致。",
+                        "Valuation dates differ across symbols.",
+                      )}
                   </div>
                 </div>
               )}
             <div className="pf-scroll">
               {sorted.length === 0 ? (
-                <div className="yv-empty-position">这一组暂无标的。</div>
+                <div className="yv-empty-position">
+                  {localize("这一组暂无标的。", "No symbols in this group.")}
+                </div>
               ) : shelf.active === "closed" ? (
                 <table>
                   <thead>
                     <tr>
                       {[
-                        "已清仓",
-                        "最后成交日",
-                        "按成交价已实现",
-                        "按报表已实现",
-                        "查看记录",
+                        localize("已清仓", "Closed"),
+                        localize("最后成交日", "Last trade"),
+                        localize("按成交价已实现", "Realized at fills"),
+                        localize("按报表已实现", "Statement realized"),
+                        localize("查看记录", "View records"),
                       ].map((x) => (
                         <th key={x}>{x}</th>
                       ))}
@@ -402,7 +510,7 @@ export function Performance({ p, params }: Screen) {
                             className="yv-pos-link"
                             href={route(p.id, "review?symbol=" + r.symbol)}
                           >
-                            逐笔复盘 →
+                            {localize("逐笔复盘 →", "Review trades →")}
                           </a>
                         </td>
                       </tr>
@@ -414,13 +522,13 @@ export function Performance({ p, params }: Screen) {
                   <thead>
                     <tr>
                       {[
-                        "标的",
-                        "股价",
-                        "平均成本",
-                        "市值",
-                        "历次已实现",
-                        "浮动盈亏",
-                        "累计毛盈亏",
+                        localize("标的", "Symbol"),
+                        localize("股价", "Price"),
+                        localize("平均成本", "Average cost"),
+                        localize("市值", "Value"),
+                        localize("历次已实现", "Realized to date"),
+                        localize("浮动盈亏", "Unrealized"),
+                        localize("累计毛盈亏", "Gross to date"),
                         "",
                       ].map((k) => (
                         <th key={k}>{k}</th>
@@ -433,7 +541,9 @@ export function Performance({ p, params }: Screen) {
                         <td>
                           <b>{r.symbol}</b>
                           <small>
-                            {shares(r.quantity)} shares · {pretty(r.quality)}
+                            {shares(r.quantity)}
+                            {localize(" 股 · ", " shares · ")}
+                            {pretty(r.quality)}
                           </small>
                           {r.problems.map((k) => (
                             <small className="pf-problem" key={k}>
@@ -451,13 +561,19 @@ export function Performance({ p, params }: Screen) {
                         </td>
                         <td>
                           {dollars(r.average)}
-                          <small>成本 {dollars(r.basis)}</small>
+                          <small>
+                            {localize("成本 ", "Cost ")}
+                            {dollars(r.basis)}
+                          </small>
                         </td>
                         <td>{dollars(r.market_value)}</td>
                         <td className={tone(r.realized)}>
                           {dollars(r.realized)}
                           {r.statement_realized != null && (
-                            <small>报表 {dollars(r.statement_realized)}</small>
+                            <small>
+                              {localize("报表 ", "Statement ")}
+                              {dollars(r.statement_realized)}
+                            </small>
                           )}
                         </td>
                         <td className={tone(r.unrealized)}>
@@ -479,13 +595,17 @@ export function Performance({ p, params }: Screen) {
                         </td>
                         <td>
                           <button
-                            aria-label={"Inputs for " + r.symbol}
+                            aria-label={
+                              localize("估值参数 ", "Inputs for ") + r.symbol
+                            }
                             onClick={() => {
                               edit(r.symbol);
                               notify("");
                             }}
                           >
-                            {p.archived_at ? "历史" : "补充数据"}
+                            {p.archived_at
+                              ? localize("历史", "History")
+                              : localize("补充数据", "Add inputs")}
                             <ChevronRight />
                           </button>
                         </td>
@@ -497,22 +617,28 @@ export function Performance({ p, params }: Screen) {
             </div>
           </div>
           <div className="card pf-method">
-            <h2>How the figures work</h2>
+            <h2>{localize("计算说明", "How the figures work")}</h2>
             <div>
               <p>
-                <ArrowDownRight /> Buys increase the cost pool. Sales release
-                shares at the previous average cost.
+                <ArrowDownRight />
+                {localize(
+                  " 买入计入成本池，卖出按卖出前平均成本结转。",
+                  " Buys increase the cost pool. Sales release shares at the previous average cost.",
+                )}
               </p>
               <p>
-                <ArrowUpRight /> Unrealized P&amp;L uses each saved price.
-                Realized P&amp;L counts closed shares since the opening
-                snapshot.
+                <ArrowUpRight />
+                {localize(
+                  " 浮动盈亏使用保存的股价。已实现盈亏涵盖期初快照以来卖出的股份。",
+                  " Unrealized P&L uses each saved price. Realized P&L counts closed shares since the opening snapshot.",
+                )}
               </p>
             </div>
             <small>
-              Long USD stocks only. Excludes dividends, taxes, fees, FX and
-              corporate actions. Totals are rounded after aggregation. These
-              figures are not a tax statement or a time-weighted return.
+              {localize(
+                "仅含美元股票多头。未计股息、税费、汇率和公司行动。汇总后舍入，不等同税表或时间加权收益。",
+                "Long USD stocks only. Excludes dividends, taxes, fees, FX and corporate actions. Totals are rounded after aggregation. These figures are not a tax statement or a time-weighted return.",
+              )}
             </small>
           </div>
         </>
@@ -525,7 +651,7 @@ export function Performance({ p, params }: Screen) {
           today={d.today}
           done={() => {
             reload((n) => n + 1);
-            notify(active.symbol + " · Input saved");
+            notify(active.symbol + localize(" · 已保存", " · Input saved"));
             edit("");
           }}
           close={() => edit("")}

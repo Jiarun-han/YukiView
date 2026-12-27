@@ -63,8 +63,8 @@ it("offers recovery for an unreadable service response", async () => {
     "fetch",
     async () => new Response("<html>Unavailable</html>", { status: 503 }),
   );
-  await expect(request("/api")).rejects.toThrow("请检查服务后重试");
+  await expect(request("/api")).rejects.toThrow("Check the service and retry");
   await expect(
     request("/api", undefined, { method: "POST", key: "test", body: {} }),
-  ).rejects.toThrow("未收到保存确认");
+  ).rejects.toThrow("Save not confirmed");
 });

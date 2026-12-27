@@ -27,7 +27,9 @@ python start.py
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). The launcher creates random database credentials in `private/workspace.env` and runs the migrations. Keep that file for future starts. `python start.py down` stops the application and preserves the database volume.
 
-The default setup needs no paid account, model or API key. It uses deterministic checks. Generative review and prompt replay require a [separately configured local model](docs/setup.md#local-model). The interface includes English navigation and Chinese coaching, analytics and evaluation panels.
+The workspace opens in English or Simplified Chinese. Use **EN / 中文** in the header to switch languages. Local analysis needs no model or paid account. **Trading coach** replays the same sales at smaller sizes and compares them with stopping after two buy fills. **AI review** separates a single sale, the entire position and an equal-share cash comparison when possible.
+
+[DeepSeek Flash](docs/setup.md#deepseek-review) is optional. Generation uses non-thinking mode and sends a limited set of trading metrics to the provider. You can inspect them before generating. API usage is billed separately. The [local evaluator](docs/setup.md#local-model) runs the separate TraceDance prompt tests.
 
 ## From a losing day to an AI regression test
 
@@ -35,7 +37,7 @@ The session above closed with a realized loss. The largest contributor was MSFT.
 
 ![Order selection for the same trading day, including execution times, prices and position changes](docs/media/review.png)
 
-A review can cite the ledger for the number of shares sold. It needs a separate record to explain the trader’s intent. Flag an unsupported claim and inspect the resulting candidate in **TraceDance**. A human approves the evidence before it becomes a frozen regression case.
+A review can cite the ledger for the number of shares sold. It needs a separate record to explain the trader’s intent. Use **Check evidence** in the order view to inspect and flag a local result in **TraceDance**. This flow grades local evidence checks separately from DeepSeek coaching. A human approves the evidence before it becomes a frozen regression case.
 
 For a review that included example identifiers, TraceDance replays the same frozen inputs with three prompts. A keeps the original instructions. B adds evidence checks. C removes just the example identifiers to test whether the model copies them when sources are empty. Each score is scoped to the selected round and its cases. [Inspect the checks and limitations](docs/setup.md#interpreting-a-review).
 

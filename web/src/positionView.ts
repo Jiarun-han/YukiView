@@ -1,3 +1,4 @@
+import { say as localize } from "./language";
 import { useState } from "react";
 import type { Schema } from "./api";
 
@@ -31,13 +32,13 @@ export function tradeName(
 ) {
   if (o.side === "BUY")
     return o.before_quantity == null
-      ? "买入"
+      ? localize("买入", "Buy ")
       : Number(o.before_quantity) === 0
-        ? "开仓"
-        : "加仓";
+        ? localize("开仓", "Entry")
+        : localize("加仓", "Additional buy");
   return o.after_quantity == null
-    ? "卖出"
+    ? localize("卖出", "Sell")
     : Number(o.after_quantity) === 0
-      ? "清仓"
-      : "减仓";
+      ? localize("清仓", "Full exit")
+      : localize("减仓", "Partial sale");
 }

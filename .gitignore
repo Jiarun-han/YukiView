@@ -71,3 +71,4 @@ docs/use-ai.md
 *.sqlite*
 .pgpass
 README.local.md
+*.dpapi

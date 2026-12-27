@@ -1,3 +1,4 @@
+import { say as localize } from "./language";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -19,7 +20,7 @@ type Report = Schema["Release"];
 type Day = Report["days"][number];
 const monthKey = (d: Day) => d[0].slice(0, 7);
 const monthTitle = (key: string) =>
-  new Date(key + "-01T12:00Z").toLocaleDateString("en-US", {
+  new Date(key + "-01T12:00Z").toLocaleDateString(localize("zh-CN", "en-US"), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -87,7 +88,7 @@ function EquityCurve({
   return (
     <section className="equity">
       <div className="equity-title">
-        <h2>Realized P&amp;L</h2>
+        <h2>{localize("已实现盈亏", "Realized P&L")}</h2>
         <div>
           {[30, 90, 365, 0].map((n) => (
             <button
@@ -98,7 +99,7 @@ function EquityCurve({
                 choose(last);
               }}
             >
-              {n ? n + "D" : "All"}
+              {n ? n + "D" : localize("全部", "All")}
             </button>
           ))}
         </div>
@@ -111,22 +112,28 @@ function EquityCurve({
           </div>
           <div className="equity-period">
             {asDate(days[0][0])} – {asDate(last[0])} ·{" "}
-            {report.cash ? "Statement cash" : "Fill prices"}
+            {report.cash
+              ? localize("实际收付", "Statement cash")
+              : localize("成交价", "Fill prices")}
           </div>
         </div>
-        <div className="chart-mode" role="group" aria-label="Chart type">
+        <div
+          className="chart-mode"
+          role="group"
+          aria-label={localize("图表类型", "Chart type")}
+        >
           <button
             aria-pressed={!daily}
-            title="Cumulative P&L"
-            aria-label="Cumulative P&L"
+            title={localize("累计盈亏", "Cumulative P&L")}
+            aria-label={localize("累计盈亏", "Cumulative P&L")}
             onClick={() => setDaily(false)}
           >
             <ChartSpline />
           </button>
           <button
             aria-pressed={daily}
-            title="Daily P&L"
-            aria-label="Daily P&L"
+            title={localize("每日盈亏", "Daily P&L")}
+            aria-label={localize("每日盈亏", "Daily P&L")}
             onClick={() => setDaily(true)}
           >
             <ChartColumn />
@@ -217,7 +224,10 @@ function EquityCurve({
           <em style={{ top: y(values[focus]) + "%" }} />
         </i>
         <input
-          aria-label="Select trading day on chart"
+          aria-label={localize(
+            "选择图上的交易日",
+            "Select trading day on chart",
+          )}
           onPointerMove={(e) => {
             if (e.pointerType === "mouse" && !e.buttons) {
               const box = e.currentTarget.getBoundingClientRect();
@@ -249,12 +259,15 @@ function EquityCurve({
           onChange={(e) => choose(days[Number(e.target.value)])}
         />
         <b style={{ left: "clamp(70px," + x(focus) + "%,100% - 70px)" }}>
-          {asDate(days[focus][0])} · {days[focus][1]} trades
+          {asDate(days[focus][0])} · {days[focus][1]}
+          {localize(" 笔成交", " trades")}
           <span>
-            Day <strong>{money(Number(days[focus][3]))}</strong>
+            {localize("当日 ", "Day ")}
+            <strong>{money(Number(days[focus][3]))}</strong>
           </span>
           <span>
-            To date <strong>{money(totals[focus])}</strong>
+            {localize("累计 ", "To date ")}
+            <strong>{money(totals[focus])}</strong>
           </span>
         </b>
       </div>
@@ -273,20 +286,36 @@ function EquityCurve({
         ))}
       </div>
       <div className="equity-stats">
-        <div title="Bars below the cumulative curve show daily trade counts">
+        <div
+          title={localize(
+            "曲线下方的柱形表示每日成交笔数",
+            "Bars below the cumulative curve show daily trade counts",
+          )}
+        >
           <ArrowLeftRight />
           <div>
-            Trades
+            {localize("成交", "Trades")}
             <b>{days.reduce((a, d) => a + d[1], 0).toLocaleString("en-US")}</b>
           </div>
         </div>
         <div>
           <CalendarCheck />
           <div>
-            Active days<b>{days.length}</b>
+            {localize("交易日", "Active days")}
+            <b>{days.length}</b>
           </div>
         </div>
-        <div title={won + " up / " + lost + " down days. Flat days excluded."}>
+        <div
+          title={
+            won +
+            " up / " +
+            lost +
+            localize(
+              " 个亏损日，不含持平日。",
+              " down days. Flat days excluded.",
+            )
+          }
+        >
           <div
             className="up-ring"
             aria-hidden="true"
@@ -298,7 +327,8 @@ function EquityCurve({
             }}
           />
           <div>
-            Up days<b>{upRate == null ? "—" : upRate + "%"}</b>
+            {localize("盈利日", "Up days")}
+            <b>{upRate == null ? "—" : upRate + "%"}</b>
           </div>
         </div>
       </div>
@@ -331,12 +361,13 @@ function Calendar({
   return (
     <section className="calendar card">
       <h2>
-        <CalendarDays /> Trading calendar
+        <CalendarDays />
+        {localize(" 交易日历", " Trading calendar")}
       </h2>
       <div className="month-nav">
         <button
           className="icon"
-          aria-label="Previous active month"
+          aria-label={localize("上个交易月", "Previous active month")}
           disabled={!idx}
           onClick={() => move(-1)}
         >
@@ -345,7 +376,7 @@ function Calendar({
         <b>{monthTitle(key)}</b>
         <button
           className="icon"
-          aria-label="Next active month"
+          aria-label={localize("下个交易月", "Next active month")}
           disabled={idx === months.length - 1}
           onClick={() => move(1)}
         >
@@ -353,9 +384,11 @@ function Calendar({
         </button>
       </div>
       <div className="month-grid">
-        {"MTWTFSS".split("").map((d, i) => (
-          <small key={i}>{d}</small>
-        ))}
+        {localize("一二三四五六日", "MTWTFSS")
+          .split("")
+          .map((d, i) => (
+            <small key={i}>{d}</small>
+          ))}
         {Array.from({ length: offset + count }, (_, i) => {
           const n = i - offset + 1;
           if (n <= 0) return <span key={i} />;
@@ -363,7 +396,12 @@ function Calendar({
           if (!d) return <span key={i}>{n}</span>;
           const v = cents(d[3]);
           const label =
-            asDate(d[0]) + " · " + money(v / 100) + " · " + d[1] + " trades";
+            asDate(d[0]) +
+            " · " +
+            money(v / 100) +
+            " · " +
+            d[1] +
+            localize(" 笔成交", " trades");
           return (
             <button
               key={i}
@@ -381,12 +419,12 @@ function Calendar({
         })}
       </div>
       <div className="month-key">
-        <span className="gain">Gain</span>
-        <span className="loss">Loss</span>
-        <span>Flat</span>
+        <span className="gain">{localize("盈利", "Gain")}</span>
+        <span className="loss">{localize("亏损", "Loss")}</span>
+        <span>{localize("持平", "Flat")}</span>
       </div>
       <div className="month-total">
-        <span>Monthly realized</span>
+        <span>{localize("本月已实现", "Monthly realized")}</span>
         <strong className={tint(change)}>{money(change)}</strong>
       </div>
     </section>
@@ -425,7 +463,10 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
         />
         <Calendar days={report.days} day={selected} choose={select} />
       </div>
-      <section className="day-strip" aria-label="Session review">
+      <section
+        className="day-strip"
+        aria-label={localize("当日复盘", "Session review")}
+      >
         <svg
           className="contours"
           aria-hidden="true"
@@ -449,7 +490,10 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
           ))}
         </svg>
         <div className="session-summary" aria-live="polite">
-          <small>{asDate(date)} · ET</small>
+          <small>
+            {asDate(date)}
+            {localize(" · 美东", " · ET")}
+          </small>
           <b className={tint(Number(net))}>
             {Number(net) > 0 ? "+" : ""}
             {money(Number(net))}
@@ -457,36 +501,44 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
         </div>
         <div className="session-driver">
           <small>
-            {count} {count === 1 ? "trade" : "trades"} · {symbols}{" "}
-            {symbols === 1 ? "symbol" : "symbols"}
+            {count}{" "}
+            {count === 1
+              ? localize("笔成交", "trade")
+              : localize("笔成交", "trades")}{" "}
+            · {symbols}{" "}
+            {symbols === 1
+              ? localize("个标的", "symbol")
+              : localize("个标的", "symbols")}
           </small>
           {leader && Number(leader[4]) !== 0 ? (
             <a href={dayHistory(pid, date, leader[0])}>
-              Largest impact{" "}
+              {localize("影响最大", "Largest impact")}{" "}
               <strong>
                 {leader[0]} {money(Number(leader[4]))}
               </strong>
               <ArrowUpRight />
             </a>
           ) : (
-            <span>Session P&amp;L</span>
+            <span>{localize("当日盈亏", "Session P&L")}</span>
           )}
         </div>
         <div className="day-actions">
           <a href={dayHistory(pid, date)}>
             <ListFilter />
-            Trades
+            {localize("成交", "Trades")}
           </a>
           <a href={route(pid, "pipeline?day=" + date)}>
             <Database />
-            Pipeline
+            {localize("数据管道", "Pipeline")}
           </a>
           <a href={route(pid, "coach?day=" + date)}>
             <BrainCircuit />
-            Trading coach
+            {localize("交易教练", "Trading coach")}
           </a>
           <a href={route(pid, "review?day=" + date)}>
-            <Sparkles /> AI review <ArrowUpRight />
+            <Sparkles />
+            {localize(" AI 复盘 ", " AI review ")}
+            <ArrowUpRight />
           </a>
         </div>
       </section>

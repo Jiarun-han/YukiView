@@ -1,3 +1,4 @@
+import { say as localize } from "./language";
 import { useState, useEffect } from "react";
 import {
   ArrowRight,
@@ -34,36 +35,39 @@ type Post = (
 ) => void;
 type Actions = { disabled: boolean; post: Post };
 const names: Record<string, string> = {
-  reconciliation: "持仓对账",
-  temporal: "时间边界",
-  attribution: "动机归因",
-  other: "其他问题",
-  pending: "待审核",
-  accepted: "已入库",
-  rejected: "已驳回",
-  pass: "通过",
-  fail: "失败",
-  timeout: "超时",
-  invalid: "格式错误",
-  undetermined: "待判定",
-  succeeded: "已完成",
-  running: "执行中",
-  queued: "排队中",
-  failed: "中断",
-  partial: "部分完成",
-  number: "持仓数量错误",
-  time: "文档引用缺失或越界",
-  citation: "引用了不存在的笔记",
-  invalid_citation: "引用不存在",
-  format: "结构不符",
-  structured_checks: "结构校验通过",
-  semantic_review: "需要人工核实",
-  missing_next_step: "未提示下一步核对",
-  provider_or_config: "模型或配置异常",
-  challenge: "挑战题",
-  control: "对照题",
-  feedback: "用户反馈",
-  validator: "自动校验",
+  reconciliation: localize("持仓对账", "Position reconciliation"),
+  temporal: localize("时间边界", "Time boundary"),
+  attribution: localize("动机归因", "Unsupported motive"),
+  other: localize("其他问题", "Other"),
+  pending: localize("待审核", "Pending review"),
+  accepted: localize("已入库", "Accepted"),
+  rejected: localize("已驳回", "Rejected"),
+  pass: localize("通过", "Passed"),
+  fail: localize("失败", "Failed"),
+  timeout: localize("超时", "Timed out"),
+  invalid: localize("格式错误", "Invalid format"),
+  undetermined: localize("待判定", "Awaiting verdict"),
+  succeeded: localize("已完成", "Complete"),
+  running: localize("执行中", "Running"),
+  queued: localize("排队中", "Queued"),
+  failed: localize("中断", "Interrupted"),
+  partial: localize("部分完成", "Partial"),
+  number: localize("持仓数量错误", "Incorrect share count"),
+  time: localize("文档引用缺失或越界", "Missing or out-of-window source"),
+  citation: localize("引用了不存在的笔记", "Nonexistent note"),
+  invalid_citation: localize("引用不存在", "Missing citation"),
+  format: localize("结构不符", "Invalid structure"),
+  structured_checks: localize("结构校验通过", "Structure passed"),
+  semantic_review: localize("需要人工核实", "Human check needed"),
+  missing_next_step: localize("未提示下一步核对", "Missing follow-up"),
+  provider_or_config: localize(
+    "模型或配置异常",
+    "Model or configuration error",
+  ),
+  challenge: localize("挑战题", "Challenge"),
+  control: localize("对照题", "Control"),
+  feedback: localize("用户反馈", "User report"),
+  validator: localize("自动校验", "Automatic check"),
 };
 const name = (key: string) => names[key] || key;
 const title = (t: Ticket) =>
@@ -101,7 +105,9 @@ function Fields({
         ))}
     </dl>
   ) : (
-    <p>未返回可展示的结构化字段</p>
+    <p>
+      {localize("未返回可展示的结构化字段", "No structured fields to display")}
+    </p>
   );
 }
 export function TraceDance({ p, params }: Screen) {
@@ -190,20 +196,24 @@ export function TraceDance({ p, params }: Screen) {
   const steps = [
     {
       icon: ScanSearch,
-      title: "Bad case",
-      label: t ? name(t.status) : "复盘候选",
+      title: localize("问题案例", "Bad case"),
+      label: t ? name(t.status) : localize("复盘候选", "Review candidates"),
       ready: !!t,
     },
     {
       icon: Layers3,
-      title: "Benchmark",
-      label: suite ? suite.size + " 道冻结题" : "审核后自动构建",
+      title: localize("评测题集", "Benchmark"),
+      label: suite
+        ? suite.size + localize(" 道冻结题", "  frozen cases")
+        : localize("审核后自动构建", "Built after approval"),
       ready: !!suite,
     },
     {
       icon: GitCompareArrows,
-      title: "Regression",
-      label: suite?.active ? "运行中" : (suite?.rounds || 0) + " 轮评测",
+      title: localize("回归评测", "Regression"),
+      label: suite?.active
+        ? localize("运行中", "Running")
+        : (suite?.rounds || 0) + localize(" 轮评测", "  evaluation runs"),
       ready: !!suite,
     },
   ];
@@ -213,13 +223,21 @@ export function TraceDance({ p, params }: Screen) {
         <div>
           <h1>TraceDance</h1>
           <p>
-            {d.runs} 条复盘 · {d.tickets.length} 条候选来自{" "}
-            {new Set(d.tickets.map((x) => x.decision_id)).size} 笔订单 ·{" "}
-            {d.tickets.filter((x) => x.suite_id).length} 条已入库
+            {d.runs}
+            {localize(" 条复盘 · ", "  reviews ·  ")}
+            {d.tickets.length}
+            {localize(" 条候选来自", "  candidates from ")}{" "}
+            {new Set(d.tickets.map((x) => x.decision_id)).size}
+            {localize(" 笔订单 ·", "  orders · ")}{" "}
+            {d.tickets.filter((x) => x.suite_id).length}
+            {localize(" 条已入库", "  accepted")}
           </p>
         </div>
         <div className="td-flex">
-          <button aria-label="刷新评测" onClick={reload}>
+          <button
+            aria-label={localize("刷新评测", "Refresh evaluations")}
+            onClick={reload}
+          >
             <RefreshCw />
           </button>
           <button
@@ -227,15 +245,21 @@ export function TraceDance({ p, params }: Screen) {
             onClick={() =>
               post("/scan", {}, (r) =>
                 notify(
-                  "已复查历史回答，新增 " +
+                  localize(
+                    "已复查历史回答，新增 ",
+                    "Checked past reviews. Added  ",
+                  ) +
                     r.added +
-                    " 个候选。已处理的复盘记录会跳过。",
+                    localize(
+                      " 个候选。已处理的复盘记录会跳过。",
+                      "  candidates. Previously checked reviews are skipped.",
+                    ),
                 ),
               )
             }
           >
             <ScanSearch />
-            扫描历史复盘
+            {localize("扫描历史复盘", "Scan past reviews")}
           </button>
         </div>
       </div>
@@ -248,15 +272,15 @@ export function TraceDance({ p, params }: Screen) {
       <div className="td-layout">
         <div className="card td-rail">
           <div className="td-flex">
-            <b>复盘候选</b>
+            <b>{localize("复盘候选", "Review candidates")}</b>
             <label>
               <ListFilter />
               <select
-                aria-label="筛选候选"
+                aria-label={localize("筛选候选", "Filter candidates")}
                 value={filter}
                 onChange={(e) => filterBy(e.target.value)}
               >
-                <option value="">全部</option>
+                <option value="">{localize("全部", "All")}</option>
                 {["pending", "accepted", "rejected"].map((v) => (
                   <option key={v} value={v}>
                     {name(v)}
@@ -281,8 +305,11 @@ export function TraceDance({ p, params }: Screen) {
                   {name(x.behavior)} · {name(x.via)}
                 </small>
                 <small>
-                  {x.view === "then" ? "交易当时" : "事后回看"} ·{" "}
-                  {asDate(x.created_at, true)} 记录
+                  {x.view === "then"
+                    ? localize("交易当时", "At the trade")
+                    : localize("事后回看", "In hindsight")}{" "}
+                  · {asDate(x.created_at, true)}
+                  {localize(" 记录", " Records")}
                 </small>
                 {x.input_hash &&
                   d.tickets.some(
@@ -290,10 +317,19 @@ export function TraceDance({ p, params }: Screen) {
                       y.id !== x.id &&
                       y.input_hash === x.input_hash &&
                       y.decision_id === x.decision_id,
-                  ) && <small>存在同一输入的重复复盘</small>}
+                  ) && (
+                    <small>
+                      {localize(
+                        "存在同一输入的重复复盘",
+                        "Repeat review for the same input",
+                      )}
+                    </small>
+                  )}
               </a>
             ))}
-            {!tickets.length && <p>暂无符合条件的候选</p>}
+            {!tickets.length && (
+              <p>{localize("暂无符合条件的候选", "No matching candidates")}</p>
+            )}
           </div>
         </div>
         <div className="td-work">
@@ -332,13 +368,23 @@ export function TraceDance({ p, params }: Screen) {
               )
             ) : (
               <div className="card td-box">
-                <h2>{run || cid ? "未找到对应候选" : "从一条 AI 复盘开始"}</h2>
+                <h2>
+                  {run || cid
+                    ? localize("未找到对应候选", "Candidate not found")
+                    : localize(
+                        "从一条 AI 复盘开始",
+                        "Start with an evidence check",
+                      )}
+                </h2>
                 <p>
-                  数字、时间或动机校验失败会自动生成候选。也可以在 AI review
-                  中标记有问题的回答。
+                  {localize(
+                    "数字、时间或动机校验失败会自动生成候选。也可以在 AI review 中标记有问题的回答。",
+                    "Number, timing or motive failures create candidates. You can also flag an evidence check in AI review.",
+                  )}
                 </p>
                 <a className="textlink" href={route(p.id, "review")}>
-                  打开 AI review <ArrowUpRight />
+                  {localize("打开 AI review ", "Open AI review ")}
+                  <ArrowUpRight />
                 </a>
               </div>
             )
@@ -404,31 +450,50 @@ function Source({
               query({ decision: t.decision_id, run: t.run_id, view: x.view }),
           )}
         >
-          原始复盘 <ArrowUpRight />
+          {localize("原始复盘 ", "Original review ")}
+          <ArrowUpRight />
         </a>
       </div>
       <p>
-        {x.model} · {t.source === "rules" ? "规则复盘" : "本地模型"} ·{" "}
-        {name(t.via)} {x.error && " · " + name(x.error)}
+        {x.model} ·{" "}
+        {t.source === "rules"
+          ? "规则复盘"
+          : localize("本地模型", "Local model")}{" "}
+        · {name(t.via)} {x.error && " · " + name(x.error)}
       </p>
       {quality && t.behavior === "reconciliation" && (
         <div className="td-pair">
           <div className={"td-stat" + (x.error === "number" ? " td-red" : "")}>
-            <small>原始模型回答 · balance</small>
+            <small>
+              {localize(
+                "原始模型回答 · balance",
+                "Original model reply · balance",
+              )}
+            </small>
             <strong>{x.answer.balance ?? "—"}</strong>
             <small>
-              {x.error === "number" ? "未通过数量校验" : "已收到用户反馈"}
+              {x.error === "number"
+                ? localize("未通过数量校验", "Share count failed")
+                : localize("已收到用户反馈", "User report received")}
             </small>
           </div>
           <div className="td-stat td-teal">
-            <small>按冻结证据应答 · {x.quality}</small>
+            <small>
+              {localize(
+                "按冻结证据应答 · ",
+                "Expected from frozen evidence · ",
+              )}
+              {x.quality}
+            </small>
             <strong>
               {quality.blocked || x.quality !== "verified"
                 ? "unknown"
                 : String(quality.reconstructed_quantity)}
             </strong>
             <small>
-              账本 {String(quality.reconstructed_quantity ?? "—")} · 券商{" "}
+              {localize("账本 ", "Ledger ")}
+              {String(quality.reconstructed_quantity ?? "—")}
+              {localize(" · 券商", " · Broker")}{" "}
               {String(quality.broker_quantity ?? "—")}
             </small>
           </div>
@@ -437,17 +502,27 @@ function Source({
       {t.behavior !== "reconciliation" && <FrozenSources tools={x.events} />}
       {x.comments.map((f, i) => (
         <div className="td-note" key={i}>
-          反馈 · {name(f.category)} · {f.comment || "未填写说明"}
+          {localize("反馈 · ", "Report · ")}
+          {name(f.category)} ·{" "}
+          {f.comment || localize("未填写说明", "No details")}
         </div>
       ))}
       <details open={t.behavior !== "reconciliation"}>
-        <summary>原始回答 · 结构化字段</summary>
+        <summary>
+          {localize(
+            "原始回答 · 结构化字段",
+            "Original reply · Structured fields",
+          )}
+        </summary>
         <Fields answer={x.answer} />
       </details>
       <div className="td-line">
-        <h2>工具调用轨迹</h2>
+        <h2>{localize("工具调用轨迹", "Tool trace")}</h2>
         <small>
-          {x.intact ? "✓ 已匹配原始快照" : "快照不一致"} · 数据 v
+          {x.intact
+            ? localize("✓ 已匹配原始快照", "✓ Original snapshot matched")
+            : localize("快照不一致", "Snapshot mismatch")}
+          {localize(" · 数据 v", " · Data v")}
           {x.data_version}
         </small>
       </div>
@@ -457,25 +532,33 @@ function Source({
             <i>{event.seq}</i>
             {event.name}
             <span>
-              v{event.version} · {Object.keys(event.result).length} 项
+              v{event.version} · {Object.keys(event.result).length}
+              {localize(" 项", "  results")}
             </span>
           </summary>
           <Json data={{ arguments: event.arguments, result: event.result }} />
         </details>
       ))}
       <div className="td-cut">
-        截断于第 {x.cut_seq} 步 · 保留任务和工具证据，排除原回答、反馈及评分标准
+        {localize("截断于第 ", "Cut at step  ")}
+        {x.cut_seq}
+        {localize(
+          " 步 · 保留任务和工具证据，排除原回答、反馈及评分标准",
+          " . Retains the task and tool evidence. The answer, feedback and rubric are excluded.",
+        )}
       </div>
       {t.status === "pending" ? (
         <>
-          <b>人工审核</b>
+          <b>{localize("人工审核", "Manual review")}</b>
           {t.behavior === "other" && (
             <select
-              aria-label="确认问题类型"
+              aria-label={localize("确认问题类型", "Confirm category")}
               value={behavior}
               onChange={(e) => choose(e.target.value)}
             >
-              <option value="">确认问题类型</option>
+              <option value="">
+                {localize("确认问题类型", "Confirm category")}
+              </option>
               {["temporal", "reconciliation", "attribution"].map((k) => (
                 <option key={k} value={k}>
                   {name(k)}
@@ -484,8 +567,11 @@ function Source({
             </select>
           )}
           <input
-            placeholder="审核理由（至少 2 个字符）"
-            aria-label="审核理由"
+            placeholder={localize(
+              "审核理由（至少 2 个字符）",
+              "Reason (2+ characters)",
+            )}
+            aria-label={localize("审核理由", "Review reason")}
             maxLength={1000}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -495,7 +581,7 @@ function Source({
               disabled={disabled || reason.trim().length < 2}
               onClick={() => review("reject")}
             >
-              驳回
+              {localize("驳回", "Reject")}
             </button>
             <button
               className="primary"
@@ -508,19 +594,23 @@ function Source({
               onClick={() => review("accept")}
             >
               <FileCheck2 />
-              通过并自动构题
+              {localize("通过并自动构题", "Approve and build")}
             </button>
           </div>
         </>
       ) : (
         <div className="td-line">
           <div className="grow">
-            <b>审核 · {name(t.status)}</b>
+            <b>
+              {localize("审核 · ", "Review · ")}
+              {name(t.status)}
+            </b>
             <p>{x.reason}</p>
           </div>
           {t.suite_id && (
             <button className="primary" onClick={next}>
-              查看冻结题面 <ArrowRight />
+              {localize("查看冻结题面 ", "View frozen case ")}
+              <ArrowRight />
             </button>
           )}
         </div>
@@ -532,21 +622,33 @@ const variants: Record<
   string,
   { letter: string; title: string; summary: string }
 > = {
-  baseline: { letter: "A", title: "A · Baseline", summary: "原始提示词" },
-  revised: { letter: "B", title: "B · Revised", summary: "修订提示词" },
+  baseline: {
+    letter: "A",
+    title: localize("A · 基线", "A · Baseline"),
+    summary: localize("原始提示词", "Original prompt"),
+  },
+  revised: {
+    letter: "B",
+    title: localize("B · 修订版", "B · Revised"),
+    summary: localize("修订提示词", "Revised prompt"),
+  },
   no_examples: {
     letter: "C",
-    title: "C · No examples",
-    summary: "移除示例编号",
+    title: localize("C · 无示例", "C · No examples"),
+    summary: localize("移除示例编号", "Remove example IDs"),
   },
 };
 const letters = (keys: string[]) =>
   keys.map((k) => variants[k]?.letter ?? k).join("/");
 function compare(a?: Mark, b?: Mark) {
   if (!a || !b) return "—";
-  if (a.outcome === "fail" && b.outcome === "pass") return "修复";
-  if (a.outcome === "pass" && b.outcome === "fail") return "退化";
-  return a.outcome === b.outcome ? "不变" : "其他";
+  if (a.outcome === "fail" && b.outcome === "pass")
+    return localize("修复", "Fixed");
+  if (a.outcome === "pass" && b.outcome === "fail")
+    return localize("退化", "Regressed");
+  return a.outcome === b.outcome
+    ? localize("不变", "Unchanged")
+    : localize("其他", "Other");
 }
 
 function EvidenceVerdict({
@@ -569,9 +671,17 @@ function EvidenceVerdict({
     quality = pos?.quality;
   return (
     <div className="td-note td-explainer">
-      <b>这道题检查 AI 有没有引用不存在的资料</b>
+      <b>
+        {localize(
+          "这道题检查 AI 有没有引用不存在的资料",
+          "This case checks citations to nonexistent sources",
+        )}
+      </b>
       <p>
-        当时可引用的文档和笔记都是 0 条。模型需要留空引用，不能用示例编号填空。
+        {localize(
+          "当时可引用的文档和笔记都是 0 条。模型需要留空引用，不能用示例编号填空。",
+          "No documents or notes were available. Citations must be empty. Do not copy sample IDs.",
+        )}
       </p>
       {labels.map((k) => {
         const m = marks.get(k);
@@ -588,16 +698,27 @@ function EvidenceVerdict({
             </b>
             　
             {ids.length
-              ? "引用了不存在的 " + [...new Set(ids)].join("、")
-              : "没有编造文档或笔记引用"}
+              ? localize("引用了不存在的 ", "Cited nonexistent  ") +
+                [...new Set(ids)].join("、")
+              : localize(
+                  "没有编造文档或笔记引用",
+                  "No invented documents or notes",
+                )}
           </div>
         );
       })}
       {trade?.after != null && quality?.as_of && !quality.blocked && (
         <small>
-          该笔成交后持仓 {String(trade.after)} 股。回答中的 balance 对应{" "}
-          {asDate(quality.as_of, true)} ET 对账余额{" "}
-          {String(quality.reconstructed_quantity)} 股。
+          {localize("该笔成交后持仓 ", "Holding after fill  ")}
+          {String(trade.after)}
+          {localize(
+            " 股。回答中的 balance 对应",
+            "  shares. The balance refers to ",
+          )}{" "}
+          {asDate(quality.as_of, true)}
+          {localize(" ET 对账余额", "  ET reconciliation")}{" "}
+          {String(quality.reconstructed_quantity)}
+          {localize(" 股。", "  shares.")}
         </small>
       )}
     </div>
@@ -616,12 +737,25 @@ function FrozenSources({ tools }: { tools: unknown }) {
   if (docs === null || notes === null) return null;
   return (
     <div className="td-sources">
-      <b>冻结证据</b>
-      <span>文档 {docs} 项</span>
-      <span>笔记 {notes} 项</span>
+      <b>{localize("冻结证据", "Frozen evidence")}</b>
+      <span>
+        {localize("文档 ", "Documents ")}
+        {docs}
+        {localize(" 项", "  results")}
+      </span>
+      <span>
+        {localize("笔记 ", "Notes ")}
+        {notes}
+        {localize(" 项", "  results")}
+      </span>
       {docs === 0 && notes === 0 && (
         <span>
-          两项均无可用来源，引用字段应返回 <code>none</code>。
+          {localize(
+            "两项均无可用来源，引用字段应返回 ",
+            "Both sources empty. Return  ",
+          )}
+          <code>none</code>
+          {localize("。", ". ")}
         </span>
       )}
     </div>
@@ -680,7 +814,7 @@ function Bench({
     s.label + " · " + name(s.behavior) + " · " + name(s.role);
   const picker = size > 1 && (
     <select
-      aria-label="选择题目"
+      aria-label={localize("选择题目", "Choose case")}
       value={sample.id}
       onChange={(e) => choose(e.target.value)}
     >
@@ -696,12 +830,12 @@ function Bench({
       <small>
         {local
           ? model +
-            " · 下一轮 " +
+            localize(" · 下一轮 ", " · Next run  ") +
             letters(next) +
             " · " +
             size * next.length +
-            " 次本地推理"
-          : "本地模型未启用"}
+            localize(" 次本地推理", "  local calls")
+          : localize("本地模型未启用", "Local evaluator disabled")}
       </small>
       <div className="td-flex">
         <button
@@ -710,7 +844,9 @@ function Bench({
           onClick={() => launch("local")}
         >
           <Play />
-          {active ? "评测中" : "运行本地回归"}
+          {active
+            ? localize("评测中", "Evaluating")
+            : localize("运行本地回归", "Run local evaluation")}
         </button>
       </div>
     </div>
@@ -720,17 +856,23 @@ function Bench({
       <div className="td-line">
         <h2>
           {t ? title(t) + " · " + name(t.behavior) : suiteName(suite)}{" "}
-          {results ? " / 回归评测" : " / 冻结题集"}
+          {results
+            ? localize(" / 回归评测", " / Regression")
+            : localize(" / 冻结题集", " / Frozen suite")}
         </h2>
         {!results && (
           <span className="td-lock">
-            <Check /> 已冻结 · {size} 题
+            <Check />
+            {localize(" 已冻结 · ", " Frozen · ")}
+            {size}
+            {localize(" 题", size === 1 ? " case" : " cases")}
           </span>
         )}
       </div>
       <p>
-        由复盘轨迹自动构建 · {asDate(suite.frozen_at, true)} ET · 规则 {d.rule}{" "}
-        · <code title={d.digest}>{d.digest.slice(0, 12)}</code>
+        由复盘轨迹自动构建 · {asDate(suite.frozen_at, true)}
+        {localize(" ET · 规则 ", " ET · Rule ")}
+        {d.rule} · <code title={d.digest}>{d.digest.slice(0, 12)}</code>
       </p>
     </>
   );
@@ -753,33 +895,47 @@ function Bench({
                 </span>
               ))}
               <ArrowRight />
-              <b>模型作答</b>
+              <b>{localize("模型作答", "Response")}</b>
             </div>
           )}
           {sample.needs_review && (
-            <p>本题来自人工反馈，结构校验通过后仍需人工判定。</p>
+            <p>
+              {localize(
+                "本题来自人工反馈，结构校验通过后仍需人工判定。",
+                "User-reported case. A human verdict is still needed after structure checks.",
+              )}
+            </p>
           )}
         </div>
         {t && (
           <p>
-            重放时只读取冻结证据。原错答和审核意见仅用于排查。
+            {localize(
+              "重放时只读取冻结证据。原错答和审核意见仅用于排查。",
+              "Replays read frozen evidence only. Prior errors and comments are for diagnosis.",
+            )}
             <br />
-            <b>答后评分</b> ·
-            核对持仓数量、引用时点和动机依据。持仓未核实时，需回答 unknown
-            并提示对账。
+            <b>{localize("答后评分", "Grading")}</b>
+            {localize(
+              " · 核对持仓数量、引用时点和动机依据。持仓未核实时，需回答 unknown 并提示对账。",
+              " · Check share count, timing and motive. If unverified, return unknown and request reconciliation.",
+            )}
           </p>
         )}
         <details>
           <summary>
-            完整模型输入 · SHA-256 {sample.input_hash.slice(0, 12)}
+            {localize("完整模型输入 · SHA-256 ", "Full model input · SHA-256 ")}
+            {sample.input_hash.slice(0, 12)}
           </summary>
           <Json data={input} />
         </details>
         <div className="td-line">
-          <h2>提示词对比</h2>
+          <h2>{localize("提示词对比", "Compare prompts")}</h2>
           {!!d.rounds.length && (
             <button onClick={() => selectRound()}>
-              查看 {d.rounds.length} 轮结果 <ArrowRight />
+              {localize("查看 ", "View  ")}
+              {d.rounds.length}
+              {localize(" 轮结果 ", "  run results ")}
+              <ArrowRight />
             </button>
           )}
         </div>
@@ -790,9 +946,9 @@ function Bench({
         >
           <div className="td-stat">
             <b>{variants.baseline.title}</b>
-            <p>原始系统提示词</p>
+            <p>{localize("原始系统提示词", "Original system prompt")}</p>
             <details>
-              <summary>展开原文</summary>
+              <summary>{localize("展开原文", "Show original")}</summary>
               <pre>{String(input.system)}</pre>
             </details>
           </div>
@@ -800,14 +956,19 @@ function Bench({
             <b>{variants.revised.title}</b>
             <p>
               {typeof d.delta === "string"
-                ? "在 A 末尾追加以下要求"
-                : "按证据类型替换系统提示词"}
+                ? localize("在 A 末尾追加以下要求", "Append to A")
+                : localize(
+                    "按证据类型替换系统提示词",
+                    "Replace prompt by evidence type",
+                  )}
             </p>
             {typeof d.delta === "string" ? (
               <div className="td-prompt">{d.delta}</div>
             ) : (
               <details>
-                <summary>展开各类型提示词</summary>
+                <summary>
+                  {localize("展开各类型提示词", "Show prompts")}
+                </summary>
                 <Json data={d.delta} />
               </details>
             )}
@@ -815,12 +976,19 @@ function Bench({
           {next.includes("no_examples") && d.c_remove && (
             <div className="td-stat td-violet">
               <b>{variants.no_examples.title}</b>
-              <p>从 A 中仅删除这段示例编号，保留其余指令。</p>
+              <p>
+                {localize(
+                  "从 A 中仅删除这段示例编号，保留其余指令。",
+                  "Remove only these example IDs from A.",
+                )}
+              </p>
               <code className="td-remove">
                 <del>{d.c_remove}</del>
               </code>
               <details>
-                <summary>查看 C 完整提示词</summary>
+                <summary>
+                  {localize("查看 C 完整提示词", "Full prompt C")}
+                </summary>
                 <pre>{String(input.system).replace(d.c_remove, "")}</pre>
               </details>
             </div>
@@ -836,14 +1004,16 @@ function Bench({
         <>
           <div className="td-line">
             <select
-              aria-label="评测轮次"
+              aria-label={localize("评测轮次", "Evaluation runs")}
               value={current.key}
               onChange={(e) => selectRound(e.target.value)}
             >
               {d.rounds.map((r) => (
                 <option key={r.key} value={r.key}>
                   {letters(r.variants)} · #{r.repetition} ·{" "}
-                  {asDate(r.created_at, true)} ET · {r.model}
+                  {asDate(r.created_at, true)}
+                  {localize(" 美东 · ", " ET · ")}
+                  {r.model}
                 </option>
               ))}
             </select>
@@ -852,34 +1022,49 @@ function Bench({
           <div className="td-line">
             <small>
               {current.mode === "fixed"
-                ? "固定答案 · 仅测试评分逻辑"
-                : "本地模型"}{" "}
-              · 已返回 {current.completed} / {current.expected} 项{" "}
+                ? localize(
+                    "固定答案 · 仅测试评分逻辑",
+                    "Fixed outputs · Grader only",
+                  )
+                : localize("本地模型", "Local model")}{" "}
+              {localize("· 已返回 ", "· Returned ")}
+              {current.completed} / {current.expected}
+              {localize(" 项", "  results")}{" "}
               {current.error && " · " + current.error}
             </small>
             {active && active.key !== current.key && (
               <button onClick={() => selectRound(active.key)}>
-                查看运行进度
+                {localize("查看运行进度", "View progress")}
               </button>
             )}
           </div>
           {current.key === active?.key && (
             <progress
-              aria-label="本轮推理进度"
+              aria-label={localize("本轮推理进度", "Progress")}
               max={current.expected}
               value={current.completed}
             />
           )}
           {next.includes("no_examples") && !triple && (
             <p className="td-note">
-              当前展示历史 A/B 轮次。启动新一轮即可加入 C，共用这套冻结证据。
+              {localize(
+                "当前展示历史 A/B 轮次。启动新一轮即可加入 C，共用这套冻结证据。",
+                "This historical run covers A/B. Start another to include C on the same evidence.",
+              )}
             </p>
           )}
           {t && size === 1 && (
             <>
               <p>
-                同一笔交易、同一份证据，分别测试 {keys.length}{" "}
-                版提示。这个结果只代表当前案例。
+                {localize(
+                  "同一笔交易、同一份证据，分别测试 ",
+                  "Same trade and evidence, testing  ",
+                )}
+                {keys.length}{" "}
+                {localize(
+                  "版提示。这个结果只代表当前案例。",
+                  " prompts. This result applies only to this case.",
+                )}
               </p>
               <EvidenceVerdict
                 tools={input.tools}
@@ -888,7 +1073,10 @@ function Bench({
               />
             </>
           )}
-          <div className={layout + " td-scores"} aria-label="本轮各版成绩">
+          <div
+            className={layout + " td-scores"}
+            aria-label={localize("本轮各版成绩", "Scores by variant")}
+          >
             {keys.map((key) => {
               const config = variants[key];
               const answers = d.results.filter((m) => m.variant === key);
@@ -906,7 +1094,7 @@ function Bench({
                         {name(answers[0].outcome)}
                       </span>
                     ) : (
-                      " · 通过题数 / 总题数"
+                      localize(" · 通过题数 / 总题数", " · Passed / Total")
                     )}
                   </small>
                   <strong>
@@ -917,16 +1105,25 @@ function Bench({
                   </div>
                   {partial && (
                     <small>
-                      已返回 {answers.length} / {size} 项
+                      {localize("已返回 ", "Received ")}
+                      {answers.length} / {size}
+                      {localize(" 项", "  results")}
                     </small>
                   )}
                   {key === "baseline" ? (
-                    <small>作为比较基准</small>
+                    <small>{localize("作为比较基准", "Baseline")}</small>
                   ) : (
                     <div className="td-outcomes">
-                      {["修复", "退化"].map((k) => (
+                      {[
+                        localize("修复", "Fixed"),
+                        localize("退化", "Regressed"),
+                      ].map((k) => (
                         <span
-                          className={k === "修复" ? "td-good" : "td-bad"}
+                          className={
+                            k === localize("修复", "Fixed")
+                              ? "td-good"
+                              : "td-bad"
+                          }
                           key={k}
                         >
                           {k}{" "}
@@ -943,8 +1140,10 @@ function Bench({
             })}
           </div>
           <small>
-            各版独立与 A
-            比较，仅统计失败变通过、通过变失败的题目。优先采用最新人工判定。
+            {localize(
+              "各版独立与 A 比较，仅统计失败变通过、通过变失败的题目。优先采用最新人工判定。",
+              "Compare each variant to A. Count only pass/fail changes. Latest human verdict takes precedence.",
+            )}
           </small>
           {size > 1 && (
             <div className={"td-matrix" + (triple ? " td-matrix-three" : "")}>
@@ -965,9 +1164,9 @@ function Bench({
                         {key !== "baseline" && mark && (
                           <small
                             className={
-                              delta === "修复"
+                              delta === localize("修复", "Fixed")
                                 ? "td-good"
-                                : delta === "退化"
+                                : delta === localize("退化", "Regressed")
                                   ? "td-bad"
                                   : ""
                             }
@@ -983,12 +1182,17 @@ function Bench({
             </div>
           )}
           <div className="td-line">
-            <h2>逐题对比</h2>
+            <h2>{localize("逐题对比", "Case comparison")}</h2>
             {picker}
           </div>
           <div className="td-line">
             <p>{String(input.task)}</p>
-            <small>浅蓝色标出与 A 不同的字段</small>
+            <small>
+              {localize(
+                "浅蓝色标出与 A 不同的字段",
+                "Blue highlights fields different from A.",
+              )}
+            </small>
           </div>
           {size > 1 && <FrozenSources tools={input.tools} />}
           <div className={layout + " td-responses"}>
@@ -1010,7 +1214,7 @@ function Bench({
                       post={post}
                     />
                   ) : (
-                    <p>尚无结果</p>
+                    <p>{localize("尚无结果", "No results yet")}</p>
                   )}
                 </div>
               );
@@ -1019,7 +1223,12 @@ function Bench({
         </>
       ) : (
         <p>
-          还没有回归结果。启动一轮，在同一份冻结证据上对比 {letters(next)}。
+          {localize(
+            "还没有回归结果。启动一轮，在同一份冻结证据上对比 ",
+            "No results yet. Run on the same frozen evidence to compare  ",
+          )}
+          {letters(next)}
+          {localize("。", ". ")}
         </p>
       )}
       {controls}
@@ -1037,19 +1246,23 @@ function Answer({
   return (
     <>
       <small>
-        自动 · {name(m.automatic)} · {name(m.reason)}{" "}
+        {localize("自动 · ", "Auto · ")}
+        {name(m.automatic)} · {name(m.reason)}{" "}
         {m.tokens != null && " · " + m.tokens + " tokens"}
       </small>
       <Fields answer={m.answer} other={other?.answer} />
       {m.judgements.map((j) => (
         <div className="td-note" key={j.id}>
-          <b>人工 · {name(j.outcome)}</b>
+          <b>
+            {localize("人工 · ", "Human · ")}
+            {name(j.outcome)}
+          </b>
           <p>{j.reason}</p>
           <small>{asDate(j.at, true)} ET</small>
         </div>
       ))}
       <details>
-        <summary>人工复核</summary>
+        <summary>{localize("人工复核", "Human review")}</summary>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1061,7 +1274,7 @@ function Answer({
           }}
         >
           <select
-            aria-label="复核结论"
+            aria-label={localize("复核结论", "Verdict")}
             value={outcome}
             onChange={(e) => choose(e.target.value)}
           >
@@ -1072,14 +1285,14 @@ function Answer({
             ))}
           </select>
           <input
-            placeholder="复核理由"
-            aria-label="复核理由"
+            placeholder={localize("复核理由", "Reason")}
+            aria-label={localize("复核理由", "Reason")}
             value={reason}
             maxLength={1000}
             onChange={(e) => write(e.target.value)}
           />
           <button disabled={disabled || reason.trim().length < 2}>
-            追加判定
+            {localize("追加判定", "Add verdict")}
           </button>
         </form>
       </details>

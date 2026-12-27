@@ -1,3 +1,4 @@
+import { say as localize } from "./language";
 import { useEffect, useRef, type ReactNode } from "react";
 import {
   CheckCircle2,
@@ -19,14 +20,14 @@ export function Pending({
 }) {
   return (
     <div className="pending" role={error ? "alert" : "status"}>
-      {error || "Loading…"}
+      {error || localize("正在加载…", "Loading…")}
       {error && (
         <>
           <button onClick={retry}>
             <RefreshCw />
-            Retry
+            {localize("重试", "Retry")}
           </button>
-          <a href="#/portfolios">Portfolios</a>
+          <a href="#/portfolios">{localize("组合管理", "Portfolios")}</a>
         </>
       )}
     </div>
@@ -56,7 +57,7 @@ export function Badge({
       ) : (
         <CircleDashed />
       )}
-      {bad ? "Review required" : pretty(status)}
+      {bad ? localize("需要复核", "Review required") : pretty(status)}
     </span>
   );
 }
@@ -106,7 +107,11 @@ export function Panel({
       <div className="drawer">
         <div className="bar">
           <h2>{title}</h2>
-          <button aria-label="Close" className="icon" onClick={close}>
+          <button
+            aria-label={localize("关闭", "Close")}
+            className="icon"
+            onClick={close}
+          >
             <X />
           </button>
         </div>
@@ -133,12 +138,12 @@ export function Next({
       {cursor && (
         <button onClick={() => onChange("")}>
           <ChevronLeft />
-          First page
+          {localize("首页", "First page")}
         </button>
       )}
       {next && (
         <button onClick={() => onChange(next)}>
-          Next page
+          {localize("下一页", "Next page")}
           <ChevronRight />
         </button>
       )}
@@ -151,7 +156,8 @@ export function GoQuality({ p, row }: { p: Portfolio; row: Position }) {
       className="textlink"
       href={route(p.id, "quality?issue=" + row.issue_ids[0])}
     >
-      View issue <ArrowRight />
+      {localize("查看异常 ", "View issue ")}
+      <ArrowRight />
     </a>
   ) : (
     <Badge status={row.quality_status} blocked={row.blocked} />

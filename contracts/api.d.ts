@@ -431,6 +431,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights */
+        get: operations["R54"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolios/{portfolio_id}/insights/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate */
+        post: operations["R55"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolios/{portfolio_id}/insights/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Configure */
+        post: operations["R56"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{portfolio_id}/openings": {
         parameters: {
             query?: never;
@@ -1145,6 +1196,22 @@ export interface components {
             /** Comment */
             comment: string | null;
         };
+        /** Commentary */
+        Commentary: {
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+            /**
+             * Lang
+             * @enum {string}
+             */
+            lang: "en" | "zh";
+            result: components["schemas"]["Interpretation"];
+            /** Signature */
+            signature: string;
+        };
         /** Compare */
         Compare: {
             /**
@@ -1433,6 +1500,25 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** FocusView */
+        FocusView: {
+            /** Day */
+            day?: string | null;
+            /** Decision */
+            decision?: string | null;
+            /**
+             * Lang
+             * @default zh
+             * @enum {string}
+             */
+            lang: "en" | "zh";
+            /**
+             * View
+             * @default then
+             * @enum {string}
+             */
+            view: "then" | "later";
+        };
         /** Follow */
         Follow: {
             /**
@@ -1462,6 +1548,17 @@ export interface components {
             id: string;
             /** Status */
             status: string;
+        };
+        /** Generation */
+        Generation: {
+            /**
+             * Consent
+             * @constant
+             */
+            consent: true;
+            focus: components["schemas"]["FocusView"];
+            /** Signature */
+            signature: string;
         };
         /** Grade */
         Grade: {
@@ -1559,6 +1656,46 @@ export interface components {
             task: string;
             /** View */
             view: string;
+        };
+        /** Insight */
+        Insight: {
+            /** Comparison */
+            comparison: {
+                [key: string]: string;
+            };
+            /** Configured */
+            configured: boolean;
+            /** Facts */
+            facts: {
+                [key: string]: string;
+            };
+            /**
+             * Model
+             * @default deepseek-flash
+             */
+            model: string;
+            /** Persistent */
+            persistent: boolean;
+            /** Preview */
+            preview: {
+                [key: string]: string;
+            };
+            saved?: components["schemas"]["Commentary"] | null;
+            /** Signature */
+            signature: string;
+        };
+        /** Interpretation */
+        Interpretation: {
+            /** Challenge */
+            challenge: string;
+            /** Evidence */
+            evidence: string[];
+            /** Experiment */
+            experiment: string;
+            /** Explanation */
+            explanation: string;
+            /** Verdict */
+            verdict: string;
         };
         /** IssueDetail */
         IssueDetail: {
@@ -2123,6 +2260,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ProviderStatus */
+        ProviderStatus: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Model
+             * @default deepseek-flash
+             */
+            model: string;
+            /** Persistent */
+            persistent: boolean;
+        };
         /** Queue */
         Queue: {
             /** Card Count */
@@ -2301,6 +2450,11 @@ export interface components {
             data: components["schemas"]["Coaching"];
             meta: components["schemas"]["Meta"];
         };
+        /** Response[Commentary] */
+        Response_Commentary_: {
+            data: components["schemas"]["Commentary"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Response[Confirmed] */
         Response_Confirmed_: {
             data: components["schemas"]["Confirmed"];
@@ -2349,6 +2503,11 @@ export interface components {
         /** Response[Incident] */
         Response_Incident_: {
             data: components["schemas"]["Incident"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Response[Insight] */
+        Response_Insight_: {
+            data: components["schemas"]["Insight"];
             meta: components["schemas"]["Meta"];
         };
         /** Response[IssueDetail] */
@@ -2434,6 +2593,11 @@ export interface components {
         /** Response[ProblemRow] */
         Response_ProblemRow_: {
             data: components["schemas"]["ProblemRow"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Response[ProviderStatus] */
+        Response_ProviderStatus_: {
+            data: components["schemas"]["ProviderStatus"];
             meta: components["schemas"]["Meta"];
         };
         /** Response[Queue] */
@@ -2847,6 +3011,11 @@ export interface components {
             split: string;
             /** Version */
             version: number;
+        };
+        /** SessionCredential */
+        SessionCredential: {
+            /** Key */
+            key: string | null;
         };
         /** Start */
         Start: {
@@ -5967,6 +6136,330 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Confirmed_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    R54: {
+        parameters: {
+            query?: {
+                lang?: "en" | "zh";
+                day?: string | null;
+                decision?: string | null;
+                view?: "then" | "later";
+            };
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Insight_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    R55: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Generation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Commentary_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    R56: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCredential"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_ProviderStatus_"];
                 };
             };
             /** @description Bad Request */

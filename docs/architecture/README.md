@@ -15,6 +15,10 @@ The browser sends typed requests to FastAPI. In Compose, Nginx serves the compil
 | Queue → worker | Claim one job using a row lock and a lease. Reject a stale completion. | [Worker](../../backend/app/worker.py) |
 | Ledger → model | Limit evidence to the decision scope. Validate returned identifiers. | [Review](../../backend/app/services/assistant.py) · [Inference](../../backend/app/services/inference.py) |
 
+## Optional coaching
+
+The [replay service](../../backend/app/services/replay.py) derives historical comparisons locally. A read returns both the local result and the exact allowlisted metrics available to the model. The [insights API](../../backend/app/api/insights.py) recomputes the snapshot and checks its signature on explicit generation. A [dedicated adapter](../../backend/app/services/deepseek.py) sends only those metrics and the task instructions to DeepSeek. The receipt contains the validated reply. Key storage bypasses the receipt writer. TraceDance uses a separate local path for original evidence.
+
 ## Data pipeline
 
 ![From import validation through dbt and an independent local SQL check](pipeline.svg)

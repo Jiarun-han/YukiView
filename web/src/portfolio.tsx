@@ -1,3 +1,5 @@
+import { displayCode } from "./language";
+import { say as localize } from "./language";
 import { PositionTabs } from "./PositionTabs";
 import { usePositionGroup, positionGroup } from "./positionView";
 import { useMemo, useState, type PointerEvent } from "react";
@@ -76,7 +78,7 @@ function Flow({ activity }: { activity: Summary["activity"] }) {
   return (
     <section className="card flow">
       <div className="bar">
-        <h2>Net trade flow</h2>
+        <h2>{localize("交易净流量", "Net trade flow")}</h2>
         <div className="segments">
           {[7, 30, 90, Infinity].map((n) => (
             <button
@@ -88,17 +90,24 @@ function Flow({ activity }: { activity: Summary["activity"] }) {
                 setHover(undefined);
               }}
             >
-              {n === Infinity ? "All" : n + "D"}
+              {n === Infinity ? localize("全部", "All") : n + "D"}
             </button>
           ))}
         </div>
       </div>
       {!points.length ? (
-        <Empty>Import fills to see trade activity.</Empty>
+        <Empty>
+          {localize(
+            "导入成交后即可查看活动。",
+            "Import fills to see trade activity.",
+          )}
+        </Empty>
       ) : (
         <>
           <div className="total">{money(net)}</div>
-          <p className="hint">Buys minus sells · USD</p>
+          <p className="hint">
+            {localize("买入减卖出 · 美元", "Buys minus sells · USD")}
+          </p>
           <div
             className="plot"
             onPointerMove={highlight}
@@ -124,7 +133,10 @@ function Flow({ activity }: { activity: Summary["activity"] }) {
               viewBox="0 0 610 186"
               preserveAspectRatio="none"
               role="img"
-              aria-label="Cumulative value of purchases less sales over selected trading days"
+              aria-label={localize(
+                "所选交易日买入减去卖出的累计金额",
+                "Cumulative value of purchases less sales over selected trading days",
+              )}
             >
               <defs>
                 <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
@@ -198,15 +210,15 @@ function QualityChart({ s, id }: { s: Summary; id: string }) {
   ).length;
   const blocked = s.positions.filter((r) => r.blocked).length;
   const stats = [
-    ["Verified", verified, "#13b390"],
-    ["Needs review", blocked, "#f3a43e"],
-    ["Unverified", all - verified - blocked, "#cbd5e7"],
+    [localize("已核实", "Verified"), verified, "#13b390"],
+    [localize("待核对", "Needs review"), blocked, "#f3a43e"],
+    [localize("未核实", "Unverified"), all - verified - blocked, "#cbd5e7"],
   ] as const;
   let offset = 0;
   return (
     <section className="card pie">
       <div className="bar">
-        <h2>Data quality</h2>
+        <h2>{localize("数据核对", "Data quality")}</h2>
         <ShieldCheck className="subtle" />
       </div>
       <div className="pieBody">
@@ -245,7 +257,7 @@ function QualityChart({ s, id }: { s: Summary; id: string }) {
           </svg>
           <div>
             <b>{all ? Math.round((verified / all) * 100) + "%" : "—"}</b>
-            <small>Verified</small>
+            <small>{localize("已核实", "Verified")}</small>
           </div>
         </div>
         <div className="legend">
@@ -260,11 +272,11 @@ function QualityChart({ s, id }: { s: Summary; id: string }) {
       </div>
       <a href={route(id, "quality")} className="reviewlink">
         {s.quality_counts.open
-          ? "Review " +
+          ? localize("复核 ", "Review ") +
             s.quality_counts.open +
-            " open issue" +
+            localize(" 个待处理问题", " open issue") +
             (s.quality_counts.open > 1 ? "s" : "")
-          : "View data quality"}
+          : localize("查看数据核对", "View data quality")}
         <ArrowRight />
       </a>
     </section>
@@ -304,7 +316,9 @@ function Trend({ series }: { series?: number[] }) {
       className="trend"
       role="img"
       aria-label={
-        "Cumulative realized P&L over " + (series.length - 1) + " active days"
+        localize("累计已实现盈亏，覆盖 ", "Cumulative realized P&L over ") +
+        (series.length - 1) +
+        localize(" 个交易日", " active days")
       }
     >
       <path d={path + " V28 H0 Z"} fill={color} fillOpacity=".08" />
@@ -378,11 +392,18 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
     <>
       <div className="heading">
         <div>
-          <h1>Portfolio overview</h1>
+          <h1>{localize("组合总览", "Portfolio overview")}</h1>
           <p>
-            {p.ledger_label} · 当前持仓 {shelf.counts.current} · 历史清仓{" "}
-            {shelf.counts.closed}{" "}
-            {shelf.counts.review > 0 && <> · 待核对 {shelf.counts.review}</>}
+            {p.ledger_label}
+            {localize(" · 当前持仓 ", " · Current ")}
+            {shelf.counts.current}
+            {localize(" · 历史清仓", " · Closed")} {shelf.counts.closed}{" "}
+            {shelf.counts.review > 0 && (
+              <>
+                {localize(" · 待核对 ", " · To verify ")}
+                {shelf.counts.review}
+              </>
+            )}
           </p>
         </div>
         <div className="tools">
@@ -393,30 +414,34 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                 className={!flow ? "chosen" : ""}
                 onClick={() => setFlow(false)}
               >
-                P&amp;L
+                {localize("盈亏", "P&L")}
               </button>
               <button
                 aria-pressed={flow}
                 className={flow ? "chosen" : ""}
                 onClick={() => setFlow(true)}
               >
-                Flow
+                {localize("资金流", "Flow")}
               </button>
             </div>
           )}
           <div className="date">
             <CalendarDays />
-            As of {asDate(s.source_as_of)}
+            {localize("截至 ", "As of ")}
+            {asDate(s.source_as_of)}
           </div>
         </div>
       </div>
       {(stale || q.error) && (
         <div className="report-warning" role="status">
           {stale
-            ? "Ledger changed. Refresh the pipeline for current realized P&L."
-            : "P&L report unavailable."}{" "}
+            ? localize(
+                "账本已更新，请运行数据管道刷新盈亏。",
+                "Ledger changed. Refresh the pipeline for current realized P&L.",
+              )
+            : localize("暂无盈亏报表。", "P&L report unavailable.")}{" "}
           <a className="textlink" href={route(p.id, "pipeline")}>
-            View pipeline →
+            {localize("查看管道 →", "View pipeline →")}
           </a>
         </div>
       )}
@@ -431,7 +456,7 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
       <section className="card tablecard holdings">
         <div className="bar">
           <div className="yv-positions-title">
-            <h2>Positions</h2>
+            <h2>{localize("持仓与历史", "Positions")}</h2>
             <PositionTabs
               state={shelf}
               change={() => {
@@ -444,8 +469,8 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
             <div className="search">
               <Search />
               <input
-                placeholder="搜索股票代码"
-                aria-label="Search symbol"
+                placeholder={localize("搜索股票代码", "Search ticker")}
+                aria-label={localize("搜索标的", "Search symbol")}
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -453,13 +478,19 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
             </div>
             {shelf.active === "closed" && (
               <select
-                aria-label="Sort positions"
+                aria-label={localize("持仓排序", "Sort positions")}
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
               >
-                <option value="ticker">股票代码 A–Z</option>
-                <option value="pnl">盈利优先</option>
-                <option value="loss">亏损优先</option>
+                <option value="ticker">
+                  {localize("股票代码 A–Z", "Symbol A–Z")}
+                </option>
+                <option value="pnl">
+                  {localize("盈利优先", "Gains first")}
+                </option>
+                <option value="loss">
+                  {localize("亏损优先", "Losses first")}
+                </option>
               </select>
             )}
           </div>
@@ -467,52 +498,82 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
         <div className="yv-positions-caption">
           {shelf.active === "current" ? (
             <>
-              按最后一次对账显示非零仓位。未录入股价时不估算浮盈亏。平均成本显示到美分，总成本按原始精度计算。
+              {localize(
+                "按最后一次对账显示非零仓位。未录入股价时不估算浮盈亏。平均成本显示到美分，总成本按原始精度计算。",
+                "Nonzero at last reconciliation. No unrealized estimate without a quote. Unit cost is displayed to cents, totals use full precision.",
+              )}
             </>
           ) : shelf.active === "closed" ? (
-            "这里只列出余额已归零的股票。已实现盈亏包含该股票的全部历史买卖。"
+            localize(
+              "这里只列出余额已归零的股票。已实现盈亏包含该股票的全部历史买卖。",
+              "Zero balance only. Realized results include all prior trades for each symbol.",
+            )
           ) : (
-            "这些标的缺少期初或对账记录，或数量有差异。核对前不计为持有或清仓。"
+            localize(
+              "这些标的缺少期初或对账记录，或数量有差异。核对前不计为持有或清仓。",
+              "Missing opening shares or reconciliation, or balances disagree. Excluded from current and closed until verified.",
+            )
           )}{" "}
-          {search && <>　找到 {rows.length} 项</>}
+          {search && (
+            <>
+              {localize("找到 ", "Found  ")}
+              {rows.length}
+              {localize(" 项", "  results")}
+            </>
+          )}
         </div>
         {rows.length ? (
           <div className="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>标的</th>
+                  <th>{localize("标的", "Symbol")}</th>
                   {shelf.active === "current" ? (
                     <>
                       <th>
-                        持有股数<small className="mobile-only">平均成本</small>
+                        {localize("持有股数", "Shares held")}
+                        <small className="mobile-only">
+                          {localize("平均成本", "Average cost")}
+                        </small>
                       </th>
-                      <th>平均成本</th>
-                      <th>持仓成本</th>
-                      <th>浮动盈亏</th>
-                      <th className="trend-col">持仓市值</th>
-                      <th className="as-of">对账日期</th>
+                      <th>{localize("平均成本", "Average cost")}</th>
+                      <th>{localize("持仓成本", "Cost basis")}</th>
+                      <th>{localize("浮动盈亏", "Unrealized")}</th>
+                      <th className="trend-col">
+                        {localize("持仓市值", "Market value")}
+                      </th>
+                      <th className="as-of">
+                        {localize("对账日期", "Reconciled")}
+                      </th>
                     </>
                   ) : shelf.active === "closed" ? (
                     <>
-                      <th>已实现盈亏</th>
-                      <th>期末股数</th>
-                      <th>成交笔数</th>
-                      <th>最后成交</th>
-                      <th className="trend-col">盈亏走势</th>
-                      <th className="as-of">对账状态</th>
+                      <th>{localize("已实现盈亏", "Realized P&L")}</th>
+                      <th>{localize("期末股数", "Closing shares")}</th>
+                      <th>{localize("成交笔数", "Fill count")}</th>
+                      <th>{localize("最后成交", "Last fill")}</th>
+                      <th className="trend-col">
+                        {localize("盈亏走势", "P&L trend")}
+                      </th>
+                      <th className="as-of">
+                        {localize("对账状态", "Reconciliation")}
+                      </th>
                     </>
                   ) : (
                     <>
-                      <th>账本股数</th>
-                      <th>券商股数</th>
-                      <th>差异</th>
-                      <th>状态</th>
-                      <th className="trend-col">上次核对</th>
-                      <th className="as-of">对账日期</th>
+                      <th>{localize("账本股数", "Ledger shares")}</th>
+                      <th>{localize("券商股数", "Broker shares")}</th>
+                      <th>{localize("差异", "Difference")}</th>
+                      <th>{localize("状态", "Status")}</th>
+                      <th className="trend-col">
+                        {localize("上次核对", "Last check")}
+                      </th>
+                      <th className="as-of">
+                        {localize("对账日期", "Reconciled")}
+                      </th>
                     </>
                   )}
-                  <th>操作</th>
+                  <th>{localize("操作", "Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -550,11 +611,13 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                           className="yv-pos-link"
                           href={route(p.id, "review?symbol=" + r.symbol)}
                         >
-                          复盘
+                          {localize("复盘", "Review")}
                         </a>
                         <a
                           className="icon"
-                          aria-label={"View history " + r.symbol}
+                          aria-label={
+                            localize("查看历史 ", "View history ") + r.symbol
+                          }
                           href={history}
                         >
                           <ChevronRight />
@@ -570,7 +633,8 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                         <td className="strong">
                           {shares(r.reconstructed_quantity)}
                           <small className="mobile-only">
-                            券商 {shares(r.broker_quantity)}
+                            {localize("券商 ", "Broker ")}
+                            {shares(r.broker_quantity)}
                           </small>
                         </td>
                         <td>{shares(r.broker_quantity)}</td>
@@ -582,7 +646,7 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                         {date}
                         <td>
                           <a className="yv-pos-link" href={quality}>
-                            去核对 →
+                            {localize("去核对 →", "Verify →")}
                           </a>
                         </td>
                       </tr>
@@ -593,7 +657,9 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                         {tag}
                         <td className={"strong " + tone(net)}>
                           {net == null ? "—" : money(net)}
-                          <small className="mobile-only">已清仓</small>
+                          <small className="mobile-only">
+                            {localize("已清仓", "Closed")}
+                          </small>
                         </td>
                         <td>0</td>
                         <td>{counts.get(r.symbol) ?? "—"}</td>
@@ -601,7 +667,10 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                         <td className="trend-col">
                           <a
                             href={history}
-                            aria-label={"Trade history for " + r.symbol}
+                            aria-label={
+                              localize("查看交易历史  ", "Trade history for ") +
+                              r.symbol
+                            }
                           >
                             <Trend series={paths.get(r.symbol)} />
                           </a>
@@ -621,11 +690,13 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                       </td>
                       <td
                         title={
-                          item?.average ? "每股 $" + item.average : undefined
+                          item?.average
+                            ? localize("每股 $", "Per share $") + item.average
+                            : undefined
                         }
                       >
                         {!v.data && !v.error
-                          ? "核算中…"
+                          ? localize("核算中…", "Calculating…")
                           : amount(item?.average)}
                       </td>
                       <td>{amount(item?.basis)}</td>
@@ -633,16 +704,22 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                         {item?.unrealized != null ? (
                           <a href={valuation} title={item.quote?.as_of}>
                             {amount(item.unrealized)}
-                            {item.stale && <small>历史价格</small>}
+                            {item.stale && (
+                              <small>
+                                {localize("历史价格", "Historical quotes")}
+                              </small>
+                            )}
                           </a>
                         ) : item && !p.archived_at ? (
                           <a href={valuation} className="yv-pos-link">
                             {item.problems.includes("missing_quote")
-                              ? "补录股价"
-                              : "补充估值"}
+                              ? localize("补录股价", "Add quote")
+                              : localize("补充估值", "Add valuation")}
                           </a>
                         ) : (
-                          <span className="yv-muted">暂无估值</span>
+                          <span className="yv-muted">
+                            {localize("暂无估值", "Not priced")}
+                          </span>
                         )}
                       </td>
                       <td className="trend-col">
@@ -660,57 +737,64 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
           <Empty>
             {!s.positions.length ? (
               <>
-                <span>No positions yet.</span>{" "}
+                <span>{localize("暂无持仓。", "No positions yet.")}</span>{" "}
                 {!p.archived_at && (
                   <>
                     <a
                       className="textlink"
                       href={route(p.id, "quality?add=openings")}
                     >
-                      Add an opening balance
+                      {localize("添加期初余额", "Add an opening balance")}
                     </a>
                     {" · "}
                     <a className="textlink" href={route(p.id, "imports")}>
-                      导入券商流水
+                      {localize("导入券商流水", "Import broker history")}
                     </a>
                   </>
                 )}
               </>
             ) : search ? (
               <>
-                <span>本组找不到 {search}。</span>
+                <span>
+                  {localize("本组找不到 ", "No results for  ")}
+                  {search}
+                  {localize("。", ". ")}
+                </span>
                 <button className="textlink" onClick={() => setSearch("")}>
-                  清除搜索
+                  {localize("清除搜索", "Clear search")}
                 </button>
                 {matched && (
                   <button
                     className="textlink"
                     onClick={() => shelf.set(classify(matched))}
                   >
-                    去
+                    {localize("去", "Go to ")}
                     {classify(matched) === "closed"
-                      ? "历史清仓"
+                      ? localize("历史清仓", "Closed positions")
                       : classify(matched) === "current"
-                        ? "当前持仓"
-                        : "待核对"}
-                    查看
+                        ? localize("当前持仓", "Current positions")
+                        : localize("待核对", "Needs review")}
+                    {localize("查看", "View ")}
                   </button>
                 )}
               </>
             ) : shelf.active === "current" ? (
-              "没有已核对的在持仓位。清仓记录和待核对标的可在上方切换。"
+              localize(
+                "没有已核对的在持仓位。清仓记录和待核对标的可在上方切换。",
+                "No verified open positions. See Closed or Needs review above.",
+              )
             ) : shelf.active === "closed" ? (
-              "暂无已清仓标的。"
+              localize("暂无已清仓标的。", "No closed positions.")
             ) : (
-              "没有待核对的仓位。"
+              localize("没有待核对的仓位。", "No positions need review.")
             )}
           </Empty>
         )}
         {v.error && (
           <p className="yv-positions-caption">
-            暂时无法读取估值。
+            {localize("暂时无法读取估值。", "Valuation unavailable.")}
             <button className="textlink" onClick={v.retry}>
-              重新加载
+              {localize("重新加载", "Reload")}
             </button>
           </p>
         )}
@@ -738,7 +822,7 @@ function TradeDetail({
     pid,
   );
   return (
-    <Panel title="Order details" close={close}>
+    <Panel title={localize("委托详情", "Order details")} close={close}>
       {!r ? (
         <Pending error={error} retry={retry} />
       ) : (
@@ -746,42 +830,52 @@ function TradeDetail({
           <div className="bar">
             <SymbolTag symbol={r.symbol} />
             <a className="textlink" href={route(pid, "review?decision=" + did)}>
-              AI review
+              {localize("AI 复盘", "AI review")}
             </a>
             <select
-              aria-label="Order revision"
+              aria-label={localize("委托版本", "Order revision")}
               value={r.version}
               onChange={(e) => setVersion(e.target.value)}
             >
               {r.versions.map((v) => (
                 <option key={v} value={v}>
-                  Revision {v}
+                  {localize("版本 ", "Revision ")}
+                  {v}
                 </option>
               ))}
             </select>
           </div>
           <p>
-            {r.order_id || "Single execution"} · {asDate(r.trade_date)} ·{" "}
-            {r.side}
+            {r.order_id || localize("单次成交", "Single execution")} ·{" "}
+            {asDate(r.trade_date)} · {displayCode(r.side)}
           </p>
           <dl>
-            <dt>Shares before</dt>
+            <dt>{localize("成交前股数", "Shares before")}</dt>
             <dd>{shares(r.before_quantity)}</dd>
-            <dt>Shares after</dt>
+            <dt>{localize("成交后股数", "Shares after")}</dt>
             <dd>{shares(r.after_quantity)}</dd>
-            <dt>Filled</dt>
+            <dt>{localize("已成交", "Filled")}</dt>
             <dd>{shares(r.filled_quantity)}</dd>
-            <dt>Average price</dt>
+            <dt>{localize("成交均价", "Average price")}</dt>
             <dd>{money(Number(r.avg_price))}</dd>
           </dl>
           {(r.sequence_uncertain || r.interleaved) && (
             <p className="alert">
               {r.interleaved
-                ? "Interleaved orders. Other orders affected this balance."
-                : "Order uncertain. No reliable intraday sequence."}
+                ? localize(
+                    "委托交错，其他委托也影响了余额。",
+                    "Interleaved orders. Other orders affected this balance.",
+                  )
+                : localize(
+                    "成交顺序不确定，无法可靠重建日内先后。",
+                    "Order uncertain. No reliable intraday sequence.",
+                  )}
             </p>
           )}
-          <h3>Executions · {r.fills.length}</h3>
+          <h3>
+            {localize("成交明细 · ", "Executions · ")}
+            {r.fills.length}
+          </h3>
           {r.fills.map((v, i) => (
             <div className="box" key={i}>
               <b>
@@ -793,7 +887,8 @@ function TradeDetail({
                 className="textlink"
                 href={route(pid, "imports?batch=" + v.batch_id)}
               >
-                Source · line {String(v.line)}
+                {localize("来源 · 行 ", "Source · line ")}
+                {String(v.line)}
                 <ArrowRight />
               </a>
             </div>
@@ -823,8 +918,13 @@ export function History({ p, params }: Screen) {
     <>
       <div className="heading">
         <div>
-          <h1>Trade history</h1>
-          <p>Orders and their individual executions · New York time</p>
+          <h1>{localize("成交记录", "Trade history")}</h1>
+          <p>
+            {localize(
+              "委托与逐笔成交 · 纽约时间",
+              "Orders and their individual executions · New York time",
+            )}
+          </p>
         </div>
       </div>
       <section className="card tablecard">
@@ -848,27 +948,31 @@ export function History({ p, params }: Screen) {
           }}
         >
           <label>
-            Symbol
+            {localize("标的", "Symbol")}
             <input
               name="symbol"
               defaultValue={symbol}
-              placeholder="All symbols"
+              placeholder={localize("全部标的", "All symbols")}
             />
           </label>
           <label>
-            From
+            {localize("起始日期", "From")}
             <input type="date" name="from" defaultValue={from} />
           </label>
           <label>
-            Before
+            {localize("截止日期（不含）", "Before")}
             <input name="to" type="date" defaultValue={to} />
           </label>
-          <button>Apply</button>
+          <button>{localize("筛选", "Apply")}</button>
           <a className="textlink" href={route(p.id, "history")}>
-            Clear
+            {localize("清除", "Clear")}
           </a>
         </form>
-        {cycle && <p className="note">Filtered by holding cycle</p>}
+        {cycle && (
+          <p className="note">
+            {localize("已按持仓周期筛选", "Filtered by holding cycle")}
+          </p>
+        )}
         {!data ? (
           <Pending error={error} retry={retry} />
         ) : data.items.length ? (
@@ -877,13 +981,13 @@ export function History({ p, params }: Screen) {
               <table>
                 <thead>
                   <tr>
-                    <th>Symbol</th>
-                    <th>Executed (ET)</th>
-                    <th>Side</th>
-                    <th>Action</th>
-                    <th>Shares</th>
-                    <th>Avg. price</th>
-                    <th>Before → After</th>
+                    <th>{localize("标的", "Symbol")}</th>
+                    <th>{localize("成交时间（美东）", "Executed (ET)")}</th>
+                    <th>{localize("方向", "Side")}</th>
+                    <th>{localize("操作", "Action")}</th>
+                    <th>{localize("股数", "Shares")}</th>
+                    <th>{localize("均价", "Avg. price")}</th>
+                    <th>{localize("前后股数", "Before → After")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -910,14 +1014,17 @@ export function History({ p, params }: Screen) {
                           ) : (
                             <ArrowUpRight />
                           )}
-                          {r.side}
+                          {displayCode(r.side)}
                         </span>
                       </td>
                       <td>
                         {r.cycle_id ? (
                           <a
                             className="textlink"
-                            title="Filter by holding cycle"
+                            title={localize(
+                              "按持仓周期筛选",
+                              "Filter by holding cycle",
+                            )}
                             href={route(
                               p.id,
                               "history" +
@@ -938,7 +1045,9 @@ export function History({ p, params }: Screen) {
                       <td>
                         <button
                           className="icon"
-                          aria-label={"Open order " + r.order_id}
+                          aria-label={
+                            localize("查看委托 ", "Open order ") + r.order_id
+                          }
                           onClick={() =>
                             navigate(
                               path(cursor) +
@@ -964,10 +1073,10 @@ export function History({ p, params }: Screen) {
           </>
         ) : (
           <Empty>
-            No orders in this range.{" "}
+            {localize("该范围内无委托。", "No orders in this range.")}{" "}
             <a className="textlink" href={route(p.id)}>
               <ArrowLeft />
-              Overview
+              {localize("总览", "Overview")}
             </a>
           </Empty>
         )}

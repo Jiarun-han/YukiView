@@ -1,3 +1,4 @@
+import { say as localize } from "./language";
 import { positionGroup } from "./positionView";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -45,14 +46,18 @@ export function WorkspaceSearch({
       page,
       title,
       Icon,
-      label: "Page",
+      label: localize("页面", "Page"),
     })),
     ...positions.map(
       ({ symbol, reconstructed_quantity, quality_status, blocked }) => ({
         page: "history?symbol=" + encodeURIComponent(symbol),
         title: symbol,
         Icon: ChartCandlestick,
-        label: { current: "当前持仓", closed: "历史清仓", review: "待核对" }[
+        label: {
+          current: localize("当前持仓", "Current positions"),
+          closed: localize("历史清仓", "Closed positions"),
+          review: localize("待核对", "Needs review"),
+        }[
           positionGroup(
             reconstructed_quantity,
             !blocked && quality_status === "verified",
@@ -68,15 +73,19 @@ export function WorkspaceSearch({
   };
   return (
     <>
-      <button className="launch" aria-label="Search workspace" onClick={open}>
+      <button
+        className="launch"
+        aria-label={localize("搜索工作台", "Search workspace")}
+        onClick={open}
+      >
         <Search />
-        <span>Search pages or tickers</span>
+        <span>{localize("搜索页面或股票代码", "Search pages or tickers")}</span>
         <kbd>Ctrl K</kbd>
       </button>
       <dialog
         ref={box}
         className="quick"
-        aria-label="Quick navigation"
+        aria-label={localize("快速导航", "Quick navigation")}
         onClick={(e) => {
           if (e.target === box.current) box.current.close();
         }}
@@ -85,8 +94,11 @@ export function WorkspaceSearch({
           <Search />
           <input
             ref={field}
-            placeholder="Find a page or symbol"
-            aria-label="Find a page or symbol"
+            placeholder={localize(
+              "查找页面或股票代码",
+              "Find a page or symbol",
+            )}
+            aria-label={localize("查找页面或股票代码", "Find a page or symbol")}
             value={query}
             onChange={(e) => {
               search(e.target.value);
@@ -113,7 +125,7 @@ export function WorkspaceSearch({
           />
           <button
             className="icon"
-            aria-label="Close search"
+            aria-label={localize("关闭搜索", "Close search")}
             onClick={() => box.current?.close()}
           >
             <X />
@@ -135,7 +147,12 @@ export function WorkspaceSearch({
               </li>
             ))
           ) : (
-            <li>No matching pages or symbols.</li>
+            <li>
+              {localize(
+                "没有匹配的页面或股票。",
+                "No matching pages or symbols.",
+              )}
+            </li>
           )}
         </ul>
       </dialog>

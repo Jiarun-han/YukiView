@@ -39,6 +39,7 @@ BLOCKED = {
     ".sqlite",
     ".sqlite3",
     ".parquet",
+    ".dpapi",
     ".pem",
     ".key",
     ".jks",
