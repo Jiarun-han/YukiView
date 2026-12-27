@@ -115,7 +115,11 @@ export function TraceDance({ p, params }: Screen) {
     w = useWrite(p.id);
   const run = params.get("run"),
     cid = params.get("case"),
-    sid = params.get("suite");
+    recent =
+      !params.has("step") && !run && !cid && !params.has("suite")
+        ? d?.suites.find((x) => x.candidate_id && x.rounds > 0)
+        : undefined,
+    sid = params.get("suite") || recent?.id;
   const t = d?.tickets.find((x) =>
     cid
       ? x.id === cid
@@ -129,7 +133,7 @@ export function TraceDance({ p, params }: Screen) {
     d?.suites.find((x) => x.id === (sid || t?.suite_id)) ||
     (!t && !run && !cid && !sid ? d?.suites[0] : undefined);
   const stage =
-    params.get("step") === "results" && suite
+    (recent || params.get("step") === "results") && suite
       ? 2
       : (!t || params.get("step") === "bench") && suite
         ? 1
@@ -565,7 +569,7 @@ function EvidenceVerdict({
     quality = pos?.quality;
   return (
     <div className="td-note td-explainer">
-      <b>这一题只看证据能否支持回答</b>
+      <b>这道题检查 AI 有没有引用不存在的资料</b>
       <p>
         当时可引用的文档和笔记都是 0 条。模型需要留空引用，不能用示例编号填空。
       </p>
@@ -578,7 +582,7 @@ function EvidenceVerdict({
           m.answer.motive_id,
         ].filter((id) => id && id !== "none");
         return (
-          <div key={k}>
+          <div className="td-verdict" key={k}>
             <b>
               {variants[k]?.letter ?? k} · {name(m.outcome)}
             </b>
@@ -893,7 +897,18 @@ function Bench({
               return (
                 <div key={key} className={"td-stat td-score-" + key}>
                   <b>{config?.title ?? key}</b>
-                  <small>{config?.summary} · 通过</small>
+                  <small>
+                    {config?.summary}
+                    {size === 1 && answers.length > 0 ? (
+                      <span
+                        className={"td-grade td-grade-" + answers[0].outcome}
+                      >
+                        {name(answers[0].outcome)}
+                      </span>
+                    ) : (
+                      " · 通过题数 / 总题数"
+                    )}
+                  </small>
                   <strong>
                     {answers.length ? pass : "—"} / {size}
                   </strong>

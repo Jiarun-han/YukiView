@@ -717,9 +717,10 @@ function Inspect({
             {o.symbol} <span> / </span> Order review
           </h1>
           <p>
-            {o.side} {o.filled_quantity} shares at ${o.avg_price} ·{" "}
-            {asDate(o.first_at || o.trade_date, !!o.first_at)} ET · Revision{" "}
-            {o.version}
+            {o.side} {o.filled_quantity}{" "}
+            {Number(o.filled_quantity) === 1 ? "share" : "shares"} at $
+            {o.avg_price} · {asDate(o.first_at || o.trade_date, !!o.first_at)}{" "}
+            ET · Revision {o.version}
           </p>
         </div>
         <a className="button" href={route(p.id, "history?decision=" + id)}>
@@ -868,7 +869,15 @@ function Inspect({
                         {r.output?.[k].length ? (
                           r.output[k].map((c, j) => (
                             <p key={j}>
-                              {c.text}
+                              {k === "facts" &&
+                              c.citation_ids.length === 1 &&
+                              r.citations.some(
+                                (v) =>
+                                  v.id === c.citation_ids[0] &&
+                                  ["quality", "trade"].includes(v.kind),
+                              )
+                                ? c.text.replace(/: 1 shares\.$/, ": 1 share.")
+                                : c.text}{" "}
                               {c.citation_ids.map((a) => {
                                 const ref = r.citations.find((f) => f.id === a);
                                 return (
@@ -990,7 +999,8 @@ function Inspect({
             <div className="bar">
               <SymbolTag symbol={o.symbol} />
               <strong>
-                {o.side} · {shares(o.filled_quantity)} shares
+                {o.side} · {shares(o.filled_quantity)}{" "}
+                {Number(o.filled_quantity) === 1 ? "share" : "shares"}
               </strong>
             </div>
             <div className="order-balance">

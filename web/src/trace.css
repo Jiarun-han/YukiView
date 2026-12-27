@@ -643,3 +643,19 @@
 .td-explainer small {
   margin-top: 3px;
 }
+
+.td-verdict b {
+  display: inline-block;
+  min-width: 5.6em;
+}
+.td-grade {
+  display: inline-block;
+  margin-left: 10px;
+  font-weight: 650;
+}
+.td-grade-pass {
+  color: var(--green);
+}
+.td-grade-fail {
+  color: var(--red);
+}

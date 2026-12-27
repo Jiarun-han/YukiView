@@ -401,3 +401,13 @@
     margin-left: 0;
   }
 }
+
+.gc-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.coach .gc-summary small {
+  display: inline;
+}
