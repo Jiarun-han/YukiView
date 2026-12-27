@@ -82,6 +82,8 @@ export const messages: Record<string, string> = {
   in_progress: "A request is in progress. Refresh before retrying.",
   file_too_large: "File exceeds the 5 MiB limit.",
 };
+// A lost response can follow a successful write. Reuse its idempotency key.
+class Interrupted extends Error {}
 type Body = FormData | Record<string, unknown>;
 export async function request<T>(
   url: string,
@@ -89,7 +91,11 @@ export async function request<T>(
   opts?: { body: Body; method: string; key: string },
   signal?: AbortSignal,
 ): Promise<Envelope<T>> {
-  const config: RequestInit = { signal, cache: "no-store" };
+  const timeout = AbortSignal.timeout(opts ? 90000 : 30000);
+  const config: RequestInit = {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    cache: "no-store",
+  };
   if (opts) {
     const b = opts.body;
     config.method = opts.method;
@@ -99,8 +105,24 @@ export async function request<T>(
     };
     config.body = b instanceof FormData ? b : JSON.stringify(b);
   }
-  const r = await fetch(url, config);
-  const result = await r.json();
+  let r: Response;
+  let result;
+  try {
+    r = await fetch(url, config);
+    result = await r.json();
+  } catch {
+    const reason = timeout.aborted
+      ? "请求超时。"
+      : "Connection interrupted · 暂时无法连接本地服务。";
+    throw new Interrupted(
+      reason +
+        (opts
+          ? "未收到保存确认。可重试同一操作，或先查看最新记录。"
+          : "请检查服务后重试。"),
+    );
+  }
+  if (r.status >= 500 && !result?.error?.code)
+    throw new Interrupted("服务暂时不可用，请稍后重试。");
   if (!r.ok) {
     const e = result?.error;
     throw new Error(
@@ -118,12 +140,15 @@ export async function request<T>(
     result.data == null ||
     (expected && result.meta.portfolio_id !== expected)
   )
-    throw new Error("Unexpected response. Reload this portfolio.");
+    throw new Interrupted(
+      "Unexpected response. 未能确认账户或请求结果，请重新加载。",
+    );
   return result;
 }
 export function useRead<T>(url: string, owner?: string, revision = 0) {
   const [state, set] = useState<{
     url: string;
+    owner?: string;
     data?: T;
     meta?: Schema["Meta"];
     error?: string;
@@ -135,15 +160,15 @@ export function useRead<T>(url: string, owner?: string, revision = 0) {
 
     request<T>(url, owner, undefined, c.signal)
       .then((result) => {
-        if (!c.signal.aborted) set({ url, ...result });
+        if (!c.signal.aborted) set({ url, owner, ...result });
       })
       .catch((e) => {
-        if (!c.signal.aborted) set({ url, error: e.message });
+        if (!c.signal.aborted) set({ url, owner, error: e.message });
       });
     return () => c.abort();
   }, [url, owner, seq, revision]);
   return {
-    ...(url === state.url ? state : {}),
+    ...(url === state.url && owner === state.owner ? state : {}),
     retry: () => reload((v) => v + 1),
   };
 }
@@ -188,18 +213,15 @@ export function useWrite(owner?: string) {
       retry.current = null;
       if (alive.current) done(r.data);
     } catch (e) {
-      if (e instanceof TypeError) {
-        retry.current = { signature, key };
-        setError(
-          "Connection interrupted. Check recent imports before retrying.",
-        );
-      } else setError(e instanceof Error ? e.message : "Request failed.");
+      if (e instanceof Interrupted) retry.current = { signature, key };
+      if (alive.current)
+        setError(e instanceof Error ? e.message : "操作失败，请重试。");
     } finally {
       lock.current = false;
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
   }
-  return { send, busy, error };
+  return { send, busy, error, clearError: () => setError("") };
 }
 export const query = (params: Record<string, string | undefined>) => {
   const q = new URLSearchParams();

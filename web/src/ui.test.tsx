@@ -57,3 +57,14 @@ it("never guesses whether a missing or unverified quantity is flat", () => {
   expect(positionGroup("0.00", true)).toBe("closed");
   expect(positionGroup("0.001", true)).toBe("current");
 });
+
+it("offers recovery for an unreadable service response", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () => new Response("<html>Unavailable</html>", { status: 503 }),
+  );
+  await expect(request("/api")).rejects.toThrow("请检查服务后重试");
+  await expect(
+    request("/api", undefined, { method: "POST", key: "test", body: {} }),
+  ).rejects.toThrow("未收到保存确认");
+});

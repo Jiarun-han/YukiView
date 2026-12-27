@@ -2134,6 +2134,36 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** RecentReview */
+        RecentReview: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** Mode */
+            mode: string;
+            /**
+             * Run
+             * Format: uuid
+             */
+            run: string;
+            /** Side */
+            side: string;
+            /** Status */
+            status: string;
+            /** Symbol */
+            symbol: string;
+            /** Trade Date */
+            trade_date: string;
+            /** View */
+            view: string;
+        };
         /** Ref */
         Ref: {
             /** Available At */
@@ -2560,6 +2590,8 @@ export interface components {
             realized: {
                 [key: string]: string;
             };
+            /** Recent */
+            recent?: components["schemas"]["RecentReview"][];
             /** Statement */
             statement: boolean;
         };
@@ -8166,8 +8198,8 @@ export interface operations {
     };
     R20: {
         parameters: {
-            query: {
-                symbol: string;
+            query?: {
+                symbol?: string | null;
                 cycle_id?: string | null;
                 as_of?: string | null;
                 history?: boolean;

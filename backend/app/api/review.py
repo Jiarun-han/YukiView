@@ -34,7 +34,7 @@ def theses(
     req: Request,
     db: Db,
     portfolio_id: UUID,
-    symbol: s.Symbol,
+    symbol: s.Symbol | None = None,
     cycle_id: UUID | None = None,
     as_of: AwareDatetime | None = None,
     history: bool = False,
@@ -300,9 +300,51 @@ def review_index(
 ) -> Response[s.ReviewIndex]:
     p, ledger = access(req, db, portfolio_id)
     book = study(db, p, ledger, req.app.state.clock())
-    return respond(
-        req, debrief.review_index(book, req.app.state.settings.ai_mode == "local", symbol, day), p
+    index = debrief.review_index(book, req.app.state.settings.ai_mode == "local", symbol, day)
+    # List the latest attempt for each order without loading stored model prompts.
+    query = (
+        select(
+            Run.id.label("run"),
+            Run.decision_id.label("decision"),
+            Decision.symbol,
+            Decision.trade_date,
+            Decision.side,
+            Run.view,
+            Run.mode,
+            Job.status,
+            Run.created_at,
+            func.row_number()
+            .over(partition_by=Run.decision_id, order_by=(Run.created_at.desc(), Run.id.desc()))
+            .label("rank"),
+        )
+        .select_from(Run)
+        .join(Decision, Decision.id == Run.decision_id)
+        .join(Job, Job.id == Run.job_id)
+        .where(
+            Run.portfolio_id == p.id,
+            Run.ledger_id == ledger.id,
+            Decision.portfolio_id == p.id,
+            Decision.ledger_id == ledger.id,
+            Job.portfolio_id == p.id,
+            Job.ledger_id == ledger.id,
+        )
     )
+    if symbol:
+        query = query.where(Decision.symbol == symbol)
+    if day:
+        query = query.where(Decision.trade_date == day)
+    latest = query.subquery()
+    recent = (
+        select(latest)
+        .where(latest.c.rank == 1)
+        .order_by(latest.c.created_at.desc(), latest.c.run.desc())
+        .limit(6)
+    )
+    index.recent = [
+        s.RecentReview.model_validate({**row, "trade_date": row["trade_date"].isoformat()})
+        for row in db.execute(recent).mappings()
+    ]
+    return respond(req, index, p)
 
 
 @router.get("/{portfolio_id}/decisions/{id}/analysis", operation_id="R53")

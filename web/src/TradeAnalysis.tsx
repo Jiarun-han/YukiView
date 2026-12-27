@@ -369,14 +369,14 @@ function insight(d: Breakdown, focus: string) {
   return null;
 }
 
-function Journal({
+export function Journal({
   p,
   o,
-  suggestion,
+  onSave,
 }: {
   p: Portfolio;
   o: Order;
-  suggestion: string;
+  onSave: () => void;
 }) {
   const w = useWrite(p.id);
   const [draft, setDraft] = useState(""),
@@ -386,6 +386,7 @@ function Journal({
     return (
       <div className="rv-saved" role="status">
         已保存为这笔交易的事后记录。{" "}
+        <p style={{ whiteSpace: "pre-wrap" }}>{saved}</p>
         <a href={route(p.id, "theses?symbol=" + o.symbol)} className="textlink">
           去笔记查看 →
         </a>
@@ -397,8 +398,11 @@ function Journal({
         <NotebookPen size={16} />
         记下这次复盘
       </summary>
-      <p>{suggestion}</p>
+      <p>
+        记下当时看到的信息、原来的计划和实际操作。切换当时视角和事后回看会保留草稿，离开这笔成交前请保存。
+      </p>
       <textarea
+        disabled={w.busy}
         aria-label="写下复盘记录"
         rows={3}
         value={draft}
@@ -422,7 +426,11 @@ function Journal({
                 condition: null,
                 review_at: null,
               },
-              () => save(draft),
+              () => {
+                save(draft);
+                setDraft("");
+                onSave();
+              },
             )
           }
         >
@@ -450,7 +458,9 @@ export function TradeAnalysis({
   reviewLater: () => void;
 }) {
   const output = run?.output;
-  const guided = !!output?.focus && !run?.stale;
+  const sameLedger =
+    run?.data_version === p.data_version && run?.decision_version === o.version;
+  const guided = !!output?.focus && (!run?.stale || sameLedger);
   const selected = guided ? output!.focus! : Object.keys(d.angles)[0];
   const focus = selected || "entry";
   const meaning = guided ? insight(d, focus) : null;
@@ -605,8 +615,9 @@ export function TradeAnalysis({
         <div id="review-insight" className="rv-guide" aria-live="polite">
           <div className="rv-title">
             <h3>
-              <Sparkles size={16} /> {guided ? "AI 复盘" : "账本观察"} ·{" "}
-              {topics[focus]}
+              <Sparkles size={16} />{" "}
+              {guided ? (run?.stale ? "上次 AI 复盘" : "AI 复盘") : "账本观察"}{" "}
+              · {topics[focus]}
             </h3>
             {guided && (
               <small title="模型选择复盘重点，不适用的文字会被过滤。金额和历史对照均由交易记录计算。">
@@ -677,7 +688,6 @@ export function TradeAnalysis({
               : "切换本地模型可补充 AI 解读。"}
         </small>
       )}
-      <Journal key={o.id} p={p} o={o} suggestion={question} />
     </section>
   );
 }

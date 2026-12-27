@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   FileUp,
@@ -14,6 +14,7 @@ import {
   base,
   exportText,
   navigate,
+  messages,
   pretty,
   query,
   route,
@@ -70,7 +71,10 @@ function Preview({
   refresh: () => void;
   returnTo: string;
 }) {
-  const [now] = useState(Date.now);
+  const [openedAt] = useState(Date.now);
+  const [timedOut, expire] = useState(false);
+  const issue = new URLSearchParams(returnTo.split("?")[1]).get("issue") || "";
+  const upload = route(p.id, "imports" + query({ issue }));
   const [cursor, page] = useState("");
   const [filter, set] = useState("");
   const { data, meta, error, retry } = useRead<Schema["Detail"]>(
@@ -78,10 +82,17 @@ function Preview({
     p.id,
   );
   const write = useWrite(p.id);
+  const expires = data?.batch.expires_at;
+  useEffect(() => {
+    if (!expires || data?.batch.status === "confirmed") return;
+    const delay = Date.parse(expires) - Date.now();
+    const timer = setTimeout(() => expire(true), Math.max(0, delay));
+    return () => clearTimeout(timer);
+  }, [expires, data?.batch.status]);
   if (!data) return <Pending error={error} retry={retry} />;
   const b = data.batch,
     confirmed = b.status === "confirmed",
-    expired = Date.parse(b.expires_at) < now,
+    expired = timedOut || Date.parse(b.expires_at) <= openedAt,
     stale = meta?.data_version !== b.base_data_version;
   return (
     <section className="card tablecard">
@@ -90,7 +101,7 @@ function Preview({
           {confirmed ? "Import receipt" : "Preview"} · {pretty(b.kind)}{" "}
           {b.format?.startsWith("revolut_") && "· Revolut"}
         </h2>
-        <a className="textlink" href={route(p.id, "imports")}>
+        <a className="textlink" href={upload}>
           {confirmed ? "New import" : "Cancel"}
         </a>
       </div>
@@ -103,6 +114,11 @@ function Preview({
           ET
         </p>
         <Counts b={b} />
+        {!confirmed && b.added === 0 && !b.quarantined && (
+          <p className="note">
+            没有可新增的记录。重复或不适用的行已跳过，可返回核对文件。
+          </p>
+        )}
         {b.format === "revolut_usd_v1" && (
           <p className="pf-warning">
             USD only · EUR rows are marked Excluded EUR. They are never
@@ -151,9 +167,19 @@ function Preview({
             </div>
           ) : (
             !p.archived_at &&
-            (stale || expired ? (
+            (stale ||
+            expired ||
+            write.error === messages.stale_preview ||
+            write.error === messages.preview_expired ? (
               <span className="red">
-                Preview {expired ? "expired" : "outdated"}. Upload again.
+                Preview{" "}
+                {expired || write.error === messages.preview_expired
+                  ? "expired"
+                  : "outdated"}
+                .{" "}
+                <a className="textlink" href={upload}>
+                  重新选择文件并预览 →
+                </a>
               </span>
             ) : (
               <button
@@ -258,7 +284,7 @@ export function Imports({ p, params, refresh }: Screen) {
     navigate(route(p.id, "imports" + query({ batch, issue: from })));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!file || !confirmed) return;
+    if (!file || !confirmed || write.busy) return;
     const body = new FormData(e.currentTarget);
     body.set("file", file);
     body.set("format", revolut ? provider : "canonical_v1");
@@ -320,8 +346,10 @@ export function Imports({ p, params, refresh }: Screen) {
                 File type
                 <select
                   name="kind"
+                  disabled={write.busy}
                   value={kind}
                   onChange={(e) => {
+                    write.clearError();
                     setKind(e.target.value as Kind);
                     setFile(null);
                     check(false);
@@ -336,9 +364,11 @@ export function Imports({ p, params, refresh }: Screen) {
                 {kind === "fills" ? "Statement format" : "Source time zone"}
                 {kind === "fills" ? (
                   <select
+                    disabled={write.busy}
                     aria-label="Statement format"
                     value={provider}
                     onChange={(e) => {
+                      write.clearError();
                       setProvider(e.target.value);
                       setFile(null);
                       check(false);
@@ -351,7 +381,7 @@ export function Imports({ p, params, refresh }: Screen) {
                     </option>
                   </select>
                 ) : (
-                  <select name="source_timezone">
+                  <select name="source_timezone" disabled={write.busy}>
                     <option>America/New_York</option>
                     <option>UTC</option>
                     <option>Europe/Stockholm</option>
@@ -366,6 +396,8 @@ export function Imports({ p, params, refresh }: Screen) {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
+                if (write.busy) return;
+                write.clearError();
                 setFile(e.dataTransfer.files[0] || null);
                 check(false);
               }}
@@ -375,9 +407,11 @@ export function Imports({ p, params, refresh }: Screen) {
               <small>UTF-8 · 5 MiB maximum · 10,000 rows</small>
               <input
                 type="file"
+                disabled={write.busy}
                 aria-label="Choose CSV"
                 accept=".csv,text/csv"
                 onChange={(e) => {
+                  write.clearError();
                   setFile(e.target.files?.[0] || null);
                   e.target.value = "";
                   check(false);
@@ -387,7 +421,7 @@ export function Imports({ p, params, refresh }: Screen) {
             {kind === "fills" && !revolut && (
               <label>
                 Source time zone
-                <select name="source_timezone">
+                <select name="source_timezone" disabled={write.busy}>
                   <option>America/New_York</option>
                   <option>UTC</option>
                   <option>Europe/Stockholm</option>
@@ -423,6 +457,7 @@ export function Imports({ p, params, refresh }: Screen) {
             <label className="inline">
               <input
                 type="checkbox"
+                disabled={write.busy}
                 checked={confirmed}
                 onChange={(e) => check(e.target.checked)}
               />
@@ -439,7 +474,7 @@ export function Imports({ p, params, refresh }: Screen) {
                 className="primary"
                 disabled={!file || !confirmed || write.busy}
               >
-                Preview import
+                {write.busy ? "正在核对文件…" : "Preview import"}
                 <ArrowRight />
               </button>
             </div>

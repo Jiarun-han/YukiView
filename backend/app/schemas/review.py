@@ -171,7 +171,20 @@ class ReviewPick(BaseModel):
     minutes: int
 
 
+class RecentReview(BaseModel):
+    run: UUID
+    decision: UUID
+    symbol: str
+    trade_date: str
+    side: str
+    view: str
+    mode: str
+    status: str
+    created_at: datetime
+
+
 class ReviewIndex(BaseModel):
+    recent: list[RecentReview] = Field(default_factory=list)
     statement: bool
     realized: dict[str, str]
     picks: list[ReviewPick]

@@ -25,7 +25,7 @@ import {
 import { SymbolTag, type Screen, ErrorNote, Empty, Pending, Panel } from "./ui";
 import "./review.css";
 import { tradeName } from "./positionView";
-import { Highlights, TradeAnalysis } from "./TradeAnalysis";
+import { Highlights, Journal, TradeAnalysis } from "./TradeAnalysis";
 export function Opportunities({ p, params }: Screen) {
   const [status, setStatus] = useState(params.get("status") || "pending"),
     [detail, show] = useState(params.get("item") || ""),
@@ -234,12 +234,19 @@ export function Notebook({ p, params }: Screen) {
   );
   const [kind, change] = useState("thesis");
   const root = base(p.id);
+  const [history, showHistory] = useState(false);
+  const clean = symbol.trim();
+  const valid = /^[A-Z][A-Z.-]{0,15}$/.test(clean);
   const notes = useRead<Schema["Notes"]>(
-    symbol
-      ? root + "/theses?history=true&symbol=" + encodeURIComponent(symbol)
-      : "",
+    clean && !valid
+      ? ""
+      : root +
+          "/theses" +
+          query({ history: history ? "true" : "", symbol: clean }),
     p.id,
   );
+  const target = params.get("decision");
+  const linked = target && clean === params.get("symbol") ? target : null;
   const w = useWrite(p.id);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -282,7 +289,7 @@ export function Notebook({ p, params }: Screen) {
           body,
           condition,
           review_at,
-          decision_id: params.get("decision"),
+          decision_id: linked,
         },
         done,
       );
@@ -305,25 +312,44 @@ export function Notebook({ p, params }: Screen) {
       <div className="heading">
         <div>
           <h1>Investment notes</h1>
-          <p>Keep your thesis separate from what you remember later.</p>
+          <p>
+            默认显示当前账户的有效笔记。事后记录会单独标明，可以返回对应的成交复盘。
+          </p>
         </div>
       </div>
       <div className="bar">
         <input
           aria-label="Note symbol"
-          placeholder="Symbol"
+          placeholder="全部股票 · 按代码筛选"
           maxLength={16}
           value={symbol}
-          onChange={(e) => pick(e.target.value.toUpperCase())}
+          onChange={(e) => {
+            pick(e.target.value.toUpperCase().trim());
+            w.clearError();
+          }}
         />
+        {symbol && (
+          <button
+            className="textlink"
+            onClick={() => {
+              pick("");
+              w.clearError();
+            }}
+          >
+            全部股票
+          </button>
+        )}
+        <button aria-pressed={history} onClick={() => showHistory(!history)}>
+          {history ? "只看有效笔记" : "包含旧版本和已关闭笔记"}
+        </button>
         {!p.archived_at && (
           <>
-            <button disabled={!symbol} onClick={() => set("evidence")}>
+            <button disabled={!valid || w.busy} onClick={() => set("evidence")}>
               <Paperclip />
               Add evidence
             </button>
             <button
-              disabled={!symbol}
+              disabled={!valid || w.busy}
               className="primary"
               onClick={() => {
                 change("thesis");
@@ -336,9 +362,30 @@ export function Notebook({ p, params }: Screen) {
           </>
         )}
       </div>
-      <ErrorNote error={w.error || notes.error || ""} />
-      {!notes.data?.items.length && (
-        <Empty>Choose a symbol and add your first note.</Empty>
+      {linked && (
+        <p>
+          本次新笔记将关联这笔 {clean} 成交。
+          <a
+            className="textlink"
+            href={route(p.id, "review?decision=" + linked)}
+          >
+            返回复盘 →
+          </a>
+        </p>
+      )}
+      <ErrorNote error={w.error} />
+      {clean && !valid ? (
+        <Empty>股票代码应以字母开头，仅用字母、点和短横线。</Empty>
+      ) : !notes.data ? (
+        <Pending error={notes.error} retry={notes.retry} />
+      ) : (
+        !notes.data.items.length && (
+          <Empty>
+            {clean
+              ? "没有匹配的笔记。"
+              : "还没有有效笔记。输入股票代码来新建笔记，或从成交复盘中保存记录。"}
+          </Empty>
+        )
       )}
       {notes.data?.items.map((n, _idx, all) => {
         const latest = all.find((x) => x.note_key === n.note_key) === n;
@@ -346,14 +393,31 @@ export function Notebook({ p, params }: Screen) {
           <section className="card block" key={n.id}>
             <div className="bar">
               <b>
-                {n.symbol} · {pretty(n.kind)}
+                {n.symbol} ·{" "}
+                {n.kind === "recollection" ? "事后记录" : "投资判断"}
               </b>
               <small>
                 v{n.version} · {asDate(n.recorded_at, true)}{" "}
                 {n.closed_at ? "· Closed" : !latest ? "· Historical" : ""}
               </small>
             </div>
-            <p>{n.body}</p>
+            <p style={{ whiteSpace: "pre-wrap" }}>{n.body}</p>
+            {n.decision_id && (
+              <a
+                className="textlink"
+                href={route(
+                  p.id,
+                  "review" +
+                    query({
+                      decision: n.decision_id,
+                      symbol: n.symbol,
+                      view: n.kind === "recollection" ? "later" : "then",
+                    }),
+                )}
+              >
+                查看关联成交 →
+              </a>
+            )}
             {n.condition && <p>Review if · {n.condition}</p>}
             {n.review_at && <small>Due {asDate(n.review_at, true)} ET</small>}
             {latest && !n.closed_at && !p.archived_at && (
@@ -542,6 +606,9 @@ export function Assistant({ p, params }: Screen) {
           <Sparkles /> 复盘交易习惯 <ArrowUpRight />
         </a>
       </div>
+      {!!idx.data?.recent?.length && (
+        <Recent items={idx.data.recent} pid={p.id} day={day} symbol={symbol} />
+      )}
       {idx.data && (
         <Highlights book={idx.data} pid={p.id} day={day} symbol={symbol} />
       )}
@@ -644,6 +711,70 @@ export function Assistant({ p, params }: Screen) {
     </div>
   );
 }
+function Recent({
+  items,
+  pid,
+  day,
+  symbol,
+}: {
+  items: Schema["RecentReview"][];
+  pid: string;
+  day: string;
+  symbol: string;
+}) {
+  const [more, setMore] = useState(false);
+  return (
+    <section className="rv-recent card" aria-label="最近复盘">
+      <div className="rv-title">
+        <h2>
+          <Clock3 size={16} /> 最近复盘
+        </h2>
+        {items.length > 3 && (
+          <button className="textlink" onClick={() => setMore(!more)}>
+            {more ? "收起" : "展开最近 " + items.length + " 笔"}
+          </button>
+        )}
+      </div>
+      <div>
+        {items.slice(0, more ? 6 : 3).map((x) => {
+          const caption =
+            x.status === "succeeded"
+              ? x.mode === "local"
+                ? "本地 AI"
+                : "账本核算"
+              : x.status === "failed"
+                ? "未完成，查看原因"
+                : "生成中";
+          return (
+            <a
+              key={x.run}
+              href={route(
+                pid,
+                "review" +
+                  query({
+                    decision: x.decision,
+                    run: x.run,
+                    view: x.view,
+                    symbol,
+                    day,
+                  }),
+              )}
+            >
+              <b>
+                {x.symbol} · {x.side === "BUY" ? "买入" : "卖出"}
+              </b>
+              <ArrowUpRight size={14} />
+              <small>
+                {x.trade_date} · {x.view === "later" ? "事后回看" : "当时视角"}{" "}
+                · {caption}
+              </small>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 function Inspect({
   p,
   back,
@@ -695,7 +826,17 @@ function Inspect({
       : undefined;
   const saved = !r?.stale ? r?.output?.analysis : null;
   const analysis = saved?.sales ? saved : (detail.data?.analysis ?? saved);
+  function remember(v: string, runId = "") {
+    const q = new URLSearchParams(location.hash.split("?")[1]);
+    q.set("decision", id);
+    q.set("view", v);
+    if (runId) q.set("run", runId);
+    else q.delete("run");
+    history.replaceState(history.state, "", route(p.id, "review?" + q));
+  }
   const changeView = (v: string) => {
+    remember(v);
+    w.clearError();
     setMode("");
     setView(v);
     select("");
@@ -801,7 +942,7 @@ function Inspect({
                 w.busy ||
                 !detail.data ||
                 !runs.data ||
-                (!!selected && !run.data)
+                (!!selected && !r)
               }
               aria-label={
                 working
@@ -826,6 +967,7 @@ function Inspect({
                   },
                   (x) => {
                     select(x.id);
+                    remember(view, x.id);
                     more("");
                     count(0);
                     bump((v) => v + 1);
@@ -854,7 +996,31 @@ function Inspect({
         {detail.data && !detail.data.local_enabled && (
           <small>本地模型未启用。仍可查看交易盈亏和同类交易对照。</small>
         )}
-        <ErrorNote error={w.error || run.error || runs.error || ""} />
+        <ErrorNote error={w.error} />
+        {(run.error || runs.error || detail.error) && (
+          <div className="rv-recover" role="alert">
+            <div>{run.error || runs.error || detail.error}</div>
+            <button
+              onClick={() => {
+                run.retry();
+                runs.retry();
+                detail.retry();
+                count(0);
+              }}
+            >
+              重新读取复盘
+            </button>
+            {selected && (
+              <button onClick={() => changeView(view)}>返回最新复盘</button>
+            )}
+          </div>
+        )}
+        {selected && run.data && !r && (
+          <div className="rv-recover" role="alert">
+            这份复盘与当前成交或视角不匹配。
+            <button onClick={() => changeView(view)}>查看当前成交</button>
+          </div>
+        )}
         {r?.status === "succeeded" &&
           !r.stale &&
           r.output?.focus &&
@@ -899,6 +1065,24 @@ function Inspect({
             )}
           </div>
         )}
+        {r?.stale && r.output && (
+          <details className="rv-archive">
+            <summary>笔记或账本有更新 · 查看之前的记录</summary>
+            <p>
+              这是 {asDate(r.created_at, true)} ET
+              的历史版本。需要纳入新增笔记时，请切换到事后回看并重新生成。
+            </p>
+            {r.output.analysis && (
+              <p>
+                当时记录的本轮已实现盈亏{" "}
+                {money(Number(r.output.analysis.cycle_realized))}，最高持股{" "}
+                {shares(r.output.analysis.peak)} 股。
+                {r.output.focus && r.output.analysis.angles[r.output.focus]}
+              </p>
+            )}
+            <p>原始引用保留在下方的复盘依据中。</p>
+          </details>
+        )}
         {r?.status === "failed" && (
           <p className="alert" role="alert">
             {r.validation_status === "rejected"
@@ -920,9 +1104,10 @@ function Inspect({
           <p className="rv-progress">
             这笔交易的完整成本或成交顺序还不能核实，暂不估算盈亏。可先查看成交明细和记录。
           </p>
-        ) : (
-          <Pending error={detail.error} retry={detail.retry} />
+        ) : detail.error ? null : (
+          <Pending retry={detail.retry} />
         )}
+        <Journal key={o.id} p={p} o={o} onSave={() => bump((v) => v + 1)} />
       </section>
       <div className="study">
         <div>
@@ -1097,7 +1282,9 @@ function Inspect({
           </section>
           <section className="card block">
             <h2>过往复盘</h2>
-            {!runs.data?.items.length && <p>这笔成交还没有保存的复盘。</p>}
+            {runs.data && !runs.data.items.length && (
+              <p>这笔成交还没有保存的复盘。</p>
+            )}
             {runs.data?.items.map((x) => (
               <button
                 className="run"
@@ -1106,7 +1293,12 @@ function Inspect({
                 onClick={() => {
                   setMode("");
                   setView(x.view);
+                  w.clearError();
+                  remember(x.view, x.id);
                   select(x.id);
+                  document
+                    .querySelector(".rv-shell")
+                    ?.scrollIntoView({ block: "start" });
                   count(0);
                 }}
               >

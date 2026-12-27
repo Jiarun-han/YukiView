@@ -495,3 +495,87 @@ a.rv-sale:hover {
 .rv-shell .rv-heading h2 {
   flex-wrap: wrap;
 }
+
+.research .rv-recent.card {
+  padding: 15px 19px;
+  margin: 0 0 22px;
+}
+.rv-recent h2 {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.rv-recent .rv-title {
+  margin-bottom: 10px;
+}
+.rv-recent > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(258px, 100%), 1fr));
+  gap: 10px;
+}
+.rv-recent a {
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--subtle);
+  color: var(--nav);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 9px;
+  font-size: 13px;
+  border: 1px solid transparent;
+}
+.rv-recent a small {
+  grid-column: span 2;
+  font-size: 12px;
+}
+.rv-recent a svg {
+  color: var(--blue);
+}
+.rv-recent a:hover {
+  background: var(--accent);
+  border-color: var(--blue);
+}
+.rv-recover {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--red);
+  margin: 14px 0;
+}
+.rv-recover button {
+  font-size: 13px;
+}
+.research .rv-archive {
+  padding: 12px 14px;
+  background: var(--subtle);
+  border-radius: 8px;
+  line-height: 1.65;
+}
+.research .rv-shell {
+  scroll-margin: 88px;
+}
+.research .rv-saved p {
+  font-size: 14px;
+  color: var(--nav);
+  margin: 8px 0;
+}
+.research .bar > button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--blue);
+}
+@media (max-width: 680px) {
+  .research .rv-recent.card {
+    padding: 13px;
+  }
+  .rv-recent > div:last-child {
+    gap: 6px;
+  }
+  .rv-recent a {
+    padding: 8px 10px;
+  }
+  .rv-recent a small {
+    font-size: 11px;
+  }
+}

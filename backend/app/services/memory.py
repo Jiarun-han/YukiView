@@ -35,12 +35,14 @@ def order(db: Session, ledger: Ledger, id: UUID, v: int | None = None) -> tuple[
 def notes(
     db: Session,
     ledger: Ledger,
-    symbol: str,
+    symbol: str | None,
     at: datetime,
     history: bool = False,
     cycle: UUID | None = None,
 ) -> list[Note]:
-    q = select(Note).filter_by(**scope(ledger), symbol=symbol).where(Note.recorded_at <= at)
+    q = select(Note).filter_by(**scope(ledger)).where(Note.recorded_at <= at)
+    if symbol is not None:
+        q = q.filter_by(symbol=symbol)
     if cycle:
         q = q.filter_by(cycle_id=cycle)
     rows = list(db.scalars(q.order_by(Note.recorded_at.desc(), Note.version.desc(), Note.id)))

@@ -4007,6 +4007,62 @@
         "title": "Queue",
         "type": "object"
       },
+      "RecentReview": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "run": {
+            "format": "uuid",
+            "title": "Run",
+            "type": "string"
+          },
+          "side": {
+            "title": "Side",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trade_date": {
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "view": {
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run",
+          "decision",
+          "symbol",
+          "trade_date",
+          "side",
+          "view",
+          "mode",
+          "status",
+          "created_at"
+        ],
+        "title": "RecentReview",
+        "type": "object"
+      },
       "Ref": {
         "properties": {
           "available_at": {
@@ -5267,6 +5323,13 @@
             },
             "title": "Realized",
             "type": "object"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RecentReview"
+            },
+            "title": "Recent",
+            "type": "array"
           },
           "statement": {
             "title": "Statement",
@@ -13614,11 +13677,18 @@
           {
             "in": "query",
             "name": "symbol",
-            "required": true,
+            "required": false,
             "schema": {
-              "pattern": "^[a-zA-Z][a-zA-Z.\\-]{0,15}$",
-              "title": "Symbol",
-              "type": "string"
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z][a-zA-Z.\\-]{0,15}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
             }
           },
           {
