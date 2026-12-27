@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api import coaching, evaluations, insights, pipeline, review, valuation  # noqa: F401
+from app.api import coach_evaluations, coaching, evaluations, insights, pipeline, review, valuation  # noqa: F401
 from app.api.portfolio import router
 from app.config import Settings
 from app.db import build_engine, probe_database

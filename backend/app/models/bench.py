@@ -86,3 +86,46 @@ class Judgement(Scope, Record):
     outcome: M[str]
     reason: M[str]
     __table_args__ = (*scoped(), reference("result_id", "eval_result"))
+
+
+class CoachTrace(Scope, Record):
+    """One local model output. An empty round denotes a real review, never a replay."""
+
+    __tablename__ = "eval_coach_trace"
+    fingerprint: M[str]
+    version: M[str]
+    prompt_hash: M[str | None]
+    origin: M[str]
+    focus: M[dict[str, Any]] = col(JSONB)
+    public_input: M[dict[str, str]] = col(JSONB)
+    signature: M[str]
+    data_version: M[int]
+    answer: M[dict[str, Any] | None] = col(JSONB)
+    grade: M[dict[str, Any]] = col(JSONB)
+    round_id: M[UUID | None]
+    __table_args__ = (
+        *scoped(),
+        U("ledger_id", "round_id", "origin"),
+    )
+
+
+class CoachCase(Scope, Record):
+    """Immutable regression input shared by reviews with identical visible evidence."""
+
+    __tablename__ = "eval_coach_case"
+    fingerprint: M[str]
+    source_id: M[UUID]
+    manifest: M[dict[str, Any]] = col(JSONB)
+    manifest_hash: M[str]
+    __table_args__ = (
+        *scoped(),
+        reference("source_id", "eval_coach_trace"),
+        U("ledger_id", "fingerprint"),
+    )
+
+
+class CoachVote(Scope, Record):
+    __tablename__ = "eval_coach_vote"
+    trace_id: M[UUID]
+    judgement: M[str]
+    __table_args__ = (*scoped(), reference("trace_id", "eval_coach_trace"))

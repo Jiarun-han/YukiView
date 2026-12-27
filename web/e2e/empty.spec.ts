@@ -43,6 +43,8 @@ test("First launch has no ledgers, transactions, reports or evaluation cases", a
   await expect(page.getByText("No matching orders.")).toBeVisible();
   await page.getByRole("button", { name: "Use light theme" }).click();
   await page.getByRole("link", { name: "TraceDance", exact: true }).click();
+  await expect(page.getByText("Start with a real review")).toBeVisible();
+  await page.getByRole("link", { name: "Evidence A/B/C" }).click();
   await expect(page.getByText("No matching candidates")).toBeVisible();
   await page.getByRole("link", { name: "Data pipeline" }).click();
   await expect(page.getByText("Create your first report")).toBeVisible();

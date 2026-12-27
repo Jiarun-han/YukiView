@@ -19,6 +19,14 @@ The browser sends typed requests to FastAPI. In Compose, Nginx serves the compil
 
 The [replay service](../../backend/app/services/replay.py) derives historical comparisons locally. A read returns both the local result and the exact allowlisted metrics available to the model. The [insights API](../../backend/app/api/insights.py) recomputes the snapshot and checks its signature on explicit generation. A [dedicated adapter](../../backend/app/services/deepseek.py) sends only those metrics and the task instructions to DeepSeek. The receipt contains the validated reply. Key storage bypasses the receipt writer. TraceDance uses a separate local path for original evidence.
 
+### TraceDance for coaching
+
+The [coaching evaluation API](../../backend/app/api/coach_evaluations.py) uses a separate portfolio-scoped set of PostgreSQL tables added by migration 009. A validated review and its local trace commit together. The [scorer](../../backend/app/services/coach_scoring.py) records deterministic triage alongside the verbatim structured output. An independent direction audit checks a subset of stated falsifiers on read. Its results can change with the audit version. Votes append separate events.
+
+The [replay service for frozen cases](../../backend/app/services/coach_regression.py) verifies the source and manifest, checks field names and values, then sends the same approved indicators to the two prompts. The confirmation, idempotency key and case lock guard duplicate submissions during normal operation. A provider charge can outlive an interrupted database transaction. A pair stores separate prompt digests, answers and errors. The model alias alone cannot guarantee identical completions.
+
+Local historical comparisons are separate from prompt input. Neither the old textual answer, the screen, the local tool history nor user feedback enters the model request. The public checkout contains no imported reviews, cases, pair results or provider credentials.
+
 ## Data pipeline
 
 ![From import validation through dbt and an independent local SQL check](pipeline.svg)

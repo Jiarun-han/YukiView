@@ -29,7 +29,7 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). The launcher creates random databa
 
 The workspace opens in English or Simplified Chinese. Use **EN / 中文** in the header to switch languages. Local analysis needs no model or paid account. **Trading coach** replays the same sales at smaller sizes and compares them with stopping after two buy fills. **AI review** separates a single sale, the entire position and an equal-share cash comparison when possible.
 
-[DeepSeek Flash](docs/setup.md#deepseek-review) is optional. Generation uses non-thinking mode and sends a limited set of trading metrics to the provider. You can inspect them before generating. API usage is billed separately. The [local evaluator](docs/setup.md#local-model) runs the separate TraceDance prompt tests.
+[DeepSeek Flash](docs/setup.md#deepseek-review) is optional. Generation uses non-thinking mode and sends a limited set of trading metrics to the provider. You can inspect them before generating. API usage is billed separately. In [TraceDance](docs/setup.md#deepseek-regression), inspect a flagged coaching answer, check the frozen inputs and compare two independent DeepSeek replies. The [local evaluator](docs/setup.md#local-model) handles evidence checks.
 
 ## From a losing day to an AI regression test
 

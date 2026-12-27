@@ -46,4 +46,6 @@ dbt 在 PostgreSQL 上构建模型，按标的和纽约交易日聚合。FakeSno
 
 **生成 AI 复盘** 按需调用 [DeepSeek Flash](setup.md#deepseek-review)，关闭思考模式。可以先展开查看发送的指标。生成按用量计费，页面加载和本地模拟不发起模型请求。Windows 原生服务使用当前用户加密存储密钥。容器版仅在服务进程内保留。笔记和原始证据保留原文。
 
-**核对证据** 使用本地校验。TraceDance 评测与 DeepSeek 复盘分开运行，原始评测轨迹不会发给 DeepSeek。提示词回归可按[本地模型说明](setup.md#local-model)单独配置。停止服务用 `python start.py down`，数据库卷会保留。请妥善保管 `private/workspace.env` 和备份。
+**TraceDance → DeepSeek 复盘** 可以从已生成的回答直接打开。先看模型原话和账本反证，再看自动冻结的题目。初筛发现冲突、缺少检验条件或用户标出问题时，相同语言和指标只建一题。**运行本题** 需确认两次计费调用，A 使用当前提示词，B 尝试让验证条件更明确。原回答、交易明细、评分和用户反馈留在本机。判据方向补测仅识别部分明确表述，初筛结果不代表建议有用。切换语言不会重写模型原文。
+
+**核对证据** 在 TraceDance 的另一个标签页使用本地 A/B/C 评测。原始评测轨迹不会发给 DeepSeek。提示词回归可按[本地模型说明](setup.md#local-model)单独配置。停止服务用 `python start.py down`，数据库卷会保留。请妥善保管 `private/workspace.env` 和备份。

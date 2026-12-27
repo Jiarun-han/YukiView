@@ -1,0 +1,591 @@
+.ce,
+.ce-rail,
+.ce-panel,
+.ce-reply,
+.ce-copy,
+.ce-main {
+  min-width: 0;
+}
+.ce,
+.ce-tabs {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.ce button,
+.ce a {
+  white-space: normal;
+  height: auto;
+}
+.ce-tabs,
+.ce-tabs a,
+.ce-line,
+.ce-stages a,
+.ce-checks,
+.ce-checks span,
+.ce-plan b,
+.ce-votes,
+.ce-link,
+.ce-inspect,
+.ce-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ce-tabs {
+  margin-bottom: 20px;
+  gap: 3px;
+  padding: 4px;
+  width: fit-content;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  font-size: 13px;
+}
+.ce-tabs a {
+  padding: 9px 15px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--body);
+  justify-content: center;
+}
+.ce-tabs a[aria-current],
+.ce-tabs a:hover {
+  color: var(--blue);
+  background: var(--accent);
+}
+.ce-inspect,
+.ce-link {
+  display: inline-flex;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--blue);
+  line-height: 1.6;
+}
+.ce-inspect {
+  margin: 12px 12px 0 0;
+}
+.ce-inspect:hover,
+.ce-link:hover {
+  text-decoration: underline;
+}
+.ce .heading {
+  margin-bottom: 16px;
+}
+.ce .heading p,
+.ce small,
+.ce-rail > small {
+  color: var(--muted);
+}
+.ce small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ce .primary {
+  padding: 11px 15px;
+  display: inline-flex;
+  gap: 8px;
+}
+.ce-counts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 17px 0;
+  margin-bottom: 8px;
+}
+.ce-counts > div {
+  display: grid;
+  gap: 4px;
+  align-content: space-between;
+  padding: 0 12%;
+  border-left: 1px solid var(--border);
+}
+.ce-counts > div:first-child {
+  border: 0;
+}
+.ce-counts b {
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.7px;
+}
+.ce-counts > div:nth-child(2) b {
+  color: var(--red);
+}
+.ce-counts > div:nth-child(3) b {
+  color: var(--blue);
+}
+.ce-layout {
+  display: grid;
+  grid-template-columns: clamp(210px, 19%, 282px) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  margin-top: 18px;
+}
+.ce-rail,
+.ce-rail a,
+.ce-panel,
+.ce-reply,
+.ce-copy,
+.ce-empty {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.ce-rail {
+  padding: 18px 12px;
+  gap: 8px;
+}
+.ce-rail h2,
+.ce-rail > small {
+  margin: 3px 8px 8px;
+}
+.ce-rail > small {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 6px;
+}
+.ce-rail a {
+  padding: 14px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  gap: 5px;
+}
+.ce-rail a .ce-line,
+.ce-between,
+.ce-top {
+  justify-content: space-between;
+}
+.ce-rail a:hover {
+  background: var(--subtle);
+}
+.ce-rail a[aria-current] {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--blue) 34%, transparent);
+}
+.ce-rail a[aria-current] strong,
+.ce-rail a[aria-current] svg,
+.ce-stages a[aria-current] {
+  color: var(--blue);
+}
+.ce-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+}
+.ce-stages a {
+  padding: 18px 6px;
+  justify-content: center;
+  color: var(--muted);
+  font-weight: 610;
+  border-bottom: 3px solid transparent;
+  text-align: center;
+}
+.ce-stages a:hover {
+  color: var(--blue);
+}
+.ce-stages a[aria-current] {
+  border-color: var(--blue);
+}
+.ce-panel {
+  padding: clamp(16px, 2vw, 28px);
+  gap: 18px;
+}
+.ce-panel > * {
+  min-width: 0;
+}
+.ce-top h2 {
+  font-size: 21px;
+}
+.ce select {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-overflow: ellipsis;
+}
+.ce-proof,
+.ce-plan,
+.ce-note,
+.ce-test,
+.ce-rules > div {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--subtle);
+  color: var(--body);
+}
+.ce-proof {
+  background: linear-gradient(110deg, var(--accent), var(--subtle));
+  border: 1px solid var(--border);
+}
+.ce-proof strong,
+.ce-test b {
+  color: var(--nav);
+}
+.ce-proof .ce-line {
+  margin: 7px 0 4px;
+  gap: 14px;
+  font-size: 16px;
+  color: var(--nav);
+}
+.ce-proof em,
+.ce-status {
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--surface);
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-style: normal;
+}
+.ce-proof em.bad {
+  color: var(--red);
+}
+.ce-status {
+  background: var(--accent);
+  line-height: 1.5;
+}
+.ce-note,
+.ce-plan {
+  background: color-mix(in srgb, var(--accent) 56%, var(--surface));
+}
+.ce-note b,
+.ce-plan b {
+  color: var(--blue);
+}
+.ce-note.danger {
+  background: color-mix(in srgb, var(--negative) 56%, var(--surface));
+}
+.ce-status.conflict,
+.ce-status.reversed,
+.ce-status.error {
+  background: var(--negative);
+  color: var(--red);
+}
+.ce-note.danger b {
+  color: var(--red);
+}
+.ce-status.ready {
+  background: var(--positive);
+  color: var(--green);
+}
+.ce-note q {
+  display: block;
+  color: var(--nav);
+  font-weight: 620;
+  margin: 5px 0;
+}
+.ce p {
+  color: var(--body);
+  line-height: 1.7;
+}
+.ce p,
+.ce-rail strong {
+  font-size: 14px;
+}
+.ce .ce-note p,
+.ce-test p,
+.ce-plan p,
+.ce-rules p,
+.ce-summary p,
+.ce details p {
+  margin-top: 5px;
+}
+.ce .ce-issue,
+.ce .alert {
+  color: var(--red);
+}
+.ce-copy {
+  gap: 7px;
+}
+.ce-copy > strong {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.ce-test {
+  margin-top: 6px;
+}
+.ce-summary .ce-line {
+  justify-content: space-between;
+}
+.ce-summary .ce-line strong {
+  font-size: 16px;
+}
+.ce-pair,
+.ce-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ce-pair .ce-reply {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.ce-checks {
+  gap: 5px 13px;
+}
+.ce-checks span {
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ce-checks svg,
+.ce-votes svg {
+  width: 14px;
+  height: 14px;
+}
+.ce-checks .ok {
+  color: var(--green);
+}
+.ce details {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ce summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.ce details p {
+  font-size: 13px;
+}
+.ce dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  column-gap: 20px;
+}
+.ce dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ce dd {
+  margin: 0;
+  color: var(--nav);
+}
+.ce-votes {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  gap: 6px;
+}
+.ce-votes b {
+  font-size: 12px;
+  margin-right: 5px;
+}
+.ce-votes button {
+  padding: 6px 9px;
+  min-height: 31px;
+  font-size: 12px;
+  gap: 3px;
+}
+.ce-votes button[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--accent);
+  opacity: 1;
+  border-color: var(--accent);
+}
+.ce-run a,
+.ce-flash {
+  color: var(--blue);
+}
+.ce-run p {
+  flex: 1 1 270px;
+  font-size: 13px;
+}
+.ce-empty {
+  margin-top: 22px;
+  justify-items: start;
+  padding: 32px;
+}
+.ce-empty > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--blue);
+}
+@media (max-width: 1300px) {
+  .ce-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ce-rail {
+    display: flex;
+    overflow: auto;
+    align-items: stretch;
+    padding: 12px;
+  }
+  .ce-rail > h2,
+  .ce-rail > small {
+    display: none;
+  }
+  .ce-rail a {
+    flex: 1 0 202px;
+    padding: 10px 12px;
+    gap: 3px;
+  }
+}
+@media (max-width: 960px) {
+  .ce-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .ce-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 0;
+  }
+  .ce-counts > div:nth-child(4) {
+    border: none;
+  }
+  .ce-counts > div {
+    padding: 0 10px;
+  }
+  .ce-counts b {
+    font-size: 21px;
+  }
+  .ce-stages a {
+    font-size: 12px;
+    align-content: start;
+    padding: 12px 2px;
+    gap: 5px;
+  }
+  .ce-stages a span {
+    width: 100%;
+  }
+  .ce-panel,
+  .ce-pair .ce-reply {
+    padding: 12px;
+  }
+  .ce-proof,
+  .ce-plan,
+  .ce-note,
+  .ce-test {
+    padding: 12px;
+  }
+  .ce .ce-top h2 {
+    font-size: 18px;
+  }
+  .ce-proof .ce-line {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .ce-rail a {
+    flex-basis: 190px;
+  }
+  .ce-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ce-tabs a {
+    font-size: 12px;
+    padding: 8px 1px;
+  }
+  .ce-tabs a svg {
+    display: none;
+  }
+  .ce-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ce-top select {
+    width: 100%;
+  }
+}
+
+.ce-history {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ce-history .ce-line {
+  justify-content: space-between;
+}
+.ce-history p {
+  font-size: 13px;
+  margin-top: 6px;
+}
+.ce-history strong {
+  color: var(--blue);
+}
+.ce-bar {
+  display: grid;
+  grid-template-columns: 115px 1fr 130px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin: 9px 0;
+}
+.ce-bar b {
+  text-align: right;
+}
+.ce-bar div {
+  background: var(--accent);
+  border-radius: 4px;
+  height: 9px;
+}
+.ce-bar i {
+  display: block;
+  background: var(--plot);
+  height: 100%;
+  border-radius: inherit;
+}
+.ce-summary details {
+  margin-top: 5px;
+}
+.ce-line small {
+  letter-spacing: normal;
+}
+.ce-rail a small {
+  white-space: normal;
+}
+.ce .ce-note.danger {
+  box-shadow: none;
+}
+@media (max-width: 720px) {
+  .ce-rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 270px;
+    overflow: auto;
+    align-items: stretch;
+  }
+  .ce-rail a {
+    padding: 8px;
+    align-content: space-between;
+  }
+  .ce-rail a svg {
+    display: none;
+  }
+  .ce-rail a small {
+    font-size: 11px;
+  }
+  .ce-bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .ce-bar div {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .ce-history {
+    padding: 12px;
+  }
+}
+
+.ce-score {
+  display: grid;
+  gap: 8px;
+}
+.ce-score b {
+  font-weight: 600;
+  font-size: 12px;
+}
+.ce-score p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ce-score .ce-checks {
+  gap: 4px 10px;
+}

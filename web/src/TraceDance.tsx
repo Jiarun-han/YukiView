@@ -1,10 +1,11 @@
 import { say as localize } from "./language";
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   ScanSearch,
   RefreshCw,
+  FlaskConical,
   Layers3,
   Play,
   FileCheck2,
@@ -24,6 +25,11 @@ import {
 } from "./api";
 import { Pending, ErrorNote, type Screen } from "./ui";
 import "./trace.css";
+import "./coach-eval.css";
+
+const CoachEval = lazy(async () => ({
+  default: (await import("./CoachEval")).CoachEval,
+}));
 
 type Ticket = Schema["Ticket"];
 type Sample = Schema["Sample"];
@@ -110,7 +116,42 @@ function Fields({
     </p>
   );
 }
-export function TraceDance({ p, params }: Screen) {
+export function TraceDance(props: Screen) {
+  const { p, params } = props;
+  const coach =
+    params.get("track") === "deepseek" ||
+    !["step", "case", "run", "suite", "round", "track"].some((k) =>
+      params.has(k),
+    );
+  return (
+    <>
+      <div className="ce-tabs">
+        <a
+          href={route(p.id, "evaluations?track=deepseek")}
+          aria-current={coach ? "page" : undefined}
+        >
+          <FlaskConical />
+          {localize("DeepSeek 复盘", "DeepSeek reviews")}
+        </a>
+        <a
+          href={route(p.id, "evaluations?track=evidence")}
+          aria-current={!coach ? "page" : undefined}
+        >
+          <FileCheck2 />
+          {localize("证据核查 A/B/C", "Evidence A/B/C")}
+        </a>
+      </div>
+      {coach ? (
+        <Suspense fallback={<Pending />}>
+          <CoachEval key={p.id} {...props} />
+        </Suspense>
+      ) : (
+        <EvidenceEval {...props} />
+      )}
+    </>
+  );
+}
+function EvidenceEval({ p, params }: Screen) {
   const root = base(p.id) + "/evaluations";
   const [rev, bump] = useState(0),
     [message, notify] = useState(""),

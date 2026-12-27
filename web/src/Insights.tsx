@@ -657,6 +657,20 @@ function Report({
                 <span>{cloud.challenge}</span>
               </p>
               <Action>{cloud.experiment}</Action>
+              <a
+                className="ce-inspect"
+                href={route(
+                  p.id,
+                  "evaluations?track=deepseek&stage=review" +
+                    (saved.trace_id ? "&trace=" + saved.trace_id : ""),
+                )}
+              >
+                {t(
+                  "在 TraceDance 检查这条建议",
+                  "Check this suggestion in TraceDance",
+                )}{" "}
+                <ArrowUpRight />
+              </a>
               {onDraft && !p.archived_at && (
                 <button
                   type="button"
@@ -720,8 +734,8 @@ function Report({
             <summary>
               <ShieldCheck size={14} />
               {t(
-                "仅点击生成时发送去标识化指标，API 按用量计费。查看发送内容",
-                "Only generation sends de-identified metrics. Usage charges apply. Preview data",
+                "生成或确认回归时发送脱敏指标，按用量计费。查看发送内容",
+                "Generation and confirmed replays send de-identified metrics. Usage charges apply. Preview data",
               )}
             </summary>
             <p>

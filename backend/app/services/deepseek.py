@@ -105,19 +105,50 @@ def transport(key: str, payload: bytes) -> bytes:
         connection.close()
 
 
-def interpret(key: str, facts: Facts, lang: Lang) -> Interpretation:
-    if not key:
-        raise Problem(409, "deepseek_missing")
-    data = outbound(facts)
-    system = (
+CANDIDATE = "execution-review-5"
+PRACTICE = """
+给出用户照着就能做的纸面检验。解释要紧扣本题中两项可核实的事实或对照，区分观察和假设。
+experiment 必须是可执行的一句，包含下次发生什么时记下哪两项、哪个时点如何比较同一指标、若观察到什么就推翻哪条解释。不要下交易指令。只使用对应场景的信息。
+"""
+
+
+def practice(data: Facts) -> str:
+    if "cash_change" in data:
+        return (
+            PRACTICE
+            + "本题要区分临时收支和未平仓的底仓，检验底仓理由是否独立。比较临时加仓前和减回原股数时的底仓理由及失效条件，同时记现金差。给出可推翻干扰假设的观察结果。"
+        )
+    if "replayed" in data:
+        return (
+            PRACTICE
+            + "本题要区分本金规模与买入时机。第三笔前记浮盈亏及理由。清仓后同口径对照实际与只留前两笔时的每千美元盈亏，用每千美元的比较给出可推翻假设的方向。"
+        )
+    return PRACTICE
+
+
+def prompt(data: Facts, lang: Lang, variant: str) -> str:
+    if variant not in (VERSION, CANDIDATE):
+        raise ValueError("Unknown prompt")
+    return (
         SYSTEM
         + instruction(data)
+        + (practice(data) if variant == CANDIDATE else "")
         + (
             "\nWrite entirely in natural simplified Chinese. Keep JSON keys and evidence keys unchanged."
             if lang == "zh"
             else "\nWrite entirely in English."
         )
     )
+
+
+def interpret(key: str, facts: Facts, lang: Lang) -> Interpretation:
+    return replay_frozen(key, outbound(facts), lang, VERSION)
+
+
+def replay_frozen(key: str, data: Facts, lang: Lang, variant: str) -> Interpretation:
+    if not key:
+        raise Problem(409, "deepseek_missing")
+    system = prompt(data, lang, variant)
     payload = json.dumps(
         {
             "model": MODEL,
@@ -150,9 +181,7 @@ def interpret(key: str, facts: Facts, lang: Lang) -> Interpretation:
         ):
             raise ValueError
         prose = " ".join(lines)
-        if "cash_change" in facts and re.search(
-            r"记账|平均成本|accounting|cost basis", prose, re.I
-        ):
+        if "cash_change" in data and re.search(r"记账|平均成本|accounting|cost basis", prose, re.I):
             raise ValueError
         if (
             re.search(

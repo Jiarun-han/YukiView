@@ -12,7 +12,7 @@ from app.domain.csv_import import digest
 from app.errors import Problem
 from app.models import Portfolio, Receipt
 from app.schemas import Input, Response
-from app.services import coach, debrief, deepseek, replay, vault
+from app.services import coach, coach_regression, debrief, deepseek, replay, vault
 from app.services.habits import study
 from app.services.memory import order
 from app.services.transactions import respond, write
@@ -48,6 +48,7 @@ class Generation(Input):
 
 
 class Commentary(BaseModel):
+    trace_id: UUID | None = None
     result: deepseek.Interpretation
     created: datetime
     signature: str
@@ -124,6 +125,7 @@ def insights(
     )
     if previous:
         item.saved = Commentary.model_validate(previous.response["data"])
+        item.saved.trace_id = UUID(previous.response["meta"]["request_id"])
     return respond(req, item, p)
 
 
@@ -143,10 +145,29 @@ def generate(
             raise Problem(409, "insufficient_evidence")
         if not db.scalar(select(func.pg_try_advisory_xact_lock(int(item.signature[:15], 16)))):
             raise Problem(409, "in_progress")
+        _, ledger = access(req, db, portfolio_id)
         result = deepseek.interpret(req.app.state.deepseek_key, item.facts, body.focus.lang)
+        coach_regression.record(
+            db,
+            ledger,
+            trace=req.state.rid,
+            now=now,
+            version=deepseek.VERSION,
+            focus=body.focus.model_dump(mode="json"),
+            data_version=p.data_version,
+            signature=item.signature,
+            inputs=item.preview,
+            answer=result,
+        )
         return respond(
             req,
-            Commentary(result=result, created=now, lang=body.focus.lang, signature=item.signature),
+            Commentary(
+                trace_id=req.state.rid,
+                result=result,
+                created=now,
+                lang=body.focus.lang,
+                signature=item.signature,
+            ),
             p,
         )
 
