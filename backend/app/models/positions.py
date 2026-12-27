@@ -1,10 +1,12 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint as Check
 from sqlalchemy import Index, Numeric
 from sqlalchemy import UniqueConstraint as Unique
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped as M
 from sqlalchemy.orm import mapped_column as col
 
@@ -77,4 +79,19 @@ class Part(Scope, Record):
         reference("revision_id", "decision_revision"),
         reference("fill_ref", "fill"),
         Unique("revision_id", "fill_ref"),
+    )
+
+
+class TradeBrief(Scope, Record):
+    """One immutable public context per decision fingerprint. Language reviews are cached here."""
+
+    __tablename__ = "trade_brief"
+    decision_id: M[UUID]
+    fingerprint: M[str]
+    context: M[dict[str, Any]] = col(JSONB)
+    reports: M[dict[str, Any]] = col(JSONB)
+    __table_args__ = (
+        *scoped(),
+        reference("decision_id", "decision_event"),
+        Unique("ledger_id", "decision_id", "fingerprint"),
     )

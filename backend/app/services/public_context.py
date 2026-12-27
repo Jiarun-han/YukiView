@@ -1,0 +1,458 @@
+"""On-demand public evidence. Providers never receive a position, account or order ID."""
+
+import html
+import json
+import logging
+import os
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal as D
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from xml.etree import ElementTree as ET
+
+from pydantic import AwareDatetime, BaseModel, Field
+
+from app.domain.csv_import import NY
+
+Kind = Literal["market", "earnings", "news", "calendar", "benchmark"]
+
+
+class Source(BaseModel):
+    kind: Kind
+    provider: str
+    published: AwareDatetime
+    title: str
+    extract: str
+    url: str
+    event: date | None = None
+
+
+class Evidence(BaseModel):
+    sources: list[Source] = Field(default_factory=list)
+    flags: list[str] = Field(default_factory=list)
+    checked: AwareDatetime
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_sec_lock = threading.Lock()
+_sec_next = 0.0
+
+
+def fetch(url: str, cap: int = 12_000_000) -> bytes:
+    global _sec_next
+    if urlsplit(url).hostname in {"data.sec.gov", "www.sec.gov"}:
+        with _sec_lock:
+            time.sleep(max(0, _sec_next - time.monotonic()))
+            _sec_next = time.monotonic() + 0.25
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "YukiView/1.0 (personal research; https://github.com/Jiarun-han/YukiView)",
+            "Accept": "*/*",
+        },
+    )
+    with build_opener(NoRedirect).open(request, timeout=8) as response:
+        payload: bytes = response.read(cap + 1)
+        if len(payload) > cap:
+            raise ValueError("Oversized public response")
+        return payload
+
+
+def get(url: str) -> dict[str, Any]:
+    data = json.loads(fetch(url))
+    if not isinstance(data, dict):
+        raise ValueError("Expected object")
+    return data
+
+
+def plain(raw: str) -> str:
+    body = re.sub(r"<(style|script)\b[^>]*>.*?</\1>", " ", raw, flags=re.S | re.I)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
+
+
+def summary(text: str) -> str:
+    return re.split(
+        r"\b(?:Forward[- ]Looking Statements|About the Company|Cautionary Statement)\b",
+        text,
+        maxsplit=1,
+        flags=re.I,
+    )[0].strip()
+
+
+def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
+    """Use only previous finished sessions. Never substitute the day's eventual closing bar."""
+    day = cut.astimezone(NY).date()
+    start = int(datetime.combine(day - timedelta(days=49), datetime.min.time(), NY).timestamp())
+    end = int(datetime.combine(day, datetime.min.time(), NY).timestamp())
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={start}&period2={end}&interval=1d&events=splits"
+    chart = get(url)["chart"]["result"][0]
+    meta = chart["meta"]
+    if meta["symbol"].upper() != symbol or meta["currency"] != "USD":
+        raise ValueError("Wrong security")
+    q = chart["indicators"]["quote"][0]
+    closes = {}
+    for i, stamp in enumerate(chart["timestamp"]):
+        bar = datetime.fromtimestamp(stamp, NY).date()
+        if bar >= day or q["close"][i] is None:
+            continue
+        close = D(str(q["close"][i]))
+        if close > 0:
+            closes[bar] = (close, int(q["volume"][i] or 0))
+    dates = sorted(closes)
+    if len(dates) < 2 or (day - dates[-1]).days > 6:
+        return []
+    last = dates[-1]
+    close, vol = closes[last]
+    prev = closes[dates[-2]][0]
+
+    def change(to: D, ref: D) -> str:
+        return f"{(to / ref - 1) * 100:+.2f}%"
+
+    desc = f"Prior session {change(close, prev)}."
+    if fill is None:
+        desc = "Broad US market (SPY). " + desc
+    elif abs(fill / close - 1) <= D("0.4"):
+        desc += f" Execution vs prior close {change(fill, close)}."
+    else:
+        # Adjusted historical prices can be incomparable with the original statement.
+        desc = f"Prior session {change(close, prev)}. Fill comparison omitted (large gap or split)."
+    if len(dates) >= 21:
+        avg = sum(closes[d][1] for d in dates[-21:-1]) / 20
+        desc += f" Prior close vs five sessions earlier {change(close, closes[dates[-6]][0])}."
+        if avg and vol:
+            desc += f" Prior volume {vol / avg:.2f}x preceding 20-session mean."
+    return [
+        Source(
+            kind="benchmark" if fill is None else "market",
+            provider="Yahoo Finance",
+            published=datetime(last.year, last.month, last.day, 16, tzinfo=NY),
+            title=f"{symbol} · {prev:.2f} → {close:.2f} USD",
+            extract=desc,
+            url=f"https://finance.yahoo.com/quote/{symbol}/history/",
+        )
+    ]
+
+
+def issuer_host(symbol: str) -> str | None:
+    """Operator-maintained US issuer allowlist. No URLs from clients or from search results."""
+    folder = os.getenv("YUKIVIEW_PRIVATE_DIR")
+    if not folder:
+        return None
+    path = Path(folder) / "issuers.json"
+    if not path.is_file():
+        return None
+    hosts = json.loads(path.read_text(encoding="utf-8-sig"))
+    host = hosts.get(symbol)
+    if (
+        isinstance(host, str)
+        and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,18}", host)
+        and host.rsplit(".", 1)[-1] in {"com", "net", "org", "io", "us"}
+    ):
+        return host
+    return None
+
+
+def selected_text(t: str) -> str:
+    # Preserve the issuer's wording about expectations, periods and qualifications.
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", t)
+    chosen = []
+    for pattern in (
+        r"\b(?:total |net )?revenue\b",
+        r"\b(?:EPS|earnings per share|net income)\b",
+        r"\btotal originations\b",
+        r"\bpersonal loan originations\b",
+        r"\b(?:management|we|company) expects (?:to deliver |to generate )?(?:adjusted |net |total )*(?:revenue|sales)\b",
+        r"annualized charge-off rate",
+    ):
+        candidate = next(
+            (
+                x
+                for x in sentences
+                if re.search(pattern, x, re.I)
+                and re.search(r"\d", x)
+                and 25 < len(x) < 480
+                and x not in chosen
+            ),
+            None,
+        )
+        if candidate:
+            chosen.append(candidate)
+    return " ".join(chosen)[:1500] or t[:350]
+
+
+def release_url(a: dict[str, Any], host: str) -> str:
+    path = str(a.get("LinkToDetailPage") or "")
+    if path.startswith("/news/") and "\\" not in path:
+        return "https://" + host + path
+    for value in (a.get("DocumentPath"), path):
+        u = urlsplit(str(value))
+        if u.scheme == "https" and (
+            u.netloc == host or re.fullmatch(r"s\d+\.q4cdn\.com", u.netloc)
+        ):
+            return str(value)
+    return "https://" + host + "/"
+
+
+def parse_releases(records: list[dict[str, Any]], host: str, cut: datetime) -> list[Source]:
+    result: list[Source] = []
+    day = cut.astimezone(NY).date()
+    for a in sorted(records, key=lambda a: str(a.get("PressReleaseDate", "")), reverse=True):
+        try:
+            when = datetime.strptime(a["PressReleaseDate"], "%m/%d/%Y %H:%M:%S").replace(tzinfo=NY)
+        except (KeyError, ValueError, TypeError):
+            continue
+        if (
+            when >= cut
+            or (day - when.date()).days > 185
+            or (when.time() == datetime.min.time() and when.date() == day)
+        ):
+            continue
+        title = plain(a.get("Headline") or "")[:210]
+        if not title:
+            continue
+        event = None
+        kind: Kind
+        if re.search(
+            r"schedule|will (?:announce|release|report)|to (?:announce|release|report)|sets date|to (?:hold|host).*call",
+            title,
+            re.I,
+        ) and re.search(r"quarter|results|Q[1-4]|financial|earnings", title, re.I):
+            body = summary(plain(a.get("Body") or "")[:3000])
+            event_match = re.search(
+                r"(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+20\d\d",
+                body,
+            )
+            if not event_match:
+                continue
+            try:
+                event = datetime.strptime(event_match.group(), "%B %d, %Y").date()
+            except ValueError:
+                continue
+            if not day <= event <= day + timedelta(days=65):
+                continue
+            kind = "calendar"
+            description = (
+                f"Previously announced results call on {event.isoformat()}. Results not included."
+            )
+        elif re.search(r"reports?|announces?|releases?", title, re.I) and re.search(
+            r"\b(?:quarter|q[1-4]|earnings|fiscal|results)\b", title, re.I
+        ):
+            if re.search(
+                r"preview|conference call|to discuss|to release|to announce|schedule|to report|will report",
+                title,
+                re.I,
+            ):
+                continue
+            kind = "earnings"
+            body = summary(plain((a.get("Body") or "")[:1_600_000]))
+            description = selected_text(body) if body else title
+        elif (day - when.date()).days <= 10 and not re.search(
+            r"\b(?:sponsorship|concert|charity|nominees|awards?|sweepstakes|scholarship)\b",
+            title,
+            re.I,
+        ):
+            kind = "news"
+            description = plain((a.get("Body") or "")[:80000])[:550] or title
+            if len(description) > 340:
+                stop = description.find(". ", 270)
+                description = description[: stop + 1] if stop >= 0 else description[:340] + "…"
+        else:
+            continue
+        result.append(
+            Source(
+                kind=kind,
+                provider=host,
+                published=when,
+                title=title,
+                extract=description,
+                url=release_url(a, host),
+                event=event,
+            )
+        )
+    result.sort(key=lambda r: r.published, reverse=True)
+    return [
+        r for k in ("earnings", "calendar", "news") for r in [x for x in result if x.kind == k][:1]
+    ]
+
+
+def issuer(host: str, cut: datetime) -> list[Source]:
+    day = cut.astimezone(NY).date()
+
+    def year(y: int) -> list[Source]:
+        base = "https://" + host + "/feed/PressRelease.svc/GetPressReleaseList"
+        url = (
+            base
+            + f"?year={y}&excludeSelection=1&LanguageId=1&pressReleaseDateFilter=3&categoryId=00000000-0000-0000-0000-000000000000&bodyType=1&pageSize=0&pageNumber=0&includePressReleaseDetails=true"
+        )
+        return parse_releases(get(url)["GetPressReleaseListResult"], host, cut)
+
+    rows = year(day.year)
+    if day.month <= 5 and not any(r.kind == "earnings" for r in rows):
+        rows.extend(s for s in year(day.year - 1) if s.kind not in {r.kind for r in rows})
+    return rows
+
+
+def filing(symbol: str, cut: datetime) -> list[Source]:
+    """Use the accepted accession, not later amendments in today's companyfacts file."""
+    tickers = get("https://www.sec.gov/files/company_tickers.json")
+    company = next(
+        (x for x in tickers.values() if str(x.get("ticker", "")).upper() == symbol), None
+    )
+    if not company:
+        return []
+    cik = int(company["cik_str"])
+    hist = get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")["filings"]["recent"]
+    for i, form in enumerate(hist["form"]):
+        if form not in ("10-K", "10-Q", "20-F"):
+            continue
+        when = datetime.fromisoformat(hist["acceptanceDateTime"][i])
+        if not when.tzinfo or when >= cut or (cut - when).days > 200:
+            continue
+        num = hist["accessionNumber"][i]
+        period = hist["reportDate"][i]
+        fields = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json")["facts"].get(
+            "us-gaap", {}
+        )
+        parts = []
+        for name, options, unit in (
+            (
+                "revenue",
+                [
+                    "RevenueFromContractWithCustomerExcludingAssessedTax",
+                    "Revenues",
+                    "SalesRevenueNet",
+                ],
+                "USD",
+            ),
+            ("net income", ["NetIncomeLoss", "ProfitLoss"], "USD"),
+            ("diluted EPS", ["EarningsPerShareDiluted"], "USD/shares"),
+        ):
+            matches = [
+                r
+                for k in options
+                for r in fields.get(k, {}).get("units", {}).get(unit, [])
+                if r.get("accn") == num and r.get("end") == period and r.get("start")
+            ]
+            if matches:
+                selected = max(matches, key=lambda r: r["start"])
+                parts.append(f"{name} {selected['val']} {unit} ({selected['start']} to {period})")
+        if not parts:
+            return []
+        link = f"https://www.sec.gov/Archives/edgar/data/{cik}/{num.replace('-', '')}/{hist['primaryDocument'][i]}"
+        return [
+            Source(
+                kind="earnings",
+                provider="SEC EDGAR",
+                published=when,
+                title=f"{symbol} · {form} · {period}",
+                extract=". ".join(parts),
+                url=link,
+            )
+        ]
+    return []
+
+
+def headlines(symbol: str, cut: datetime) -> list[Source]:
+    # RSS summaries are discovery only. Same-day entries without trustworthy times are excluded.
+    day = cut.astimezone(NY).date()
+    q = f'"{symbol}" stock after:{day - timedelta(days=12)} before:{day}'
+    url = "https://news.google.com/rss/search?" + urlencode(
+        {"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}
+    )
+    raw = fetch(url, 1_000_000)
+    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+        return []
+    result = []
+    for node in ET.fromstring(raw).findall("channel/item"):
+        title = plain(node.findtext("title") or "")[:210]
+        link = node.findtext("link") or ""
+        if urlsplit(link).netloc != "news.google.com" or not link.startswith("https://"):
+            continue
+        try:
+            when = parsedate_to_datetime(node.findtext("pubDate") or "")
+        except (ValueError, TypeError):
+            continue
+        if not when.tzinfo or not 1 <= (day - when.astimezone(NY).date()).days <= 12:
+            continue
+        if not re.search(r"\b" + re.escape(symbol) + r"\b", title) or re.search(
+            "should you|best stocks|target price|to buy|to sell|buy now|prediction|forecast|analyst rating",
+            title,
+            re.I,
+        ):
+            continue
+        result.append(
+            Source(
+                kind="news",
+                provider="Google News · " + (node.findtext("source") or "")[:50],
+                published=when,
+                title=title,
+                extract="Unverified headline only. Do not treat this as company disclosure.",
+                url=link,
+            )
+        )
+    return sorted(result, key=lambda r: r.published, reverse=True)[:2]
+
+
+def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = None) -> Evidence:
+    if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,13}", symbol) or cut.tzinfo is None:
+        raise ValueError("invalid scope")
+
+    def safe(name: str) -> list[Source]:
+        try:
+            if name == "market":
+                return market(symbol, cut, fill)
+            if name == "benchmark":
+                return market("SPY", cut, None)
+            if name == "issuer":
+                host = issuer_host(symbol)
+                return issuer(host, cut) if host else []
+            if name == "filing":
+                return filing(symbol, cut)
+            return headlines(symbol, cut)
+        except Exception as e:
+            logging.getLogger("yukiview").warning(
+                "Public source unavailable: %s (%s)", name, type(e).__name__
+            )
+            return []
+
+    kinds = ["market", "earnings", "news", "calendar"]
+    if symbol != "SPY":
+        kinds.append("benchmark")
+    sources = list(existing.sources) if existing else []
+
+    def needed(kind: str) -> bool:
+        return kind in kinds and not any(s.kind == kind for s in sources)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        price = pool.submit(safe, "market") if needed("market") else None
+        index = pool.submit(safe, "benchmark") if needed("benchmark") else None
+        if any(needed(k) for k in ("calendar", "earnings", "news")):
+            sources.extend(r for r in safe("issuer") if needed(r.kind))
+        tasks = []
+        if needed("earnings"):
+            tasks.append(pool.submit(safe, "filing"))
+        if needed("news"):
+            tasks.append(pool.submit(safe, "news"))
+        if price:
+            sources = price.result() + sources
+        sources.extend(s for task in tasks for s in task.result())
+        if index:
+            sources.extend(index.result())
+    sources = [s for s in sources if s.published < cut]
+    equity = next((s for s in sources if s.kind == "market"), None)
+    if equity:
+        sources = [s for s in sources if s.kind != "benchmark" or s.published == equity.published]
+    return Evidence(
+        sources=sources, flags=[k for k in kinds if needed(k)], checked=datetime.now(UTC)
+    )

@@ -406,7 +406,7 @@ export function App() {
   const p = list.find((x) => x.id === id);
   const manage = kind === "portfolios" || !kind;
   const sum = useRead<Schema["Overview"]>(
-    p ? base(p.id) + "/summary" : "",
+    p && page !== "review" ? base(p.id) + "/summary" : "",
     p?.id,
     rev,
   );
@@ -575,7 +575,9 @@ export function App() {
             <WorkspaceSearch
               key={p.id}
               id={p.id}
-              positions={sum.data?.positions || []}
+              positions={
+                page === "review" ? undefined : sum.data?.positions || []
+              }
               tabs={tabs}
             />
           )}

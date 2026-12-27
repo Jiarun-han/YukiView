@@ -1,0 +1,315 @@
+"""Synthetic fixtures only. No live market or model calls."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal as D
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.errors import Problem
+from app.models import Ledger
+from app.models.positions import Decision, Revision
+from app.services import decision_memo as dm
+from app.services import deepseek as ds
+from app.services import public_context as pc
+from app.services.history import scope
+
+AT = datetime(2025, 5, 20, 15, 0, tzinfo=UTC)
+
+
+def test_ir_filters_later_releases_and_unknown_same_day_times():
+    records = [
+        dict(PressReleaseDate=stamp, Headline=name, Body=desc)
+        for stamp, name, desc in [
+            (
+                "05/01/2025 08:00:00",
+                "Firm schedules call for Q1 results",
+                "Earnings on May 23, 2025 at eight.",
+            ),
+            ("05/20/2025 12:15:00", "Later news", "Never visible."),
+            ("05/20/2025 00:00:00", "Unknown time", "Not precise."),
+            ("05/20/2025 11:00:00", "Same instant", "Not visible."),
+            ("05/20/2025 09:00:00", "New product", "A launch."),
+            ("05/23/2025 08:00:00", "Firm reports results for Q1", "Future earnings."),
+            (
+                "02/15/2025 08:00:00",
+                "Firm reports fourth quarter results",
+                "Revenue increased 12 percent over the year.",
+            ),
+        ]
+    ]
+    sources = pc.parse_releases(records, "example.org", AT)
+    assert [s.kind for s in sources] == ["earnings", "calendar", "news"]
+    assert sources[1].event.isoformat() == "2025-05-23"
+    assert sources[2].title == "New product"
+    assert sources[0].title == "Firm reports fourth quarter results"
+
+
+def test_no_same_day_close_or_price_enters_preview(monkeypatch):
+    x = {
+        "meta": {"symbol": "TEST", "currency": "USD"},
+        "timestamp": [int((AT - timedelta(days=d)).timestamp()) for d in (4, 1, 0)],
+        "indicators": {"quote": [{"close": [25, 20, 800], "volume": [1, 2, 3]}]},
+    }
+    monkeypatch.setattr(pc, "get", lambda u: {"chart": {"result": [x]}})
+    bar = pc.market("TEST", AT, D(21))[0]
+    assert "-20.00%" in bar.extract and "+5.00%" in bar.extract and "800" not in bar.title
+    scene = dm.Scene(
+        symbol="TEST",
+        cut=AT,
+        price=D(21),
+        kind="add",
+        previous="buy",
+        recent_price="higher",
+        identity="private-key",
+        change_pct="+11.0%",
+    )
+    pack = pc.Evidence(sources=[bar], checked=AT)
+    preview = json.dumps(dm.preview(scene, pack))
+    assert "private-key" not in preview and "TEST" not in preview and '"price"' not in preview
+    bar.published = AT
+    with pytest.raises(Problem):
+        dm.preview(scene, pack)
+
+
+def test_filings_select_the_filing_known_at_time(monkeypatch):
+    def get(url):
+        if "tickers" in url:
+            return {"0": {"ticker": "TEST", "cik_str": 1}}
+        if "submissions" in url:
+            return {
+                "filings": {
+                    "recent": {
+                        "form": ["10-Q", "10-K"],
+                        "acceptanceDateTime": ["2025-05-21T09:00:00Z", "2025-02-20T09:00:00Z"],
+                        "reportDate": ["2025-03-31", "2024-12-31"],
+                        "accessionNumber": ["new", "old"],
+                        "primaryDocument": ["new.htm", "old.htm"],
+                    }
+                }
+            }
+        return {
+            "facts": {
+                "us-gaap": {
+                    "Revenues": {
+                        "units": {
+                            "USD": [
+                                {
+                                    "start": "2024-01-01",
+                                    "end": "2024-12-31",
+                                    "accn": key,
+                                    "val": val,
+                                }
+                                for key, val in [("new", 678), ("old", 345)]
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+
+    monkeypatch.setattr(pc, "get", get)
+    report = pc.filing("TEST", AT)[0]
+    assert (
+        "345" in report.extract and "678" not in report.extract and report.url.endswith("old.htm")
+    )
+
+
+def example_api(api):
+    pid = api.create()
+    with Session(api.engine) as db, db.begin():
+        ledger = db.scalar(select(Ledger).filter_by(portfolio_id=pid))
+        decision = Decision(
+            **scope(ledger), symbol="TEST", trade_date=AT.date(), side="BUY", grouping_key="test"
+        )
+        db.add(decision)
+        db.flush()
+        did = decision.id
+        db.add(
+            Revision(
+                **scope(ledger),
+                decision_id=did,
+                version=1,
+                data_version=1,
+                first_at=AT,
+                last_at=AT,
+                before_quantity=D(0),
+                after_quantity=D(7),
+                filled_quantity=D(7),
+                avg_price=D("73.44"),
+                sequence_uncertain=False,
+                interleaved=False,
+                signature="private",
+            )
+        )
+    return f"/api/v1/portfolios/{pid}/decisions/{did}/brief"
+
+
+def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch):
+    base = example_api(api)
+    requests = []
+
+    def collect(symbol, cut, price, existing):
+        requests.append("public")
+        return pc.Evidence(
+            checked=AT,
+            sources=[
+                pc.Source(
+                    kind="market",
+                    provider="source",
+                    published=AT - timedelta(days=1),
+                    title="Example",
+                    extract="Prior session moved higher.",
+                    url="https://example.org",
+                )
+            ],
+            flags=["news"],
+        )
+
+    def transport(secret, payload):
+        requests.append("model")
+        q = json.loads(payload)
+        assert q["thinking"] == {"type": "disabled"} and not q["stream"]
+        assert "73.44" not in str(q) and "TEST" not in str(q)
+        en = {
+            "verdict": "Defer the entry",
+            "strength": "The stock recovered some ground.",
+            "mistake": "Demand is unconfirmed.",
+            "why": "The previous bounce is not enough.",
+            "alternative": "Wait for confirmed demand.",
+            "lesson": "Recheck the thesis first.",
+        }
+        zh = {
+            "verdict": "暂缓入场",
+            "strength": "抓到了部分回升。",
+            "mistake": "需求还没有得到确认。",
+            "why": "这次反弹不足以证明需求已经恢复。",
+            "alternative": "等需求确认再评估。",
+            "lesson": "先验证核心假设。",
+        }
+        msg = {"content": json.dumps({"zh": zh, "en": en, "cited": [1]})}
+        return json.dumps({"choices": [{"finish_reason": "stop", "message": msg}]}).encode()
+
+    monkeypatch.setattr(pc, "collect", collect)
+    monkeypatch.setattr(ds, "transport", transport)
+    api.app.state.deepseek_key = uuid4().hex
+
+    def post(path, signature, approved=True):
+        return api.c.post(
+            base + "/" + path,
+            json={"signature": signature, "consent": approved},
+            headers={"Idempotency-Key": str(uuid4()), "Origin": "http://127.0.0.1:8100"},
+        )
+
+    a = api.c.get(base).json()["data"]
+    assert not requests
+    assert post("sources", a["signature"], False).status_code == 422
+    b = post("sources", a["signature"]).json()["data"]
+    assert post("analyze", a["signature"]).status_code == 409
+    assert requests == ["public"]
+    for _ in range(2):
+        r = post("analyze", b["signature"])
+        assert r.status_code == 200, r.text[:160]
+    assert api.c.get(base).json()["data"]["memo"]["en"]["verdict"] == "Defer the entry"
+    recent = api.c.get(base.split("/decisions/")[0] + "/trade-briefs").json()["data"]["items"]
+    assert recent[0]["zh"]["verdict"] == "暂缓入场"
+    assert recent[0]["en"]["mistake"] == "Demand is unconfirmed."
+    assert requests == ["public", "model"]
+    other = api.create("other")
+    assert (
+        api.c.get(
+            "/api/v1/portfolios/" + other + "/decisions/" + base.split("/")[-2] + "/brief"
+        ).status_code
+        == 404
+    )
+
+
+def test_same_session_benchmark_and_retry_do_not_replace_history(monkeypatch):
+    prior = pc.Source(
+        kind="market",
+        provider="provider",
+        title="Issuer",
+        extract="Report",
+        url="https://example.org",
+        published=AT - timedelta(days=1),
+    )
+    pack = pc.Evidence(sources=[prior], checked=AT)
+    calls = []
+
+    def index(symbol, cut, fill):
+        calls.append((symbol, fill))
+        return [prior.model_copy(update={"kind": "benchmark", "published": AT - timedelta(days=2)})]
+
+    monkeypatch.setattr(pc, "market", index)
+    monkeypatch.setattr(pc, "issuer_host", lambda s: None)
+    monkeypatch.setattr(pc, "filing", lambda *a: [])
+    monkeypatch.setattr(pc, "headlines", lambda *a: [])
+    result = pc.collect("TEST", AT, D(22), pack)
+    assert calls == [("SPY", None)]
+    assert result.sources == [prior] and "benchmark" in result.flags
+
+
+def test_missing_sections_and_duplicate_advice_rejected_without_retry(monkeypatch):
+    example = {
+        "verdict": "Wait until the next report.",
+        "why": "Demand is uncertain.",
+        "alternative": "Wait until the next report.",
+        "lesson": "Verify the result.",
+    }
+    body = {"zh": example, "en": example, "cited": [1]}
+    calls = []
+
+    def transport(secret, payload):
+        calls.append(1)
+        return json.dumps(
+            {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(body)}}]}
+        ).encode()
+
+    monkeypatch.setattr(ds, "transport", transport)
+    with pytest.raises(Problem, match="deepseek_invalid"):
+        dm.analyze(uuid4().hex, {"sources": [{"id": 1, "type": "market"}]}, AT)
+    assert len(calls) == 1
+
+
+def test_verified_price_paragraph_replaces_conflicting_model_claims():
+    from app.services.brief_checks import reasoning
+
+    market = pc.Source(
+        kind="market",
+        provider="test",
+        published=AT - timedelta(days=1),
+        title="Example",
+        url="https://example.org",
+        extract="Prior session -4.00%. Execution vs prior close +2.00%.",
+    )
+    index = market.model_copy(
+        update={"kind": "benchmark", "extract": "Broad US market (SPY). Prior session -0.75%."}
+    )
+    pack = pc.Evidence(sources=[market, index], checked=AT)
+    en, changed = reasoning(
+        "The price was above the prior close but below it. Margins fell.", pack, False
+    )
+    assert (
+        changed
+        and "2.00% above" in en
+        and "below" not in en
+        and "recovering only part" in en
+        and "Margins fell." in en
+    )
+    zh, changed = reasoning("高于前收但依然低于前收。利润率下降。", pack, True)
+    assert (
+        changed
+        and "低于" not in zh
+        and "高于前收 2.00%" in zh
+        and "弱于大盘" in zh
+        and "利润率下降" in zh
+    )
+    market.extract = "Prior session +4.00%. Execution vs prior close -5.00%."
+    en, _ = reasoning("Margins weakened.", pack, False)
+    assert "erasing" in en and "5.00% below" in en
+    market.extract = "Prior session -4.00%. Fill comparison omitted (large gap or split)."
+    zh, _ = reasoning("情绪回暖，需求未证实。", pack, True)
+    assert "前收" not in zh and "需求" in zh

@@ -8,7 +8,7 @@ import {
   type LucideIcon,
   ChartCandlestick,
 } from "lucide-react";
-import { route, type Summary } from "./api";
+import { base, route, useRead, type Summary } from "./api";
 
 export function WorkspaceSearch({
   id,
@@ -17,16 +17,22 @@ export function WorkspaceSearch({
 }: {
   id: string;
   tabs: readonly (readonly [string, string, LucideIcon])[];
-  positions: Summary["positions"];
+  positions?: Summary["positions"];
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [query, search] = useState("");
   const [active, select] = useState(0);
+  const [requested, requestPositions] = useState(false);
+  const loaded = useRead<Summary>(
+    requested && !positions ? base(id) + "/summary" : "",
+    id,
+  );
   const open = () => {
     if (document.querySelector("dialog[open]")) return;
     search("");
     select(0);
+    requestPositions(true);
     box.current?.showModal();
     field.current?.focus();
   };
@@ -48,7 +54,7 @@ export function WorkspaceSearch({
       Icon,
       label: localize("页面", "Page"),
     })),
-    ...positions.map(
+    ...(positions ?? loaded.data?.positions ?? []).map(
       ({ symbol, reconstructed_quantity, quality_status, blocked }) => ({
         page: "history?symbol=" + encodeURIComponent(symbol),
         title: symbol,
@@ -85,6 +91,7 @@ export function WorkspaceSearch({
       <dialog
         ref={box}
         className="quick"
+        onClose={() => requestPositions(false)}
         aria-label={localize("快速导航", "Quick navigation")}
         onClick={(e) => {
           if (e.target === box.current) box.current.close();

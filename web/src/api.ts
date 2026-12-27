@@ -85,13 +85,17 @@ export const messages: Record<string, string> = {
     "模型回复为空、语言不符或未通过引用检查。未显示新解读，可重新生成。",
     "The reply was empty or failed language or reference checks. No new analysis was shown. Try again.",
   ),
+  brief_changed: say(
+    "这笔交易或资料已经更新。请刷新后核对，不会自动扣费。",
+    "This trade or its sources changed. Refresh and review before generating again.",
+  ),
+  sources_unavailable: say(
+    "未找到成交前可核实的资料，模型没有运行。稍后可免费重试。",
+    "No sources were available before the trade. No model call was made. Retry for free.",
+  ),
   insufficient_evidence: say(
     "交易依据不足，暂时无法解读。",
     "Not enough verified evidence to analyze.",
-  ),
-  brief_changed: say(
-    "交易记录已更新，请刷新页面。",
-    "The ledger changed. Refresh first.",
   ),
   revolut_header: localize(
     "需要上面列出的八列英文 Revolut 股票报表，请核对导出类型。",
@@ -242,6 +246,16 @@ export async function request<T>(
     );
   if (!r.ok) {
     const e = result?.error;
+    if (
+      !opts &&
+      r.status === 404 &&
+      e?.code === "invalid_request" &&
+      /\/(?:trade-briefs|brief)$/.test(url)
+    ) {
+      throw new Error(
+        localize("复盘服务需要更新。", "The review service needs an update."),
+      );
+    }
     throw new Error(
       (messages[e?.code] ||
         pretty(e?.message || localize("请求失败", "Request failed"))) +

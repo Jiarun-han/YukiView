@@ -1,3 +1,4 @@
+import { DecisionBrief, LatestReviews, ReviewError } from "./DecisionBrief";
 import { useRef } from "react";
 import { displayCode } from "./language";
 import { say as localize } from "./language";
@@ -640,6 +641,8 @@ function localInput(s: string) {
     .slice(0, 16);
 }
 export function Assistant({ p, params }: Screen) {
+  const [stats, setStats] = useState(false);
+  const [browse, setBrowse] = useState<boolean | null>(null);
   const [symbol, setSymbol] = useState(params.get("symbol") || "");
   const [cursor, setCursor] = useState("");
   const did = params.get("decision");
@@ -648,8 +651,16 @@ export function Assistant({ p, params }: Screen) {
     /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
       ? date
       : "";
+  const recent = useRead<Schema["RecentMemos"]>(
+    did || day || params.get("symbol") ? "" : base(p.id) + "/trade-briefs",
+    p.id,
+    p.data_version,
+  );
+  const rows = recent.data?.items;
+  const showList =
+    browse ?? !!(day || params.get("symbol") || rows?.length === 0);
   const list = useRead<Schema["Page_Event_"]>(
-    did
+    did || !showList
       ? ""
       : base(p.id) +
           "/decisions" +
@@ -662,7 +673,7 @@ export function Assistant({ p, params }: Screen) {
     p.id,
   );
   const idx = useRead<Schema["ReviewIndex"]>(
-    did ? "" : base(p.id) + "/review-index" + query({ symbol, day }),
+    did || !stats ? "" : base(p.id) + "/review-index" + query({ symbol, day }),
     p.id,
     p.data_version,
   );
@@ -684,12 +695,167 @@ export function Assistant({ p, params }: Screen) {
           <h1>{localize("AI 复盘", "AI review")}</h1>
           <p>
             {localize(
-              "从一笔成交出发，拆解盈亏、对照过去的交易，再记录当时的判断。",
-              "Choose a fill to compare outcomes, replay a different decision and log your reasoning.",
+              "按下单时能看到的信息，判断这一笔值不值得做。",
+              "Assess a trade using only what was known at the time.",
             )}
           </p>
         </div>
-        <a className="primary" href={route(p.id, "coach")}>
+        <button
+          className="primary"
+          aria-expanded={showList}
+          onClick={() => {
+            setBrowse(!showList);
+            if (!showList)
+              requestAnimationFrame(() =>
+                document
+                  .querySelector(".review-list")
+                  ?.scrollIntoView({ block: "start" }),
+              );
+          }}
+        >
+          {showList
+            ? localize("收起成交列表", "Hide trades")
+            : localize("选择其他交易复盘", "Review another trade")}
+        </button>
+      </div>
+      {recent.error && (
+        <div className="rv-progress">
+          <ReviewError error={recent.error} />
+          <button onClick={recent.retry}>
+            {localize("重新读取复盘", "Retry")}
+          </button>
+        </div>
+      )}
+      {rows && rows.length > 0 && <LatestReviews p={p} rows={rows} />}
+      {!showList && !rows && !day && !params.get("symbol") && !recent.error && (
+        <Pending retry={recent.retry} />
+      )}
+      {showList && (
+        <>
+          <section className="card block review-list">
+            <div className="bar">
+              <h2>
+                {day || symbol
+                  ? localize("筛选的成交", "Filtered fills")
+                  : localize("全部成交", "All fills")}
+              </h2>
+              {day && (
+                <div className="review-date">
+                  <Clock3 />
+                  {asDate(day)}
+                  {localize(" · 美东", " · ET")}{" "}
+                  <a
+                    className="textlink"
+                    href={route(p.id, "review" + query({ symbol }))}
+                  >
+                    {localize("全部日期", "All dates")}
+                  </a>
+                </div>
+              )}
+              <input
+                aria-label={localize("按标的查找委托", "Find order by symbol")}
+                placeholder={localize("搜索股票代码", "Search ticker")}
+                value={symbol}
+                onChange={(e) => {
+                  setSymbol(e.target.value.toUpperCase());
+                  setCursor("");
+                }}
+              />
+            </div>
+            {!list.data ? (
+              <Pending error={list.error} retry={list.retry} />
+            ) : !list.data.items.length ? (
+              <Empty>
+                {localize("没有匹配的委托。", "No matching orders.")}
+              </Empty>
+            ) : (
+              list.data.items.map((x) => (
+                <div className="row review-order" key={x.id}>
+                  <SymbolTag symbol={x.symbol} />
+                  <div>
+                    <b className={x.side === "BUY" ? "green" : "red"}>
+                      {displayCode(x.side)}
+                    </b>{" "}
+                    {shares(x.filled_quantity)}{" "}
+                    <span>
+                      {localize("成交价 ", "at ")}
+                      {money(Number(x.avg_price))}
+                    </span>
+                  </div>
+                  <div className="execution-date">
+                    {asDate(x.first_at || x.trade_date, !!x.first_at)}
+                    {idx.data?.realized[x.id] != null ? (
+                      <small
+                        className={
+                          Number(idx.data.realized[x.id]) < 0
+                            ? "red"
+                            : Number(idx.data.realized[x.id]) > 0
+                              ? "green"
+                              : ""
+                        }
+                      >
+                        {localize("本笔", "This fill · ")}
+                        {idx.data.statement
+                          ? localize("净", "net ")
+                          : localize("毛", "gross ")}
+                        {localize("盈亏", "P&L")}{" "}
+                        {money(Number(idx.data.realized[x.id]))}
+                      </small>
+                    ) : (
+                      <small>
+                        {tradeName(x)} ·{" "}
+                        {x.side === "BUY"
+                          ? localize("买入不计盈亏", "No P&L on purchase")
+                          : idx.data
+                            ? localize("盈亏待核对", "P&L pending")
+                            : localize("查看单笔复盘", "View trade review")}
+                      </small>
+                    )}
+                  </div>
+                  <div className="position-delta">
+                    <small>
+                      {localize("成交前后股数", "Shares before / after")}
+                    </small>
+                    {shares(x.before_quantity)} → {shares(x.after_quantity)}
+                  </div>
+                  <a
+                    className="button"
+                    aria-label={localize("复盘委托", "Review order")}
+                    href={route(
+                      p.id,
+                      "review" + query({ decision: x.id, day, symbol }),
+                    )}
+                  >
+                    {localize("复盘这笔 ", "Review this trade ")}
+                    <ArrowUpRight />
+                  </a>
+                </div>
+              ))
+            )}
+          </section>
+          {cursor && (
+            <button onClick={() => setCursor("")}>
+              {localize("首页", "First page")}
+            </button>
+          )}
+          {list.data?.next_cursor && (
+            <button onClick={() => setCursor(list.data?.next_cursor || "")}>
+              {localize("下一页", "Next")}
+            </button>
+          )}
+        </>
+      )}
+      <div className="mb-tools">
+        <button
+          className="textlink mb-show"
+          aria-expanded={stats}
+          onClick={() => setStats(!stats)}
+        >
+          {stats
+            ? localize("收起统计与历史核对", "Hide account analysis")
+            : localize("查看账户统计与历史核对", "Show account analysis")}
+        </button>
+        <a className="textlink" href={route(p.id, "coach")}>
           <Sparkles />
           {localize(" 复盘交易习惯 ", " Review trading habits ")}
           <ArrowUpRight />
@@ -718,115 +884,6 @@ export function Assistant({ p, params }: Screen) {
             {localize("重新加载", "Reload")}
           </button>
         </div>
-      )}
-      <section className="card block review-list">
-        <div className="bar">
-          <h2>
-            {day || symbol
-              ? localize("筛选的成交", "Filtered fills")
-              : localize("全部成交", "All fills")}
-          </h2>
-          {day && (
-            <div className="review-date">
-              <Clock3 />
-              {asDate(day)}
-              {localize(" · 美东", " · ET")}{" "}
-              <a
-                className="textlink"
-                href={route(p.id, "review" + query({ symbol }))}
-              >
-                {localize("全部日期", "All dates")}
-              </a>
-            </div>
-          )}
-          <input
-            aria-label={localize("按标的查找委托", "Find order by symbol")}
-            placeholder={localize("搜索股票代码", "Search ticker")}
-            value={symbol}
-            onChange={(e) => {
-              setSymbol(e.target.value.toUpperCase());
-              setCursor("");
-            }}
-          />
-        </div>
-        {!list.data ? (
-          <Pending error={list.error} retry={list.retry} />
-        ) : !list.data.items.length ? (
-          <Empty>{localize("没有匹配的委托。", "No matching orders.")}</Empty>
-        ) : (
-          list.data.items.map((x) => (
-            <div className="row review-order" key={x.id}>
-              <SymbolTag symbol={x.symbol} />
-              <div>
-                <b className={x.side === "BUY" ? "green" : "red"}>
-                  {displayCode(x.side)}
-                </b>{" "}
-                {shares(x.filled_quantity)}{" "}
-                <span>
-                  {localize("成交价 ", "at ")}
-                  {money(Number(x.avg_price))}
-                </span>
-              </div>
-              <div className="execution-date">
-                {asDate(x.first_at || x.trade_date, !!x.first_at)}
-                {idx.data?.realized[x.id] != null ? (
-                  <small
-                    className={
-                      Number(idx.data.realized[x.id]) < 0
-                        ? "red"
-                        : Number(idx.data.realized[x.id]) > 0
-                          ? "green"
-                          : ""
-                    }
-                  >
-                    {localize("本笔", "This fill · ")}
-                    {idx.data.statement
-                      ? localize("净", "net ")
-                      : localize("毛", "gross ")}
-                    {localize("盈亏", "P&L")}{" "}
-                    {money(Number(idx.data.realized[x.id]))}
-                  </small>
-                ) : (
-                  <small>
-                    {tradeName(x)} ·{" "}
-                    {x.side === "BUY"
-                      ? localize("买入不计盈亏", "No P&L on purchase")
-                      : idx.data
-                        ? localize("盈亏待核对", "P&L pending")
-                        : localize("正在核对盈亏", "Checking P&L")}
-                  </small>
-                )}
-              </div>
-              <div className="position-delta">
-                <small>
-                  {localize("成交前后股数", "Shares before / after")}
-                </small>
-                {shares(x.before_quantity)} → {shares(x.after_quantity)}
-              </div>
-              <a
-                className="button"
-                aria-label={localize("复盘委托", "Review order")}
-                href={route(
-                  p.id,
-                  "review" + query({ decision: x.id, day, symbol }),
-                )}
-              >
-                {localize("复盘这笔 ", "Review this trade ")}
-                <ArrowUpRight />
-              </a>
-            </div>
-          ))
-        )}
-      </section>
-      {cursor && (
-        <button onClick={() => setCursor("")}>
-          {localize("首页", "First page")}
-        </button>
-      )}
-      {list.data?.next_cursor && (
-        <button onClick={() => setCursor(list.data?.next_cursor || "")}>
-          {localize("下一页", "Next")}
-        </button>
       )}
     </div>
   );
@@ -922,6 +979,8 @@ function Inspect({
   back: string;
   initialView: string;
 }) {
+  const [expanded, expand] = useState(Boolean(initial));
+  const [compare, setCompare] = useState(false);
   const draftRef = useRef<((text: string) => void) | null>(null);
   const [view, setView] = useState<"then" | "later">(
       initialView === "later" ? "later" : "then",
@@ -933,12 +992,12 @@ function Inspect({
     path = root + "/decisions/" + id;
   const order = useRead<Schema["EventDetail"]>(path, p.id);
   const packet = useRead<Schema["Packet"]>(
-    path + "/evidence?view=" + view,
+    expanded ? path + "/evidence?view=" + view : "",
     p.id,
     rev,
   );
   const runs = useRead<Schema["Page_RunOut_"]>(
-    path + "/review-runs?cursor=" + cursor,
+    expanded ? path + "/review-runs?cursor=" + cursor : "",
     p.id,
     rev,
   );
@@ -946,12 +1005,12 @@ function Inspect({
     runs.data?.items.find((x) => x.id === selected) ||
     runs.data?.items.find((x) => x.view === view);
   const run = useRead<Schema["RunOut"]>(
-    selected ? root + "/review-runs/" + selected : "",
+    expanded && selected ? root + "/review-runs/" + selected : "",
     p.id,
     rev,
   );
   const detail = useRead<Schema["AnalysisResult"]>(
-    path + "/analysis?view=" + view,
+    expanded ? path + "/analysis?view=" + view : "",
     p.id,
     p.data_version,
   );
@@ -1016,7 +1075,7 @@ function Inspect({
       <div className="heading">
         <div>
           <a className="textlink" href={back}>
-            {localize("← 返回成交列表", "← Back to trades")}
+            {localize("← 返回 AI 复盘", "← Back to AI review")}
           </a>
           <h1>
             {o.symbol} <span> / </span> {tradeName(o)}
@@ -1036,638 +1095,679 @@ function Inspect({
           {localize("查看成交明细", "View fill details")}
         </a>
       </div>
-      <section className="card rv-shell">
-        <div className="rv-controls">
-          {" "}
-          <div className="switcher">
-            {[
-              ["then", "At the trade"],
-              ["later", "In hindsight"],
-            ].map(([k, v]) => (
-              <button
-                key={k}
-                aria-pressed={view === k}
-                onClick={() => changeView(k)}
-                disabled={w.busy}
-              >
-                <span>
-                  {say(
-                    k === "then"
-                      ? localize("当时视角", "At the trade")
-                      : localize("事后回看", "In hindsight"),
-                    v,
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <small>
-          {view === "then"
-            ? say(
-                "只使用截至这笔成交时的记录。",
-                "Only records through this fill are used.",
-              )
-            : say(
-                "后来的结果单列，不用于推断当时的动机。",
-                "Later outcomes are shown separately.",
-              )}
-        </small>
-        {analysis && (
-          <Insights
-            p={p}
-            target={{ decision: id, view }}
-            onDraft={(s) => draftRef.current?.(s)}
-          />
-        )}
-        <ErrorNote error={w.error} />
-        {(run.error || runs.error || detail.error) && (
-          <div className="rv-recover" role="alert">
-            <div>{run.error || runs.error || detail.error}</div>
-            <button
-              onClick={() => {
-                run.retry();
-                runs.retry();
-                detail.retry();
-                count(0);
-              }}
-            >
-              {localize("重新读取复盘", "Reload review")}
-            </button>
-            {selected && (
-              <button onClick={() => changeView(view)}>
-                {localize("返回最新复盘", "Latest review")}
-              </button>
-            )}
-          </div>
-        )}
-        {selected && run.data && !r && (
-          <div className="rv-recover" role="alert">
-            {localize(
-              "这份复盘与当前成交或视角不匹配。",
-              "This review belongs to a different trade or view.",
-            )}
-            <button onClick={() => changeView(view)}>
-              {localize("查看当前成交", "Current trade")}
-            </button>
-          </div>
-        )}
-        {r?.status === "succeeded" &&
-          !r.stale &&
-          r.output?.focus &&
-          analysis && (
-            <div className="rv-complete" role="status">
-              <CheckCircle2 size={16} />{" "}
-              <span>
-                {localize("历史本地复盘 · ", "Past local analysis · ")}
-                {asDate(r.finished_at || r.created_at, true)} ET
-              </span>
-              <button
-                type="button"
-                className="textlink"
-                onClick={() =>
-                  document
-                    .getElementById("review-insight")
-                    ?.scrollIntoView({ block: "center" })
-                }
-              >
-                {localize("查看分析 ↓", "View analysis ↓")}
-              </button>
-            </div>
-          )}
-        {working && (
-          <div className="rv-progress" role="status">
-            {polls >= 45 ? (
-              <>
-                {localize("任务还没结束。", "Still running.")}
-                <button
-                  className="textlink"
-                  onClick={() => {
-                    count(0);
-                    bump((v) => v + 1);
-                  }}
-                >
-                  {localize("查看进度", "View progress")}
-                </button>
-              </>
-            ) : r.mode === "local" ? (
-              localize(
-                "正在对照成交和历史记录，完成后会在这里显示模型解读。",
-                "Comparing fills with history. Analysis will appear here.",
-              )
-            ) : (
-              localize("正在核对成交和笔记…", "Checking trades and notes…")
-            )}
-          </div>
-        )}
-        {r?.stale && r.output && (
-          <details className="rv-archive">
-            <summary>
-              {localize(
-                "笔记或账本有更新 · 查看之前的记录",
-                "Notes or ledger changed · Previous result",
-              )}
-            </summary>
-            <p>
-              {localize("这是 ", "Historical version from  ")}
-              {asDate(r.created_at, true)}
-              {localize(
-                " ET 的历史版本。需要纳入新增笔记时，请切换到事后回看并重新生成。",
-                "  ET. For new notes, switch to hindsight and regenerate.",
-              )}
-            </p>
-            {r.output.analysis && (
-              <p>
-                {localize(
-                  "当时记录的本轮已实现盈亏",
-                  "Realized in this cycle ",
-                )}{" "}
-                {money(Number(r.output.analysis.cycle_realized))}
-                {localize("，最高持股", ", peak holding ")}{" "}
-                {shares(r.output.analysis.peak)}
-                {localize(" 股。", "  shares.")}
-                {r.output.focus && r.output.analysis.angles[r.output.focus]}
-              </p>
-            )}
-            <p>
-              {localize(
-                "原始引用保留在下方的复盘依据中。",
-                "Original citations are kept below.",
-              )}
-            </p>
-          </details>
-        )}
-        {r?.status === "failed" && (
-          <p className="alert" role="alert">
-            {r.validation_status === "rejected"
-              ? localize(
-                  "模型的回答未通过证据核对，已隐藏。",
-                  "Reply hidden because the evidence check failed.",
-                )
-              : localize("上一次复盘没有完成。", "Previous check incomplete.")}
-            {analysis
-              ? localize(
-                  "下方仍可查看账本计算的结果。",
-                  "Calculated results are still available below.",
-                )
-              : ""}
-            {localize("可重新生成。", "You can retry.")}
-          </p>
-        )}
-        {analysis ? (
-          <TradeAnalysis
+      <DecisionBrief
+        key={id + p.data_version}
+        p={p}
+        id={id}
+        draft={(value) => {
+          draftRef.current?.(value);
+        }}
+      />
+      {!p.archived_at && (
+        <section className="card mb-journal">
+          <Journal
+            draftRef={draftRef}
+            key={o.id}
             p={p}
             o={o}
-            d={analysis}
-            run={r}
-            later={view === "later"}
-            reviewLater={() => changeView("later")}
+            onSave={() => bump((v) => v + 1)}
           />
-        ) : detail.data ? (
-          <p className="rv-progress">
-            {localize(
-              "这笔交易的完整成本或成交顺序还不能核实，暂不估算盈亏。可先查看成交明细和记录。",
-              "The cost or execution order is unverified. Check fills and notes before estimating P&L.",
-            )}
-          </p>
-        ) : detail.error ? null : (
-          <Pending retry={detail.retry} />
-        )}
-        <Journal
-          draftRef={draftRef}
-          key={o.id}
-          p={p}
-          o={o}
-          onSave={() => bump((v) => v + 1)}
-        />
-      </section>
-      <div className="study">
-        <div>
-          <section className="card block order-analysis">
-            <h2>
-              <BookOpen />
-              {localize(" 复盘依据与反馈", " Evidence and feedback")}
-            </h2>
-            {!p.archived_at && (
-              <button
-                className="primary generate"
-                disabled={
-                  working ||
-                  w.busy ||
-                  !detail.data ||
-                  !runs.data ||
-                  (!!selected && !r)
-                }
-                onClick={() =>
-                  w.send<Schema["Started"]>(
-                    path + "/review-runs",
-                    {
-                      view,
-                      mode: "fixed",
-                      prompt: "baseline",
-                      parent_run_id: r?.id || null,
-                    },
-                    (x) => {
-                      select(x.id);
-                      remember(view, x.id);
-                      more("");
-                      count(0);
-                      bump((v) => v + 1);
-                    },
-                  )
-                }
-              >
-                {working || w.busy
-                  ? say("核对中…", "Checking…")
-                  : say("核对证据", "Check evidence")}
-              </button>
-            )}
-            <p>
-              {say(
-                "此处单独核对本机证据引用，可向 TraceDance 报告问题。",
-                "Check local evidence citations separately and flag issues for TraceDance.",
-              )}
-            </p>
-            {r && (
-              <div className="answer">
-                <details key={"checks-" + r.id} open={!analysis}>
-                  <summary>
-                    {localize(
-                      "查看引用、缺失资料与核对记录",
-                      "Sources, missing records and checks",
+        </section>
+      )}
+      <details
+        className="mb-legacy"
+        open={expanded}
+        onToggle={(e) => expand(e.currentTarget.open)}
+      >
+        <summary>
+          {localize(
+            "成交明细、历史模拟与 TraceDance",
+            "Execution details, replays and TraceDance",
+          )}
+        </summary>
+        <section className="card rv-shell">
+          <div className="rv-controls">
+            {" "}
+            <div className="switcher">
+              {[
+                ["then", "At the trade"],
+                ["later", "In hindsight"],
+              ].map(([k, v]) => (
+                <button
+                  key={k}
+                  aria-pressed={view === k}
+                  onClick={() => changeView(k)}
+                  disabled={w.busy}
+                >
+                  <span>
+                    {say(
+                      k === "then"
+                        ? localize("当时视角", "At the trade")
+                        : localize("事后回看", "In hindsight"),
+                      v,
                     )}
-                  </summary>
-                  <small>
-                    {r.model_version}
-                    {r.mode === "local" ? " · " + versionLabel(r) : ""} ·{" "}
-                    {displayCode(r.status)}
-                    {localize(" · 账本版本", " · ledger v")}
-                    {r.data_version}
-                    {localize(" · 委托版本", " · order v")}
-                    {r.decision_version}
-                  </small>
-                  {r.stale && (
-                    <p className="alert">
-                      {localize(
-                        "历史回答 · 记录已更新。",
-                        "Historical answer · records have changed.",
-                      )}
-                    </p>
-                  )}
-                  {working && (
-                    <p>
-                      {localize(
-                        "正在核对已冻结的证据…",
-                        "Reviewing the frozen evidence…",
-                      )}
-                    </p>
-                  )}
-                  {r.status === "failed" && (
-                    <p className="alert">
-                      <AlertCircle />
-                      {localize(" 已隐藏回答 ·", " Answer withheld ·")}{" "}
-                      {r.error_code === "time"
-                        ? localize(
-                            "文档缺失或不在有效时间内",
-                            "Missing or out-of-window document",
-                          )
-                        : pretty(r.error_code)}
-                      {localize(
-                        "。请核对原始记录或重试。",
-                        ". Check the source records or retry.",
-                      )}
-                    </p>
-                  )}
-                  {r.output && (
-                    <>
-                      <div className="passed">
-                        <CheckCircle2 />
-                        {localize(" 证据核对通过", " Evidence checks passed")}
-                      </div>
-                      {r.output.facts.some((f) =>
-                        f.text.startsWith("Position immediately after"),
-                      ) && (
-                        <p>
-                          {localize(
-                            "成交后的股数看本笔订单。对账余额对应券商报表日期，两者可能不同。",
-                            "Shares after the order can differ from the broker balance on the reconciliation date.",
-                          )}
-                        </p>
-                      )}
-                      {(
-                        [
-                          "facts",
-                          "user_records",
-                          "unknowns",
-                          "questions",
-                        ] as const
-                      ).map((k, i) => (
-                        <section key={k}>
-                          <h3>
-                            {
-                              [
-                                localize("已核实的事实", "Verified facts"),
-                                localize("个人记录", "Your records"),
-                                localize("缺失的依据", "Evidence gaps"),
-                                localize("跟进", "Follow-up"),
-                              ][i]
-                            }
-                          </h3>
-                          {r.output?.[k].length ? (
-                            r.output[k].map((c, j) => (
-                              <p key={j}>
-                                {k === "facts" &&
-                                c.citation_ids.length === 1 &&
-                                r.citations.some(
-                                  (v) =>
-                                    v.id === c.citation_ids[0] &&
-                                    ["quality", "trade"].includes(v.kind),
-                                )
-                                  ? c.text.replace(
-                                      /: 1 shares\.$/,
-                                      ": 1 share.",
-                                    )
-                                  : c.text}{" "}
-                                {c.citation_ids.map((a) => {
-                                  const ref = r.citations.find(
-                                    (f) => f.id === a,
-                                  );
-                                  return (
-                                    ref && (
-                                      <button
-                                        key={a}
-                                        className="textlink cite"
-                                        title={ref.excerpt}
-                                        onClick={() => {
-                                          const el = document.getElementById(
-                                            "ref-" + a,
-                                          );
-                                          if (
-                                            el instanceof HTMLDetailsElement
-                                          ) {
-                                            el.open = true;
-                                            el.scrollIntoView({
-                                              block: "center",
-                                            });
-                                          }
-                                        }}
-                                      >
-                                        [{ref.label}]
-                                      </button>
-                                    )
-                                  );
-                                })}
-                              </p>
-                            ))
-                          ) : (
-                            <p>
-                              {localize(
-                                "没有相关记录。",
-                                "No supporting record.",
-                              )}
-                            </p>
-                          )}
-                        </section>
-                      ))}
-                      {r.citations.map((c) => (
-                        <details key={c.id} id={"ref-" + c.id}>
-                          <summary>
-                            {c.label} · {c.source_ref}
-                          </summary>
-                          <p>{c.excerpt}</p>
-                          <small>
-                            {asDate(c.available_at, c.precision === "second")}{" "}
-                            ET
-                          </small>
-                        </details>
-                      ))}
-                    </>
-                  )}
-                  <div className="trace">
-                    {localize("执行记录 · ", "Trace · ")}
-                    {r.trace.join(" → ")} → {r.validation_status}
-                  </div>
-                </details>
-                {(r.feedback_count > 0 ||
-                  r.validation_status === "rejected") && (
-                  <a
-                    className="textlink"
-                    href={route(p.id, "evaluations?run=" + r.id)}
-                  >
-                    {localize("在 TraceDance 中打开 ", "Open in TraceDance ")}
-                    <ArrowUpRight />
-                  </a>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <small>
+            {view === "then"
+              ? say(
+                  "只使用截至这笔成交时的记录。",
+                  "Only records through this fill are used.",
+                )
+              : say(
+                  "后来的结果单列，不用于推断当时的动机。",
+                  "Later outcomes are shown separately.",
                 )}
-                {source && r.output && (
-                  <a
-                    className="textlink"
-                    href={route(
-                      p.id,
-                      "evaluations?run=" + source.id + "&step=results",
-                    )}
-                  >
-                    {localize(
-                      "查看上一版的问题与 TraceDance 回归结果 ",
-                      "View the prior issue and TraceDance result ",
-                    )}
-                    <ArrowUpRight />
-                  </a>
-                )}
-                {r.output && !p.archived_at && (
-                  <Feedback
-                    key={r.id}
-                    run={r}
-                    refresh={() => bump((v) => v + 1)}
-                  />
-                )}
-              </div>
-            )}
-            <button
-              className="textlink"
-              onClick={() => {
-                bump((v) => v + 1);
-                count(0);
-              }}
+          </small>
+          {expanded && analysis && (
+            <details
+              className="mb-comparison"
+              open={compare}
+              onToggle={(e) => setCompare(e.currentTarget.open)}
             >
-              {localize("刷新状态", "Refresh status")}
-            </button>
-          </section>
-          <section className="card block">
-            <h2>{localize("过往复盘", "Past checks")}</h2>
-            {runs.data && !runs.data.items.length && (
-              <p>
+              <summary>
                 {localize(
-                  "这笔成交还没有保存的复盘。",
-                  "No saved evidence check for this fill.",
+                  "按历史成交对照与评测（未使用市场资料）",
+                  "Ledger comparison and evaluation without market sources",
                 )}
-              </p>
-            )}
-            {runs.data?.items.map((x) => (
+              </summary>
+              {compare && (
+                <Insights
+                  p={p}
+                  target={{ decision: id, view }}
+                  onDraft={(s) => draftRef.current?.(s)}
+                />
+              )}
+            </details>
+          )}
+          <ErrorNote error={w.error} />
+          {(run.error || runs.error || detail.error) && (
+            <div className="rv-recover" role="alert">
+              <div>{run.error || runs.error || detail.error}</div>
               <button
-                className="run"
-                aria-pressed={x.id === r?.id}
-                key={x.id}
                 onClick={() => {
-                  setView(x.view === "later" ? "later" : "then");
-                  w.clearError();
-                  remember(x.view, x.id);
-                  select(x.id);
-                  document
-                    .querySelector(".rv-shell")
-                    ?.scrollIntoView({ block: "start" });
+                  run.retry();
+                  runs.retry();
+                  detail.retry();
                   count(0);
                 }}
               >
-                <b>
-                  {x.mode === "fixed"
-                    ? localize("账本核算", "Ledger check")
-                    : localize("本地模型", "Local model")}{" "}
-                  · {x.mode === "local" && versionLabel(x) + " · "}
-                  {x.view === "then"
-                    ? localize("当时视角", "At the trade")
-                    : localize("事后回看", "In hindsight")}
-                </b>{" "}
-                {asDate(x.created_at, true)}
-                {localize(" 美东 ·", " ET ·")}{" "}
-                {x.status === "succeeded"
-                  ? localize("已完成", "Complete")
-                  : x.status === "failed"
-                    ? localize("未完成", "Incomplete")
-                    : x.status === "queued"
-                      ? localize("排队中", "Queued")
-                      : localize("生成中", "Running")}
+                {localize("重新读取复盘", "Reload review")}
               </button>
-            ))}
-            {cursor && (
-              <button onClick={() => more("")}>
-                {localize("最新", "Latest")}
-              </button>
-            )}
-            {runs.data?.next_cursor && (
-              <button onClick={() => more(runs.data?.next_cursor || "")}>
-                {localize("更早", "Earlier")}
-              </button>
-            )}
-          </section>
-        </div>
-        <div>
-          <section className="card block execution">
-            <div className="bar">
-              <SymbolTag symbol={o.symbol} />
-              <strong>
-                {displayCode(o.side)} · {shares(o.filled_quantity)}{" "}
-                {Number(o.filled_quantity) === 1
-                  ? localize("股", "share")
-                  : localize("股", "shares")}
-              </strong>
-            </div>
-            <div className="order-balance">
-              <span>
-                {localize("成交前", "Before")}
-                <b>{shares(o.before_quantity)}</b>
-              </span>
-              <span aria-hidden="true">→</span>
-              <span>
-                {localize("成交后", "After")}
-                <b>{shares(o.after_quantity)}</b>
-              </span>
-            </div>
-            {(o.sequence_uncertain || o.interleaved) && (
-              <p>
-                {o.interleaved
-                  ? localize(
-                      "其他委托也影响了余额。",
-                      "Other orders also affected the balance.",
-                    )
-                  : localize(
-                      "日内成交顺序不确定。",
-                      "Intraday order is uncertain.",
-                    )}
-              </p>
-            )}
-            <dl>
-              <dt>{localize("平均成交价", "Average fill")}</dt>
-              <dd>{money(Number(o.avg_price))}</dd>
-              <dt>{localize("成交笔数", "Fill count")}</dt>
-              <dd>{o.fills.length}</dd>
-              <dt>{localize("首次成交 · 美东", "First fill · ET")}</dt>
-              <dd>{asDate(o.first_at || o.trade_date, !!o.first_at)}</dd>
-            </dl>
-          </section>
-          <section className="card block">
-            <h2>
-              <BookOpen />
-              {localize(" 相关资料与笔记", " Related sources and notes")}
-            </h2>
-            <p>
-              {localize("资料截止于 ", "Through  ")}
-              {asDate(e?.cutoff, true)} ET
-            </p>
-            {!e ? (
-              <Pending error={packet.error} retry={packet.retry} />
-            ) : (
-              <>
-                {[...e.public_evidence, ...e.later_evidence].map((a) => (
-                  <div className="source" key={a.id}>
-                    <small>
-                      {e.later_evidence.includes(a)
-                        ? localize("之后", "Later")
-                        : localize("交易前", "Before trade")}{" "}
-                      · {asDate(a.published_at, a.precision === "second")}{" "}
-                      {a.late
-                        ? localize("· 事后收集", "· Collected later")
-                        : ""}
-                    </small>
-                    <b>
-                      {a.label} · v{a.version}
-                    </b>
-                    <p>{a.body}</p>
-                    <details>
-                      <summary>{localize("来源", "Source")}</summary>
-                      {a.source_ref}
-                      <small>{a.id}</small>
-                    </details>
-                  </div>
-                ))}
-                {e.user_records.map((n) => (
-                  <div className="source" key={n.id}>
-                    <small>
-                      {pretty(n.kind)} · {asDate(n.recorded_at, true)}
-                    </small>
-                    <p>{n.body}</p>
-                  </div>
-                ))}
-                {!e.user_records.length &&
-                  !e.public_evidence.length &&
-                  !e.later_evidence.length && (
-                    <p>
-                      {localize(
-                        "还没有与这笔成交相关的资料。",
-                        "No related records yet.",
-                      )}
-                    </p>
-                  )}
-                {[...new Set(e.exclusions)].map((x) => (
-                  <small key={x}>
-                    {localize("已排除 · ", "Excluded · ")}
-                    {x}
-                  </small>
-                ))}
-              </>
-            )}
-            <a
-              className="textlink"
-              href={route(
-                p.id,
-                "theses?symbol=" + o.symbol + "&decision=" + id,
+              {selected && (
+                <button onClick={() => changeView(view)}>
+                  {localize("返回最新复盘", "Latest review")}
+                </button>
               )}
-            >
-              {localize("补充资料或回忆 ", "Add a source or recollection ")}
-              <ArrowUpRight />
-            </a>
-          </section>
+            </div>
+          )}
+          {selected && run.data && !r && (
+            <div className="rv-recover" role="alert">
+              {localize(
+                "这份复盘与当前成交或视角不匹配。",
+                "This review belongs to a different trade or view.",
+              )}
+              <button onClick={() => changeView(view)}>
+                {localize("查看当前成交", "Current trade")}
+              </button>
+            </div>
+          )}
+          {r?.status === "succeeded" &&
+            !r.stale &&
+            r.output?.focus &&
+            analysis && (
+              <div className="rv-complete" role="status">
+                <CheckCircle2 size={16} />{" "}
+                <span>
+                  {localize("历史本地复盘 · ", "Past local analysis · ")}
+                  {asDate(r.finished_at || r.created_at, true)} ET
+                </span>
+                <button
+                  type="button"
+                  className="textlink"
+                  onClick={() =>
+                    document
+                      .getElementById("review-insight")
+                      ?.scrollIntoView({ block: "center" })
+                  }
+                >
+                  {localize("查看分析 ↓", "View analysis ↓")}
+                </button>
+              </div>
+            )}
+          {working && (
+            <div className="rv-progress" role="status">
+              {polls >= 45 ? (
+                <>
+                  {localize("任务还没结束。", "Still running.")}
+                  <button
+                    className="textlink"
+                    onClick={() => {
+                      count(0);
+                      bump((v) => v + 1);
+                    }}
+                  >
+                    {localize("查看进度", "View progress")}
+                  </button>
+                </>
+              ) : r.mode === "local" ? (
+                localize(
+                  "正在对照成交和历史记录，完成后会在这里显示模型解读。",
+                  "Comparing fills with history. Analysis will appear here.",
+                )
+              ) : (
+                localize("正在核对成交和笔记…", "Checking trades and notes…")
+              )}
+            </div>
+          )}
+          {r?.stale && r.output && (
+            <details className="rv-archive">
+              <summary>
+                {localize(
+                  "笔记或账本有更新 · 查看之前的记录",
+                  "Notes or ledger changed · Previous result",
+                )}
+              </summary>
+              <p>
+                {localize("这是 ", "Historical version from  ")}
+                {asDate(r.created_at, true)}
+                {localize(
+                  " ET 的历史版本。需要纳入新增笔记时，请切换到事后回看并重新生成。",
+                  "  ET. For new notes, switch to hindsight and regenerate.",
+                )}
+              </p>
+              {r.output.analysis && (
+                <p>
+                  {localize(
+                    "当时记录的本轮已实现盈亏",
+                    "Realized in this cycle ",
+                  )}{" "}
+                  {money(Number(r.output.analysis.cycle_realized))}
+                  {localize("，最高持股", ", peak holding ")}{" "}
+                  {shares(r.output.analysis.peak)}
+                  {localize(" 股。", "  shares.")}
+                  {r.output.focus && r.output.analysis.angles[r.output.focus]}
+                </p>
+              )}
+              <p>
+                {localize(
+                  "原始引用保留在下方的复盘依据中。",
+                  "Original citations are kept below.",
+                )}
+              </p>
+            </details>
+          )}
+          {r?.status === "failed" && (
+            <p className="alert" role="alert">
+              {r.validation_status === "rejected"
+                ? localize(
+                    "模型的回答未通过证据核对，已隐藏。",
+                    "Reply hidden because the evidence check failed.",
+                  )
+                : localize(
+                    "上一次复盘没有完成。",
+                    "Previous check incomplete.",
+                  )}
+              {analysis
+                ? localize(
+                    "下方仍可查看账本计算的结果。",
+                    "Calculated results are still available below.",
+                  )
+                : ""}
+              {localize("可重新生成。", "You can retry.")}
+            </p>
+          )}
+          {analysis ? (
+            <TradeAnalysis
+              p={p}
+              o={o}
+              d={analysis}
+              run={r}
+              later={view === "later"}
+              reviewLater={() => changeView("later")}
+            />
+          ) : detail.data ? (
+            <p className="rv-progress">
+              {localize(
+                "这笔交易的完整成本或成交顺序还不能核实，暂不估算盈亏。可先查看成交明细和记录。",
+                "The cost or execution order is unverified. Check fills and notes before estimating P&L.",
+              )}
+            </p>
+          ) : detail.error ? null : (
+            <Pending retry={detail.retry} />
+          )}
+        </section>
+        <div className="study">
+          <div>
+            <section className="card block order-analysis">
+              <h2>
+                <BookOpen />
+                {localize(" 复盘依据与反馈", " Evidence and feedback")}
+              </h2>
+              {!p.archived_at && (
+                <button
+                  className="primary generate"
+                  disabled={
+                    working ||
+                    w.busy ||
+                    !detail.data ||
+                    !runs.data ||
+                    (!!selected && !r)
+                  }
+                  onClick={() =>
+                    w.send<Schema["Started"]>(
+                      path + "/review-runs",
+                      {
+                        view,
+                        mode: "fixed",
+                        prompt: "baseline",
+                        parent_run_id: r?.id || null,
+                      },
+                      (x) => {
+                        select(x.id);
+                        remember(view, x.id);
+                        more("");
+                        count(0);
+                        bump((v) => v + 1);
+                      },
+                    )
+                  }
+                >
+                  {working || w.busy
+                    ? say("核对中…", "Checking…")
+                    : say("核对证据", "Check evidence")}
+                </button>
+              )}
+              <p>
+                {say(
+                  "此处单独核对本机证据引用，可向 TraceDance 报告问题。",
+                  "Check local evidence citations separately and flag issues for TraceDance.",
+                )}
+              </p>
+              {r && (
+                <div className="answer">
+                  <details key={"checks-" + r.id} open={!analysis}>
+                    <summary>
+                      {localize(
+                        "查看引用、缺失资料与核对记录",
+                        "Sources, missing records and checks",
+                      )}
+                    </summary>
+                    <small>
+                      {r.model_version}
+                      {r.mode === "local" ? " · " + versionLabel(r) : ""} ·{" "}
+                      {displayCode(r.status)}
+                      {localize(" · 账本版本", " · ledger v")}
+                      {r.data_version}
+                      {localize(" · 委托版本", " · order v")}
+                      {r.decision_version}
+                    </small>
+                    {r.stale && (
+                      <p className="alert">
+                        {localize(
+                          "历史回答 · 记录已更新。",
+                          "Historical answer · records have changed.",
+                        )}
+                      </p>
+                    )}
+                    {working && (
+                      <p>
+                        {localize(
+                          "正在核对已冻结的证据…",
+                          "Reviewing the frozen evidence…",
+                        )}
+                      </p>
+                    )}
+                    {r.status === "failed" && (
+                      <p className="alert">
+                        <AlertCircle />
+                        {localize(" 已隐藏回答 ·", " Answer withheld ·")}{" "}
+                        {r.error_code === "time"
+                          ? localize(
+                              "文档缺失或不在有效时间内",
+                              "Missing or out-of-window document",
+                            )
+                          : pretty(r.error_code)}
+                        {localize(
+                          "。请核对原始记录或重试。",
+                          ". Check the source records or retry.",
+                        )}
+                      </p>
+                    )}
+                    {r.output && (
+                      <>
+                        <div className="passed">
+                          <CheckCircle2 />
+                          {localize(" 证据核对通过", " Evidence checks passed")}
+                        </div>
+                        {r.output.facts.some((f) =>
+                          f.text.startsWith("Position immediately after"),
+                        ) && (
+                          <p>
+                            {localize(
+                              "成交后的股数看本笔订单。对账余额对应券商报表日期，两者可能不同。",
+                              "Shares after the order can differ from the broker balance on the reconciliation date.",
+                            )}
+                          </p>
+                        )}
+                        {(
+                          [
+                            "facts",
+                            "user_records",
+                            "unknowns",
+                            "questions",
+                          ] as const
+                        ).map((k, i) => (
+                          <section key={k}>
+                            <h3>
+                              {
+                                [
+                                  localize("已核实的事实", "Verified facts"),
+                                  localize("个人记录", "Your records"),
+                                  localize("缺失的依据", "Evidence gaps"),
+                                  localize("跟进", "Follow-up"),
+                                ][i]
+                              }
+                            </h3>
+                            {r.output?.[k].length ? (
+                              r.output[k].map((c, j) => (
+                                <p key={j}>
+                                  {k === "facts" &&
+                                  c.citation_ids.length === 1 &&
+                                  r.citations.some(
+                                    (v) =>
+                                      v.id === c.citation_ids[0] &&
+                                      ["quality", "trade"].includes(v.kind),
+                                  )
+                                    ? c.text.replace(
+                                        /: 1 shares\.$/,
+                                        ": 1 share.",
+                                      )
+                                    : c.text}{" "}
+                                  {c.citation_ids.map((a) => {
+                                    const ref = r.citations.find(
+                                      (f) => f.id === a,
+                                    );
+                                    return (
+                                      ref && (
+                                        <button
+                                          key={a}
+                                          className="textlink cite"
+                                          title={ref.excerpt}
+                                          onClick={() => {
+                                            const el = document.getElementById(
+                                              "ref-" + a,
+                                            );
+                                            if (
+                                              el instanceof HTMLDetailsElement
+                                            ) {
+                                              el.open = true;
+                                              el.scrollIntoView({
+                                                block: "center",
+                                              });
+                                            }
+                                          }}
+                                        >
+                                          [{ref.label}]
+                                        </button>
+                                      )
+                                    );
+                                  })}
+                                </p>
+                              ))
+                            ) : (
+                              <p>
+                                {localize(
+                                  "没有相关记录。",
+                                  "No supporting record.",
+                                )}
+                              </p>
+                            )}
+                          </section>
+                        ))}
+                        {r.citations.map((c) => (
+                          <details key={c.id} id={"ref-" + c.id}>
+                            <summary>
+                              {c.label} · {c.source_ref}
+                            </summary>
+                            <p>{c.excerpt}</p>
+                            <small>
+                              {asDate(c.available_at, c.precision === "second")}{" "}
+                              ET
+                            </small>
+                          </details>
+                        ))}
+                      </>
+                    )}
+                    <div className="trace">
+                      {localize("执行记录 · ", "Trace · ")}
+                      {r.trace.join(" → ")} → {r.validation_status}
+                    </div>
+                  </details>
+                  {(r.feedback_count > 0 ||
+                    r.validation_status === "rejected") && (
+                    <a
+                      className="textlink"
+                      href={route(p.id, "evaluations?run=" + r.id)}
+                    >
+                      {localize("在 TraceDance 中打开 ", "Open in TraceDance ")}
+                      <ArrowUpRight />
+                    </a>
+                  )}
+                  {source && r.output && (
+                    <a
+                      className="textlink"
+                      href={route(
+                        p.id,
+                        "evaluations?run=" + source.id + "&step=results",
+                      )}
+                    >
+                      {localize(
+                        "查看上一版的问题与 TraceDance 回归结果 ",
+                        "View the prior issue and TraceDance result ",
+                      )}
+                      <ArrowUpRight />
+                    </a>
+                  )}
+                  {r.output && !p.archived_at && (
+                    <Feedback
+                      key={r.id}
+                      run={r}
+                      refresh={() => bump((v) => v + 1)}
+                    />
+                  )}
+                </div>
+              )}
+              <button
+                className="textlink"
+                onClick={() => {
+                  bump((v) => v + 1);
+                  count(0);
+                }}
+              >
+                {localize("刷新状态", "Refresh status")}
+              </button>
+            </section>
+            <section className="card block">
+              <h2>{localize("过往复盘", "Past checks")}</h2>
+              {runs.data && !runs.data.items.length && (
+                <p>
+                  {localize(
+                    "这笔成交还没有保存的复盘。",
+                    "No saved evidence check for this fill.",
+                  )}
+                </p>
+              )}
+              {runs.data?.items.map((x) => (
+                <button
+                  className="run"
+                  aria-pressed={x.id === r?.id}
+                  key={x.id}
+                  onClick={() => {
+                    setView(x.view === "later" ? "later" : "then");
+                    w.clearError();
+                    remember(x.view, x.id);
+                    select(x.id);
+                    document
+                      .querySelector(".rv-shell")
+                      ?.scrollIntoView({ block: "start" });
+                    count(0);
+                  }}
+                >
+                  <b>
+                    {x.mode === "fixed"
+                      ? localize("账本核算", "Ledger check")
+                      : localize("本地模型", "Local model")}{" "}
+                    · {x.mode === "local" && versionLabel(x) + " · "}
+                    {x.view === "then"
+                      ? localize("当时视角", "At the trade")
+                      : localize("事后回看", "In hindsight")}
+                  </b>{" "}
+                  {asDate(x.created_at, true)}
+                  {localize(" 美东 ·", " ET ·")}{" "}
+                  {x.status === "succeeded"
+                    ? localize("已完成", "Complete")
+                    : x.status === "failed"
+                      ? localize("未完成", "Incomplete")
+                      : x.status === "queued"
+                        ? localize("排队中", "Queued")
+                        : localize("生成中", "Running")}
+                </button>
+              ))}
+              {cursor && (
+                <button onClick={() => more("")}>
+                  {localize("最新", "Latest")}
+                </button>
+              )}
+              {runs.data?.next_cursor && (
+                <button onClick={() => more(runs.data?.next_cursor || "")}>
+                  {localize("更早", "Earlier")}
+                </button>
+              )}
+            </section>
+          </div>
+          <div>
+            <section className="card block execution">
+              <div className="bar">
+                <SymbolTag symbol={o.symbol} />
+                <strong>
+                  {displayCode(o.side)} · {shares(o.filled_quantity)}{" "}
+                  {Number(o.filled_quantity) === 1
+                    ? localize("股", "share")
+                    : localize("股", "shares")}
+                </strong>
+              </div>
+              <div className="order-balance">
+                <span>
+                  {localize("成交前", "Before")}
+                  <b>{shares(o.before_quantity)}</b>
+                </span>
+                <span aria-hidden="true">→</span>
+                <span>
+                  {localize("成交后", "After")}
+                  <b>{shares(o.after_quantity)}</b>
+                </span>
+              </div>
+              {(o.sequence_uncertain || o.interleaved) && (
+                <p>
+                  {o.interleaved
+                    ? localize(
+                        "其他委托也影响了余额。",
+                        "Other orders also affected the balance.",
+                      )
+                    : localize(
+                        "日内成交顺序不确定。",
+                        "Intraday order is uncertain.",
+                      )}
+                </p>
+              )}
+              <dl>
+                <dt>{localize("平均成交价", "Average fill")}</dt>
+                <dd>{money(Number(o.avg_price))}</dd>
+                <dt>{localize("成交笔数", "Fill count")}</dt>
+                <dd>{o.fills.length}</dd>
+                <dt>{localize("首次成交 · 美东", "First fill · ET")}</dt>
+                <dd>{asDate(o.first_at || o.trade_date, !!o.first_at)}</dd>
+              </dl>
+            </section>
+            <section className="card block">
+              <h2>
+                <BookOpen />
+                {localize(" 相关资料与笔记", " Related sources and notes")}
+              </h2>
+              <p>
+                {localize("资料截止于 ", "Through  ")}
+                {asDate(e?.cutoff, true)} ET
+              </p>
+              {!e ? (
+                <Pending error={packet.error} retry={packet.retry} />
+              ) : (
+                <>
+                  {[...e.public_evidence, ...e.later_evidence].map((a) => (
+                    <div className="source" key={a.id}>
+                      <small>
+                        {e.later_evidence.includes(a)
+                          ? localize("之后", "Later")
+                          : localize("交易前", "Before trade")}{" "}
+                        · {asDate(a.published_at, a.precision === "second")}{" "}
+                        {a.late
+                          ? localize("· 事后收集", "· Collected later")
+                          : ""}
+                      </small>
+                      <b>
+                        {a.label} · v{a.version}
+                      </b>
+                      <p>{a.body}</p>
+                      <details>
+                        <summary>{localize("来源", "Source")}</summary>
+                        {a.source_ref}
+                        <small>{a.id}</small>
+                      </details>
+                    </div>
+                  ))}
+                  {e.user_records.map((n) => (
+                    <div className="source" key={n.id}>
+                      <small>
+                        {pretty(n.kind)} · {asDate(n.recorded_at, true)}
+                      </small>
+                      <p>{n.body}</p>
+                    </div>
+                  ))}
+                  {!e.user_records.length &&
+                    !e.public_evidence.length &&
+                    !e.later_evidence.length && (
+                      <p>
+                        {localize(
+                          "还没有与这笔成交相关的资料。",
+                          "No related records yet.",
+                        )}
+                      </p>
+                    )}
+                  {[...new Set(e.exclusions)].map((x) => (
+                    <small key={x}>
+                      {localize("已排除 · ", "Excluded · ")}
+                      {x}
+                    </small>
+                  ))}
+                </>
+              )}
+              <a
+                className="textlink"
+                href={route(
+                  p.id,
+                  "theses?symbol=" + o.symbol + "&decision=" + id,
+                )}
+              >
+                {localize("补充资料或回忆 ", "Add a source or recollection ")}
+                <ArrowUpRight />
+              </a>
+            </section>
+          </div>
         </div>
-      </div>
+      </details>
     </div>
   );
 }
