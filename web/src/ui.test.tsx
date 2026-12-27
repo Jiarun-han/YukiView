@@ -1,3 +1,4 @@
+import { positionGroup } from "./positionView";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { Badge } from "./ui";
@@ -47,4 +48,12 @@ describe("portfolio boundaries", () => {
     expect(asDate("2026-03-11T01:00:00Z")).toContain("Mar 10");
     expect(query({ symbol: "BRK.B", cursor: "" })).toBe("?symbol=BRK.B");
   });
+});
+
+it("never guesses whether a missing or unverified quantity is flat", () => {
+  for (const qty of ["", undefined, null, "NaN"])
+    expect(positionGroup(qty, true)).toBe("review");
+  expect(positionGroup("0", false)).toBe("review");
+  expect(positionGroup("0.00", true)).toBe("closed");
+  expect(positionGroup("0.001", true)).toBe("current");
 });

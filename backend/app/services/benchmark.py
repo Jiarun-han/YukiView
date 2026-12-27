@@ -11,7 +11,13 @@ from app.models import Ledger
 from app.models.agent import Run, Tool
 from app.models.bench import Candidate, Case, Suite
 from app.models.positions import Revision
-from app.services.assistant import PROMPT_C_REMOVE, Selection, nominate, selection_schema, validate
+from app.services.assistant import (
+    PROMPT_C_REMOVE,
+    nominate,
+    parse_selection,
+    selection_schema,
+    validate,
+)
 from app.services.history import scope
 from app.services.inference import MODEL, PARAMS, Data, complete
 from app.services.memory import own
@@ -168,7 +174,7 @@ def grade(c: Case, variant: str, mode: str) -> tuple[str, str, Data, Data]:
             bundle["system"] = bundle["system"].replace(PROMPT_C_REMOVE, "", 1)
         raw, usage = complete(bundle, selection_schema(bundle))
         try:
-            x = Selection.model_validate(raw)
+            x = parse_selection(bundle, raw)
         except ValueError:
             return "invalid", "format", raw, usage
         pos, docs, notes = [t["result"] for t in bundle["tools"]]

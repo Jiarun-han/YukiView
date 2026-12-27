@@ -24,6 +24,8 @@ import {
 } from "./api";
 import { SymbolTag, type Screen, ErrorNote, Empty, Pending, Panel } from "./ui";
 import "./review.css";
+import { tradeName } from "./positionView";
+import { Highlights, TradeAnalysis } from "./TradeAnalysis";
 export function Opportunities({ p, params }: Screen) {
   const [status, setStatus] = useState(params.get("status") || "pending"),
     [detail, show] = useState(params.get("item") || ""),
@@ -513,6 +515,11 @@ export function Assistant({ p, params }: Screen) {
           }),
     p.id,
   );
+  const idx = useRead<Schema["ReviewIndex"]>(
+    did ? "" : base(p.id) + "/review-index" + query({ symbol, day }),
+    p.id,
+    p.data_version,
+  );
   if (did)
     return (
       <Inspect
@@ -529,42 +536,26 @@ export function Assistant({ p, params }: Screen) {
       <div className="heading">
         <div>
           <h1>AI review</h1>
-          <p>
-            Choose an order to check what was known at the time of the trade.
-          </p>
+          <p>从一笔成交出发，拆解盈亏、对照过去的交易，再记录当时的判断。</p>
         </div>
         <a className="primary" href={route(p.id, "coach")}>
           <Sparkles /> 复盘交易习惯 <ArrowUpRight />
         </a>
       </div>
-      <section className="review-guide">
-        <div>
-          <Clock3 />
-          <div>
-            <b>At the trade</b>
-            <span>Check the evidence available before your first fill.</span>
-          </div>
+      {idx.data && (
+        <Highlights book={idx.data} pid={p.id} day={day} symbol={symbol} />
+      )}
+      {idx.error && (
+        <div className="rv-progress">
+          暂时未取到盈亏明细。
+          <button className="textlink" onClick={idx.retry}>
+            重新加载
+          </button>
         </div>
-        <div>
-          <BookOpen />
-          <div>
-            <b>In hindsight</b>
-            <span>Compare later disclosures with your original notes.</span>
-          </div>
-        </div>
-        <a href={route(p.id, "evaluations")}>
-          <Sparkles />
-          <div>
-            <b>
-              TraceDance <ArrowUpRight />
-            </b>
-            <span>Turn a flagged review into a regression test.</span>
-          </div>
-        </a>
-      </section>
+      )}
       <section className="card block review-list">
         <div className="bar">
-          <h2>Orders</h2>
+          <h2>{day || symbol ? "筛选的成交" : "全部成交"}</h2>
           {day && (
             <div className="review-date">
               <Clock3 />
@@ -579,7 +570,7 @@ export function Assistant({ p, params }: Screen) {
           )}
           <input
             aria-label="Find order by symbol"
-            placeholder="Search symbol"
+            placeholder="搜索股票代码"
             value={symbol}
             onChange={(e) => {
               setSymbol(e.target.value.toUpperCase());
@@ -602,20 +593,43 @@ export function Assistant({ p, params }: Screen) {
               </div>
               <div className="execution-date">
                 {asDate(x.first_at || x.trade_date, !!x.first_at)}
-                <small>{x.order_id || "Single execution"}</small>
+                {idx.data?.realized[x.id] != null ? (
+                  <small
+                    className={
+                      Number(idx.data.realized[x.id]) < 0
+                        ? "red"
+                        : Number(idx.data.realized[x.id]) > 0
+                          ? "green"
+                          : ""
+                    }
+                  >
+                    本笔{idx.data.statement ? "净" : "毛"}盈亏{" "}
+                    {money(Number(idx.data.realized[x.id]))}
+                  </small>
+                ) : (
+                  <small>
+                    {tradeName(x)} ·{" "}
+                    {x.side === "BUY"
+                      ? "买入不计盈亏"
+                      : idx.data
+                        ? "盈亏待核对"
+                        : "正在核对盈亏"}
+                  </small>
+                )}
               </div>
               <div className="position-delta">
-                <small>Position</small>
+                <small>成交前后股数</small>
                 {shares(x.before_quantity)} → {shares(x.after_quantity)}
               </div>
               <a
                 className="button"
+                aria-label="Review order"
                 href={route(
                   p.id,
                   "review" + query({ decision: x.id, day, symbol }),
                 )}
               >
-                Review order <ArrowUpRight />
+                复盘这笔 <ArrowUpRight />
               </a>
             </div>
           ))
@@ -669,29 +683,43 @@ function Inspect({
     p.id,
     rev,
   );
-  const r = selected ? run.data : current;
+  const detail = useRead<Schema["AnalysisResult"]>(
+    path + "/analysis?view=" + view,
+    p.id,
+    p.data_version,
+  );
+  const selectedRun = selected ? run.data : current;
+  const r =
+    selectedRun?.decision_id === id && selectedRun.view === view
+      ? selectedRun
+      : undefined;
+  const saved = !r?.stale ? r?.output?.analysis : null;
+  const analysis = saved?.sales ? saved : (detail.data?.analysis ?? saved);
+  const changeView = (v: string) => {
+    setMode("");
+    setView(v);
+    select("");
+    count(0);
+    more("");
+  };
   const versionLabel = (record: Schema["RunOut"]) =>
-    record.prompt_version === "review-v2-ledger"
-      ? "日常复盘"
-      : record.prompt_version === "review-v1-no-examples"
-        ? "C"
-        : "A";
-  const mode =
-    override ||
-    (r?.mode === "local"
-      ? r.status === "failed" || r.prompt_version === "review-v2-ledger"
-        ? "daily"
-        : r.prompt_version === "review-v1-no-examples"
-          ? "local_c"
-          : "local"
-      : r?.mode === "fixed"
-        ? "fixed"
-        : "fixed");
-  const source = runs.data?.items.find(
+    record.prompt_version === "review-v3-debrief"
+      ? "交易分析"
+      : record.prompt_version === "review-v2-ledger"
+        ? "日常复盘"
+        : record.prompt_version === "review-v1-no-examples"
+          ? "C"
+          : "A";
+  const mode = override || (detail.data?.local_enabled ? "daily" : "fixed");
+  const problems = runs.data?.items.filter(
     (x) =>
-      x.id === r?.parent_run_id &&
+      x.view === view &&
+      x.id !== r?.id &&
       (x.validation_status === "rejected" || x.feedback_count > 0),
   );
+  const source =
+    problems?.find((x) => x.id === r?.parent_run_id) ||
+    problems?.find((x) => r && x.created_at < r.created_at);
   const w = useWrite(p.id);
   const working = r?.status === "queued" || r?.status === "running";
   const [polls, count] = useState(0);
@@ -711,221 +739,323 @@ function Inspect({
       <div className="heading">
         <div>
           <a className="textlink" href={back}>
-            ← Back to orders
+            ← 返回成交列表
           </a>
           <h1>
-            {o.symbol} <span> / </span> Order review
+            {o.symbol} <span> / </span> {tradeName(o)}复盘
           </h1>
           <p>
             {o.side} {o.filled_quantity}{" "}
             {Number(o.filled_quantity) === 1 ? "share" : "shares"} at $
             {o.avg_price} · {asDate(o.first_at || o.trade_date, !!o.first_at)}{" "}
-            ET · Revision {o.version}
+            ET
           </p>
         </div>
         <a className="button" href={route(p.id, "history?decision=" + id)}>
-          View executions
+          查看成交明细
         </a>
       </div>
-      <div className="study">
-        <div>
-          <section className="card block order-analysis">
-            <div className="bar">
-              <h2>
-                <Sparkles /> AI review
-              </h2>
-              <select
-                aria-label="Provider"
-                value={mode}
-                onChange={(e) => setMode(e.target.value)}
+      <section className="card rv-shell">
+        <div className="rv-controls">
+          {" "}
+          <div className="switcher">
+            {[
+              ["then", "At the trade"],
+              ["later", "In hindsight"],
+            ].map(([k, v]) => (
+              <button
+                key={k}
+                aria-pressed={view === k}
+                onClick={() => changeView(k)}
+                disabled={w.busy}
               >
-                <option value="daily">日常复盘 · 账本 + Qwen3</option>
+                <span>{k === "then" ? "当时视角" : "事后回看"}</span>
+                <span className="rv-en" lang="en">
+                  {v}
+                </span>
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Provider"
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+            disabled={working || w.busy || !detail.data}
+          >
+            {detail.data?.local_enabled && (
+              <option value="daily">AI 复盘 · 本地 Qwen3</option>
+            )}
+            <option value="fixed">账本核算 · 不调用 AI</option>
+            {detail.data?.local_enabled && (
+              <optgroup label="仅用于测试证据引用">
                 <option value="local">实验 A · 原始提示</option>
                 <option value="local_c">实验 C · 无编号示例</option>
-                <option value="fixed">Rule-based</option>
-              </select>
-            </div>
-            {mode === "daily" && (
-              <p>
-                股数由账本核对，模型从可用资料和备选问题中选择。A 和 C
-                用于测试原始回答。
-              </p>
+              </optgroup>
             )}
-            <div className="switcher">
-              {[
-                ["then", "At the trade"],
-                ["later", "In hindsight"],
-              ].map(([k, v]) => (
-                <button
-                  key={k}
-                  aria-pressed={view === k}
-                  onClick={() => {
-                    setMode("");
-                    setView(k);
-                    select("");
-                    count(0);
-                    more("");
-                  }}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            <p>
-              {view === "then"
-                ? "Only information published before the first execution can explain the context."
-                : "Includes later releases and recollections, kept separate from original intent."}
-            </p>
-            {!p.archived_at && (
-              <button
-                className="primary generate"
-                disabled={working || w.busy}
-                onClick={() =>
-                  w.send<Schema["Started"]>(
-                    path + "/review-runs",
-                    {
-                      view,
-                      mode: mode === "fixed" ? "fixed" : "local",
-                      prompt:
-                        mode === "daily"
-                          ? "ledger"
-                          : mode === "local_c"
-                            ? "no_examples"
-                            : "baseline",
-                      parent_run_id: r?.id || null,
-                    },
-                    (x) => {
-                      select(x.id);
-                      more("");
-                      count(0);
-                      bump((v) => v + 1);
-                    },
-                  )
-                }
-              >
-                <Sparkles />
-                {working
+          </select>
+          {!p.archived_at && (
+            <button
+              className="primary generate"
+              disabled={
+                working ||
+                w.busy ||
+                !detail.data ||
+                !runs.data ||
+                (!!selected && !run.data)
+              }
+              aria-label={
+                working
                   ? "Reviewing…"
                   : r
                     ? "Generate again"
-                    : "Generate review"}
+                    : "Generate review"
+              }
+              onClick={() =>
+                w.send<Schema["Started"]>(
+                  path + "/review-runs",
+                  {
+                    view,
+                    mode: mode === "fixed" ? "fixed" : "local",
+                    prompt:
+                      mode === "daily"
+                        ? "ledger"
+                        : mode === "local_c"
+                          ? "no_examples"
+                          : "baseline",
+                    parent_run_id: r?.id || null,
+                  },
+                  (x) => {
+                    select(x.id);
+                    more("");
+                    count(0);
+                    bump((v) => v + 1);
+                  },
+                )
+              }
+            >
+              <Sparkles />
+              {working || w.busy
+                ? "正在复盘…"
+                : mode === "fixed"
+                  ? "生成账本复盘"
+                  : mode === "daily"
+                    ? r?.output?.focus
+                      ? "重新生成 AI 复盘"
+                      : "生成 AI 复盘"
+                    : "运行实验"}
+            </button>
+          )}
+        </div>
+        <small>
+          {view === "then"
+            ? "盈亏算到这笔成交为止。模型选出值得回看的行为，金额和历史对照由账本计算。"
+            : "后来的清仓结果和补写的笔记单独标明，不用它们解释当时的动机。"}
+        </small>
+        {detail.data && !detail.data.local_enabled && (
+          <small>本地模型未启用。仍可查看交易盈亏和同类交易对照。</small>
+        )}
+        <ErrorNote error={w.error || run.error || runs.error || ""} />
+        {r?.status === "succeeded" &&
+          !r.stale &&
+          r.output?.focus &&
+          analysis && (
+            <div className="rv-complete" role="status">
+              <CheckCircle2 size={16} />{" "}
+              <span>
+                AI 复盘已生成 · {asDate(r.finished_at || r.created_at, true)} ET
+              </span>
+              <button
+                type="button"
+                className="textlink"
+                onClick={() =>
+                  document
+                    .getElementById("review-insight")
+                    ?.scrollIntoView({ block: "center" })
+                }
+              >
+                查看分析 ↓
               </button>
+            </div>
+          )}
+        {working && (
+          <div className="rv-progress" role="status">
+            {polls >= 45 ? (
+              <>
+                任务还没结束。
+                <button
+                  className="textlink"
+                  onClick={() => {
+                    count(0);
+                    bump((v) => v + 1);
+                  }}
+                >
+                  查看进度
+                </button>
+              </>
+            ) : r.mode === "local" ? (
+              "正在对照成交和历史记录，完成后会在这里显示模型解读。"
+            ) : (
+              "正在核对成交和笔记…"
             )}
-            <ErrorNote error={w.error || run.error || runs.error || ""} />
+          </div>
+        )}
+        {r?.status === "failed" && (
+          <p className="alert" role="alert">
+            {r.validation_status === "rejected"
+              ? "模型的回答未通过证据核对，已隐藏。"
+              : "上一次复盘没有完成。"}
+            {analysis ? "下方仍可查看账本计算的结果。" : ""}可重新生成。
+          </p>
+        )}
+        {analysis ? (
+          <TradeAnalysis
+            p={p}
+            o={o}
+            d={analysis}
+            run={r}
+            later={view === "later"}
+            reviewLater={() => changeView("later")}
+          />
+        ) : detail.data ? (
+          <p className="rv-progress">
+            这笔交易的完整成本或成交顺序还不能核实，暂不估算盈亏。可先查看成交明细和记录。
+          </p>
+        ) : (
+          <Pending error={detail.error} retry={detail.retry} />
+        )}
+      </section>
+      <div className="study">
+        <div>
+          <section className="card block order-analysis">
+            <h2>
+              <BookOpen /> 复盘依据与反馈
+            </h2>
+            {!r && <p>生成复盘后，可在这里检查引用和报告问题。</p>}
             {r && (
               <div className="answer">
-                <small>
-                  {r.model_version}
-                  {r.mode === "local" ? " · " + versionLabel(r) : ""} ·{" "}
-                  {r.status} · ledger v{r.data_version} · order v
-                  {r.decision_version}
-                </small>
-                {r.stale && (
-                  <p className="alert">
-                    Historical answer · records have changed.
-                  </p>
-                )}
-                {working && <p>Reviewing the frozen evidence…</p>}
-                {r.status === "failed" && (
-                  <p className="alert">
-                    <AlertCircle /> Answer withheld ·{" "}
-                    {r.error_code === "time"
-                      ? "Missing or out-of-window document"
-                      : pretty(r.error_code)}
-                    . Check the source records or retry.
-                  </p>
-                )}
-                {r.output && (
-                  <>
-                    <div className="passed">
-                      <CheckCircle2 /> Evidence checks passed
-                    </div>
-                    {r.output.facts.some((f) =>
-                      f.text.startsWith("Position immediately after"),
-                    ) && (
-                      <p>
-                        成交后的股数看本笔订单。对账余额对应券商报表日期，两者可能不同。
-                      </p>
-                    )}
-                    {(
-                      [
-                        "facts",
-                        "user_records",
-                        "unknowns",
-                        "questions",
-                      ] as const
-                    ).map((k, i) => (
-                      <section key={k}>
-                        <h3>
-                          {
-                            [
-                              "Verified facts",
-                              "Your records",
-                              "Evidence gaps",
-                              "Follow-up",
-                            ][i]
-                          }
-                        </h3>
-                        {r.output?.[k].length ? (
-                          r.output[k].map((c, j) => (
-                            <p key={j}>
-                              {k === "facts" &&
-                              c.citation_ids.length === 1 &&
-                              r.citations.some(
-                                (v) =>
-                                  v.id === c.citation_ids[0] &&
-                                  ["quality", "trade"].includes(v.kind),
-                              )
-                                ? c.text.replace(/: 1 shares\.$/, ": 1 share.")
-                                : c.text}{" "}
-                              {c.citation_ids.map((a) => {
-                                const ref = r.citations.find((f) => f.id === a);
-                                return (
-                                  ref && (
-                                    <button
-                                      key={a}
-                                      className="textlink cite"
-                                      title={ref.excerpt}
-                                      onClick={() => {
-                                        const el = document.getElementById(
-                                          "ref-" + a,
-                                        );
-                                        if (el instanceof HTMLDetailsElement) {
-                                          el.open = true;
-                                          el.scrollIntoView({
-                                            block: "center",
-                                          });
-                                        }
-                                      }}
-                                    >
-                                      [{ref.label}]
-                                    </button>
-                                  )
-                                );
-                              })}
-                            </p>
-                          ))
-                        ) : (
-                          <p>No supporting record.</p>
-                        )}
-                      </section>
-                    ))}
-                    {r.citations.map((c) => (
-                      <details key={c.id} id={"ref-" + c.id}>
-                        <summary>
-                          {c.label} · {c.source_ref}
-                        </summary>
-                        <p>{c.excerpt}</p>
-                        <small>
-                          {asDate(c.available_at, c.precision === "second")} ET
-                        </small>
-                      </details>
-                    ))}
-                  </>
-                )}
-                <div className="trace">
-                  Trace · {r.trace.join(" → ")} → {r.validation_status}
-                </div>
+                <details key={"checks-" + r.id} open={!analysis}>
+                  <summary>查看引用、缺失资料与核对记录</summary>
+                  <small>
+                    {r.model_version}
+                    {r.mode === "local" ? " · " + versionLabel(r) : ""} ·{" "}
+                    {r.status} · ledger v{r.data_version} · order v
+                    {r.decision_version}
+                  </small>
+                  {r.stale && (
+                    <p className="alert">
+                      Historical answer · records have changed.
+                    </p>
+                  )}
+                  {working && <p>Reviewing the frozen evidence…</p>}
+                  {r.status === "failed" && (
+                    <p className="alert">
+                      <AlertCircle /> Answer withheld ·{" "}
+                      {r.error_code === "time"
+                        ? "Missing or out-of-window document"
+                        : pretty(r.error_code)}
+                      . Check the source records or retry.
+                    </p>
+                  )}
+                  {r.output && (
+                    <>
+                      <div className="passed">
+                        <CheckCircle2 /> Evidence checks passed
+                      </div>
+                      {r.output.facts.some((f) =>
+                        f.text.startsWith("Position immediately after"),
+                      ) && (
+                        <p>
+                          成交后的股数看本笔订单。对账余额对应券商报表日期，两者可能不同。
+                        </p>
+                      )}
+                      {(
+                        [
+                          "facts",
+                          "user_records",
+                          "unknowns",
+                          "questions",
+                        ] as const
+                      ).map((k, i) => (
+                        <section key={k}>
+                          <h3>
+                            {
+                              [
+                                "Verified facts",
+                                "Your records",
+                                "Evidence gaps",
+                                "Follow-up",
+                              ][i]
+                            }
+                          </h3>
+                          {r.output?.[k].length ? (
+                            r.output[k].map((c, j) => (
+                              <p key={j}>
+                                {k === "facts" &&
+                                c.citation_ids.length === 1 &&
+                                r.citations.some(
+                                  (v) =>
+                                    v.id === c.citation_ids[0] &&
+                                    ["quality", "trade"].includes(v.kind),
+                                )
+                                  ? c.text.replace(
+                                      /: 1 shares\.$/,
+                                      ": 1 share.",
+                                    )
+                                  : c.text}{" "}
+                                {c.citation_ids.map((a) => {
+                                  const ref = r.citations.find(
+                                    (f) => f.id === a,
+                                  );
+                                  return (
+                                    ref && (
+                                      <button
+                                        key={a}
+                                        className="textlink cite"
+                                        title={ref.excerpt}
+                                        onClick={() => {
+                                          const el = document.getElementById(
+                                            "ref-" + a,
+                                          );
+                                          if (
+                                            el instanceof HTMLDetailsElement
+                                          ) {
+                                            el.open = true;
+                                            el.scrollIntoView({
+                                              block: "center",
+                                            });
+                                          }
+                                        }}
+                                      >
+                                        [{ref.label}]
+                                      </button>
+                                    )
+                                  );
+                                })}
+                              </p>
+                            ))
+                          ) : (
+                            <p>No supporting record.</p>
+                          )}
+                        </section>
+                      ))}
+                      {r.citations.map((c) => (
+                        <details key={c.id} id={"ref-" + c.id}>
+                          <summary>
+                            {c.label} · {c.source_ref}
+                          </summary>
+                          <p>{c.excerpt}</p>
+                          <small>
+                            {asDate(c.available_at, c.precision === "second")}{" "}
+                            ET
+                          </small>
+                        </details>
+                      ))}
+                    </>
+                  )}
+                  <div className="trace">
+                    Trace · {r.trace.join(" → ")} → {r.validation_status}
+                  </div>
+                </details>
                 {(r.feedback_count > 0 ||
                   r.validation_status === "rejected") && (
                   <a
@@ -962,14 +1092,16 @@ function Inspect({
                 count(0);
               }}
             >
-              Refresh status
+              刷新状态
             </button>
           </section>
           <section className="card block">
-            <h2>Review history</h2>
+            <h2>过往复盘</h2>
+            {!runs.data?.items.length && <p>这笔成交还没有保存的复盘。</p>}
             {runs.data?.items.map((x) => (
               <button
                 className="run"
+                aria-pressed={x.id === r?.id}
                 key={x.id}
                 onClick={() => {
                   setMode("");
@@ -979,11 +1111,18 @@ function Inspect({
                 }}
               >
                 <b>
-                  {x.mode === "fixed" ? "Rules" : "Local"} ·{" "}
+                  {x.mode === "fixed" ? "账本核算" : "本地模型"} ·{" "}
                   {x.mode === "local" && versionLabel(x) + " · "}
-                  {x.view === "then" ? "At trade" : "Hindsight"}
+                  {x.view === "then" ? "当时视角" : "事后回看"}
                 </b>{" "}
-                {asDate(x.created_at, true)} · {x.status}
+                {asDate(x.created_at, true)} ET ·{" "}
+                {x.status === "succeeded"
+                  ? "已完成"
+                  : x.status === "failed"
+                    ? "未完成"
+                    : x.status === "queued"
+                      ? "排队中"
+                      : "生成中"}
               </button>
             ))}
             {cursor && <button onClick={() => more("")}>Latest</button>}
@@ -1005,11 +1144,11 @@ function Inspect({
             </div>
             <div className="order-balance">
               <span>
-                Position before<b>{shares(o.before_quantity)}</b>
+                成交前<b>{shares(o.before_quantity)}</b>
               </span>
               <span aria-hidden="true">→</span>
               <span>
-                Position after<b>{shares(o.after_quantity)}</b>
+                成交后<b>{shares(o.after_quantity)}</b>
               </span>
             </div>
             {(o.sequence_uncertain || o.interleaved) && (
@@ -1020,19 +1159,19 @@ function Inspect({
               </p>
             )}
             <dl>
-              <dt>Average price</dt>
+              <dt>平均成交价</dt>
               <dd>{money(Number(o.avg_price))}</dd>
-              <dt>Executions</dt>
+              <dt>成交笔数</dt>
               <dd>{o.fills.length}</dd>
-              <dt>First fill · ET</dt>
+              <dt>首次成交 · 美东</dt>
               <dd>{asDate(o.first_at || o.trade_date, !!o.first_at)}</dd>
             </dl>
           </section>
           <section className="card block">
             <h2>
-              <BookOpen /> Research file
+              <BookOpen /> 相关资料与笔记
             </h2>
-            <p>Reconstructed · {asDate(e?.cutoff, true)} ET</p>
+            <p>资料截止于 {asDate(e?.cutoff, true)} ET</p>
             {!e ? (
               <Pending error={packet.error} retry={packet.retry} />
             ) : (
@@ -1065,7 +1204,9 @@ function Inspect({
                 ))}
                 {!e.user_records.length &&
                   !e.public_evidence.length &&
-                  !e.later_evidence.length && <p>No research linked yet.</p>}
+                  !e.later_evidence.length && (
+                    <p>还没有与这笔成交相关的资料。</p>
+                  )}
                 {[...new Set(e.exclusions)].map((x) => (
                   <small key={x}>Excluded · {x}</small>
                 ))}
@@ -1078,7 +1219,7 @@ function Inspect({
                 "theses?symbol=" + o.symbol + "&decision=" + id,
               )}
             >
-              Add research or recollection <ArrowUpRight />
+              补充资料或回忆 <ArrowUpRight />
             </a>
           </section>
         </div>
@@ -1097,7 +1238,9 @@ function Feedback({
   const [sent, set] = useState(false);
   return (
     <details>
-      <summary>Flag a problem · {run.feedback_count}</summary>
+      <summary>
+        复盘有误？反馈问题 · Flag a problem · {run.feedback_count}
+      </summary>
       {sent ? (
         <p>Feedback saved for local review.</p>
       ) : (

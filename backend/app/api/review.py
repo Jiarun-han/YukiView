@@ -14,7 +14,9 @@ from app.models.positions import Cycle, Decision
 from app.repositories.ledger import page, resolve
 from app.schemas import Page, Response
 from app.schemas import review as s
+from app.services import debrief
 from app.services.assistant import freeze, nominate
+from app.services.habits import study
 from app.services.history import scope
 from app.services.memory import attach, doc, notes, order, own, packet, save_note, schedule, stamp
 from app.services.transactions import mutable, respond, write
@@ -286,6 +288,37 @@ def review(req: Request, db: Db, portfolio_id: UUID, id: UUID) -> Response[s.Rev
 def document(req: Request, db: Db, portfolio_id: UUID, id: UUID) -> Response[s.Document]:
     p, ledger = access(req, db, portfolio_id)
     return respond(req, doc(own(db, ledger, Evidence, id)), p)
+
+
+@router.get("/{portfolio_id}/review-index", operation_id="R52")
+def review_index(
+    req: Request,
+    db: Db,
+    portfolio_id: UUID,
+    symbol: s.Symbol | None = None,
+    day: date | None = None,
+) -> Response[s.ReviewIndex]:
+    p, ledger = access(req, db, portfolio_id)
+    book = study(db, p, ledger, req.app.state.clock())
+    return respond(
+        req, debrief.review_index(book, req.app.state.settings.ai_mode == "local", symbol, day), p
+    )
+
+
+@router.get("/{portfolio_id}/decisions/{id}/analysis", operation_id="R53")
+def order_analysis(
+    req: Request, db: Db, portfolio_id: UUID, id: UUID, view: s.View = "then"
+) -> Response[s.AnalysisResult]:
+    p, ledger = access(req, db, portfolio_id)
+    d, r = order(db, ledger, id)
+    study_result = debrief.analyze(db, p, ledger, d, r, req.app.state.clock(), view == "later")
+    return respond(
+        req,
+        s.AnalysisResult(
+            analysis=study_result, local_enabled=req.app.state.settings.ai_mode == "local"
+        ),
+        p,
+    )
 
 
 @router.post("/{portfolio_id}/decisions/{id}/review-runs", operation_id="R29", status_code=202)

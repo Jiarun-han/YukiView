@@ -162,7 +162,80 @@ class Claim(BaseModel):
     value: str | None = None
 
 
+class ReviewPick(BaseModel):
+    symbol: str
+    decision: UUID
+    exit: datetime
+    net: str
+    buys: int
+    minutes: int
+
+
+class ReviewIndex(BaseModel):
+    statement: bool
+    realized: dict[str, str]
+    picks: list[ReviewPick]
+    closed: int
+    local_enabled: bool
+
+
+class SaleResult(BaseModel):
+    decision: UUID
+    at: datetime
+    proceeds: str
+    realized: str
+
+
+class OrderAnalysis(BaseModel):
+    statement: bool
+    cycle: UUID
+    entry: datetime
+    price: str
+    last: datetime
+    buys: int
+    peak: str
+    multiple: str
+    lower: bool
+    minutes: int
+    buy_total: str
+    sale_total: str
+    basis: str
+    cash: str
+    realized: str | None
+    gross: str | None
+    gap: str | None
+    rate: str | None
+    cycle_realized: str
+    closed: bool
+    hindsight_net: str | None
+    hindsight_exit: datetime | None
+    previous_net: str | None
+    previous_exit: datetime | None
+    previous_id: UUID | None
+    similar: str | None
+    count: int
+    losses: int
+    similar_net: str | None
+    median: str | None
+    angles: dict[str, str]
+    sales: list[SaleResult] | None = None
+    lower_count: int | None = None
+    previous_price: str | None = None
+    earlier_realized: str | None = None
+    cycle_gross: str | None = None
+    cycle_gap: str | None = None
+
+
+class AnalysisResult(BaseModel):
+    analysis: OrderAnalysis | None
+    local_enabled: bool
+
+
 class ReviewText(BaseModel):
+    analysis: OrderAnalysis | None = None
+    focus: str | None = None
+    reflection: str | None = None
+    reading: str | None = None
     facts: list[Claim]
     user_records: list[Claim]
     unknowns: list[Claim]

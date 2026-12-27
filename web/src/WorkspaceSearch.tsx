@@ -1,3 +1,4 @@
+import { positionGroup } from "./positionView";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -46,12 +47,19 @@ export function WorkspaceSearch({
       Icon,
       label: "Page",
     })),
-    ...positions.map(({ symbol }) => ({
-      page: "history?symbol=" + encodeURIComponent(symbol),
-      title: symbol,
-      Icon: ChartCandlestick,
-      label: "Trade history",
-    })),
+    ...positions.map(
+      ({ symbol, reconstructed_quantity, quality_status, blocked }) => ({
+        page: "history?symbol=" + encodeURIComponent(symbol),
+        title: symbol,
+        Icon: ChartCandlestick,
+        label: { current: "当前持仓", closed: "历史清仓", review: "待核对" }[
+          positionGroup(
+            reconstructed_quantity,
+            !blocked && quality_status === "verified",
+          )
+        ],
+      }),
+    ),
   ].filter((x) => x.title.toLowerCase().includes(q));
   const navigate = (i: number) => {
     if (!items[i]) return;

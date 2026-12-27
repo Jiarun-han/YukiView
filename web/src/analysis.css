@@ -1,0 +1,497 @@
+.rv-picks,
+.rv-shell {
+  margin-bottom: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.rv-title,
+.rv-controls,
+.rv-track,
+.rv-heading,
+.rv-heading b,
+.rv-guide h3,
+.rv-journal summary,
+.rv-question,
+.rv-bars > div,
+.rv-guide .textlink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rv-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.rv-picks > .rv-title {
+  gap: 4px 16px;
+  margin: 6px 0 12px;
+}
+.rv-picks > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+  gap: 14px;
+}
+.research .rv-pick.card {
+  display: block;
+  color: var(--nav);
+  margin: 0;
+  padding: 16px 18px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.research .rv-pick:hover {
+  border-color: var(--blue);
+  box-shadow: 0 6px 14px #415ad510;
+}
+.rv-pick strong {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.rv-pick .rv-title:nth-child(2) {
+  font-size: 13px;
+  color: var(--body);
+  margin: 13px 0 3px;
+}
+.rv-pick .rv-title svg {
+  color: var(--blue);
+}
+.research .rv-shell {
+  padding: 21px 24px;
+  color: var(--nav);
+}
+.research .rv-controls {
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.research .rv-controls .switcher {
+  margin: 0 auto 0 0;
+  gap: 3px;
+}
+.research .rv-controls .switcher button {
+  flex: auto;
+  min-width: 113px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.research .rv-controls .generate,
+.research .rv-controls select {
+  width: auto;
+  margin: 0;
+  height: 42px;
+}
+.research .rv-controls select {
+  font-size: 13px;
+}
+.research .rv-progress,
+.research .rv-later,
+.rv-saved {
+  background: var(--accent);
+  border-radius: 10px;
+  padding: 12px 15px;
+  font-size: 14px;
+  margin: 13px 0;
+  color: var(--body);
+}
+.rv-shell .rv-heading {
+  margin: 18px 0;
+  padding: 19px 0;
+  border-block: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 0.8fr 0.8fr;
+  gap: 12px;
+}
+.rv-heading > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+}
+.rv-heading b {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+}
+.rv-heading h2 {
+  font-size: clamp(23px, 2.1vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  margin: 7px 0 0;
+  gap: 8px;
+}
+.rv-heading h2 span,
+.rv-track span {
+  font-size: 13px;
+  letter-spacing: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.research .rv-analysis small,
+.research .rv-shell > small {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.rv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 2vw, 32px);
+}
+.rv-main {
+  padding: 8px 0;
+}
+.research .rv-grid h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--nav);
+}
+.research .rv-grid p,
+.research .rv-journal p {
+  font-size: 14px;
+  line-height: 1.85;
+  margin: 8px 0;
+  color: var(--body);
+}
+.rv-guide {
+  background: linear-gradient(120deg, var(--accent), var(--subtle));
+  border: 1px solid color-mix(in srgb, var(--blue) 13%, var(--surface));
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+.rv-guide h3 svg {
+  color: var(--blue);
+}
+.rv-guide .textlink,
+.rv-main .textlink {
+  width: fit-content;
+  font-size: 13px;
+  gap: 3px;
+  margin: 7px 0 0;
+  line-height: 1.6;
+}
+.rv-guide .rv-title + p {
+  margin-bottom: 0;
+}
+.rv-peers {
+  border-top: 1px solid color-mix(in srgb, var(--blue) 12%, transparent);
+  padding-top: 13px;
+  margin: 14px 0;
+  font-size: 13px;
+}
+.rv-guide .rv-peers p {
+  margin: 4px 0;
+}
+.rv-question {
+  align-items: flex-start;
+  line-height: 1.7;
+  background: var(--surface);
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.rv-question b {
+  color: var(--blue);
+  white-space: nowrap;
+}
+.rv-track {
+  gap: 15px;
+  justify-content: space-between;
+  padding: 15px 16px;
+  margin: 17px 0 10px;
+  background: var(--subtle);
+  border-radius: 12px;
+}
+.rv-track svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.rv-track b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.rv-bars {
+  padding: 4px 0;
+}
+.rv-bars > div {
+  margin: 10px 0;
+  font-size: 13px;
+  color: var(--body);
+}
+.rv-bars > div > span {
+  width: 80px;
+}
+.rv-bars > div > div {
+  flex: 1;
+  background: var(--subtle);
+  height: 9px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.rv-bars b {
+  min-width: 85px;
+  text-align: right;
+}
+.rv-bars i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: currentColor;
+}
+.rv-bars > div:first-child i {
+  opacity: 0.55;
+}
+.research .rv-journal {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.rv-journal summary {
+  width: fit-content;
+  font-weight: 600;
+  min-height: 28px;
+  font-size: 14px;
+}
+.rv-journal textarea {
+  margin: 5px 0 10px;
+  background: var(--subtle);
+  color: var(--nav);
+}
+.rv-foot {
+  display: block;
+  margin: 10px 0 0;
+}
+.research .run[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.research .review-order small.red {
+  color: var(--red);
+}
+.research .review-order small.green {
+  color: var(--green);
+}
+@media (max-width: 1120px) {
+  .rv-shell .rv-heading {
+    grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  }
+  .rv-heading > div + div {
+    padding-left: 10px;
+  }
+  .rv-track {
+    gap: 8px;
+    padding: 11px;
+  }
+  .rv-track b {
+    font-size: 14px;
+  }
+  .rv-guide {
+    padding: 14px;
+  }
+  .rv-question {
+    display: block;
+  }
+  .rv-question b {
+    display: block;
+  }
+}
+@media (max-width: 925px) {
+  .rv-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .rv-shell .rv-heading {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .rv-heading > div:nth-child(3) {
+    padding: 0;
+    border: 0;
+  }
+  .rv-heading b {
+    font-size: 18px;
+  }
+  .research .rv-controls .switcher {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 650px) {
+  .research .rv-shell {
+    padding: 15px;
+  }
+  .research .rv-controls {
+    gap: 8px;
+  }
+  .research .rv-controls .generate,
+  .research .rv-controls select {
+    flex: auto;
+    font-size: 13px;
+    padding: 5px 8px;
+    max-width: 100%;
+  }
+  .rv-shell .rv-heading {
+    margin: 13px 0;
+    gap: 14px 6px;
+    padding: 14px 0;
+    align-items: start;
+  }
+  .rv-heading h2 {
+    font-size: 19px;
+  }
+  .rv-heading h2 span {
+    padding: 3px;
+  }
+  .research .rv-controls .switcher button {
+    min-width: 0;
+    padding: 6px;
+  }
+  .research .rv-pick.card {
+    padding: 12px 14px;
+  }
+  .rv-picks > div:last-child {
+    gap: 8px;
+  }
+  .rv-pick strong {
+    font-size: 19px;
+  }
+  .rv-pick .rv-title:nth-child(2) {
+    margin: 5px 0 0;
+  }
+  .rv-heading b {
+    font-size: 16px;
+  }
+  .research .rv-analysis small {
+    font-size: 11.5px;
+  }
+  .rv-track svg {
+    width: 13px;
+  }
+  .rv-bars > div {
+    gap: 4px;
+  }
+  .rv-bars > div > span {
+    width: 70px;
+  }
+  .rv-bars b {
+    min-width: 70px;
+  }
+}
+
+.rv-exits {
+  border-top: 1px solid var(--border);
+  padding-top: 17px;
+  margin-top: 17px;
+}
+.rv-worst,
+.rv-sale {
+  display: grid;
+  align-items: center;
+  font-size: 13px;
+  gap: 8px;
+  grid-template-columns: 1fr auto;
+  color: var(--body);
+}
+.rv-worst {
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--subtle);
+}
+.rv-worst a.textlink {
+  margin: 0;
+  color: var(--red);
+}
+.rv-sale {
+  padding: 9px 5px;
+  border-bottom: 1px solid var(--border);
+  grid-template-columns: 1.55fr 1fr 1fr;
+}
+.rv-sale > * + * {
+  text-align: right;
+}
+.rv-sale[aria-current],
+a.rv-sale:hover {
+  background: var(--accent);
+}
+.rv-sale > span {
+  color: var(--blue);
+}
+.research .rv-guide .rv-meaning {
+  margin: 10px 0 0;
+  font-weight: 550;
+  color: var(--nav);
+}
+.research .rv-track span {
+  font-size: 11.5px;
+}
+.rv-guide .rv-reason {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.7;
+  margin-top: 10px;
+}
+.research .rv-guide .textlink {
+  display: inline-flex;
+}
+.rv-exits details summary {
+  padding: 2px 0;
+}
+.rv-shell .rv-controls .switcher button {
+  font-weight: 550;
+}
+@media (max-width: 650px) {
+  .rv-sale,
+  .rv-worst {
+    font-size: 12px;
+  }
+  .rv-worst {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .rv-heading > div:last-child b {
+    flex-wrap: wrap;
+  }
+  .rv-track > div {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.rv-en {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.rv-controls .switcher button {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  justify-content: center;
+}
+@media (max-width: 650px) {
+  .rv-en {
+    display: none;
+  }
+}
+.rv-complete {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: var(--green);
+  font-weight: 550;
+  font-size: 12px;
+  padding-top: 10px;
+}
+.rv-complete .textlink {
+  font-size: 12px;
+  margin-left: 4px;
+  padding: 2px;
+}
+.rv-guide {
+  scroll-margin-top: 82px;
+}
+.rv-shell .rv-heading h2 {
+  flex-wrap: wrap;
+}

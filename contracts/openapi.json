@@ -45,6 +45,30 @@
         "title": "Activity",
         "type": "object"
       },
+      "AnalysisResult": {
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "local_enabled": {
+            "title": "Local Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis",
+          "local_enabled"
+        ],
+        "title": "AnalysisResult",
+        "type": "object"
+      },
       "Ask": {
         "additionalProperties": false,
         "properties": {
@@ -2779,6 +2803,331 @@
         "title": "Notes",
         "type": "object"
       },
+      "OrderAnalysis": {
+        "properties": {
+          "angles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Angles",
+            "type": "object"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "buy_total": {
+            "title": "Buy Total",
+            "type": "string"
+          },
+          "buys": {
+            "title": "Buys",
+            "type": "integer"
+          },
+          "cash": {
+            "title": "Cash",
+            "type": "string"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "cycle": {
+            "format": "uuid",
+            "title": "Cycle",
+            "type": "string"
+          },
+          "cycle_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Gap"
+          },
+          "cycle_gross": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Gross"
+          },
+          "cycle_realized": {
+            "title": "Cycle Realized",
+            "type": "string"
+          },
+          "earlier_realized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Realized"
+          },
+          "entry": {
+            "format": "date-time",
+            "title": "Entry",
+            "type": "string"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
+          "gross": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross"
+          },
+          "hindsight_exit": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hindsight Exit"
+          },
+          "hindsight_net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hindsight Net"
+          },
+          "last": {
+            "format": "date-time",
+            "title": "Last",
+            "type": "string"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "boolean"
+          },
+          "lower_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Count"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "multiple": {
+            "title": "Multiple",
+            "type": "string"
+          },
+          "peak": {
+            "title": "Peak",
+            "type": "string"
+          },
+          "previous_exit": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Exit"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "previous_net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Net"
+          },
+          "previous_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Price"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "realized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized"
+          },
+          "sale_total": {
+            "title": "Sale Total",
+            "type": "string"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SaleResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sales"
+          },
+          "similar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar"
+          },
+          "similar_net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar Net"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "statement",
+          "cycle",
+          "entry",
+          "price",
+          "last",
+          "buys",
+          "peak",
+          "multiple",
+          "lower",
+          "minutes",
+          "buy_total",
+          "sale_total",
+          "basis",
+          "cash",
+          "realized",
+          "gross",
+          "gap",
+          "rate",
+          "cycle_realized",
+          "closed",
+          "hindsight_net",
+          "hindsight_exit",
+          "previous_net",
+          "previous_exit",
+          "previous_id",
+          "similar",
+          "count",
+          "losses",
+          "similar_net",
+          "median",
+          "angles"
+        ],
+        "title": "OrderAnalysis",
+        "type": "object"
+      },
       "Overview": {
         "properties": {
           "activity": {
@@ -3972,6 +4321,22 @@
         "title": "ResponseNote",
         "type": "object"
       },
+      "Response_AnalysisResult_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalysisResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[AnalysisResult]",
+        "type": "object"
+      },
       "Response_BatchOut_": {
         "properties": {
           "data": {
@@ -4548,6 +4913,22 @@
         "title": "Response[ReviewDetail]",
         "type": "object"
       },
+      "Response_ReviewIndex_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReviewIndex"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[ReviewIndex]",
+        "type": "object"
+      },
       "Response_Review_": {
         "properties": {
           "data": {
@@ -4863,8 +5244,97 @@
         "title": "ReviewDetail",
         "type": "object"
       },
+      "ReviewIndex": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "local_enabled": {
+            "title": "Local Enabled",
+            "type": "boolean"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewPick"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "realized": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Realized",
+            "type": "object"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "statement",
+          "realized",
+          "picks",
+          "closed",
+          "local_enabled"
+        ],
+        "title": "ReviewIndex",
+        "type": "object"
+      },
+      "ReviewPick": {
+        "properties": {
+          "buys": {
+            "title": "Buys",
+            "type": "integer"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "exit": {
+            "format": "date-time",
+            "title": "Exit",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "decision",
+          "exit",
+          "net",
+          "buys",
+          "minutes"
+        ],
+        "title": "ReviewPick",
+        "type": "object"
+      },
       "ReviewText": {
         "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "facts": {
             "items": {
               "$ref": "#/components/schemas/Claim"
@@ -4872,12 +5342,45 @@
             "title": "Facts",
             "type": "array"
           },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/Claim"
             },
             "title": "Questions",
             "type": "array"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "reflection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflection"
           },
           "unknowns": {
             "items": {
@@ -5322,6 +5825,36 @@
           "feedback_count"
         ],
         "title": "RunOut",
+        "type": "object"
+      },
+      "SaleResult": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "proceeds": {
+            "title": "Proceeds",
+            "type": "string"
+          },
+          "realized": {
+            "title": "Realized",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "at",
+          "proceeds",
+          "realized"
+        ],
+        "title": "SaleResult",
         "type": "object"
       },
       "Sample": {
@@ -7669,6 +8202,150 @@
           }
         },
         "summary": "Decision"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/decisions/{id}/analysis": {
+      "get": {
+        "operationId": "R53",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "then",
+              "enum": [
+                "then",
+                "later"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_AnalysisResult_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Order Analysis"
       }
     },
     "/api/v1/portfolios/{portfolio_id}/decisions/{id}/evidence": {
@@ -11751,6 +12428,160 @@
           }
         },
         "summary": "Recheck"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/review-index": {
+      "get": {
+        "operationId": "R52",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z][a-zA-Z.\\-]{0,15}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_ReviewIndex_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Review Index"
       }
     },
     "/api/v1/portfolios/{portfolio_id}/review-runs/{id}": {

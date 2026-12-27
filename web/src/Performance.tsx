@@ -1,3 +1,5 @@
+import { PositionTabs } from "./PositionTabs";
+import { positionGroup, usePositionGroup } from "./positionView";
 import { useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
@@ -195,9 +197,8 @@ function PriceEditor({
   );
 }
 
-export function Performance({ p }: Screen) {
-  const [onlyOpen, setOnlyOpen] = useState(false);
-  const [id, edit] = useState(""),
+export function Performance({ p, params }: Screen) {
+  const [id, edit] = useState(params.get("symbol") || ""),
     [rev, reload] = useState(0),
     [message, notify] = useState("");
   const q = useRead<Schema["Performance"]>(
@@ -205,36 +206,40 @@ export function Performance({ p }: Screen) {
     p.id,
     rev,
   );
+  const group = (r: Schema["Performance"]["items"][number]) =>
+    positionGroup(
+      r.quantity,
+      r.quality === "verified" && !r.problems.includes("unverified"),
+    );
+  const shelf = usePositionGroup((q.data?.items ?? []).map(group));
   if (!q.data) return <Pending error={q.error} retry={q.retry} />;
   const d = q.data,
     t = d.totals,
     active = d.items.find((r) => r.symbol === id);
-  const complete = d.items.filter((r) => r.total != null).length,
-    stale = d.items.filter((r) => r.stale && Number(r.quantity) > 0).length;
+  const open = d.items.filter((r) => group(r) === "current");
+  const complete = open.filter((r) => r.total != null).length,
+    stale = open.filter((r) => r.stale && Number(r.quantity) > 0).length;
   const dates = [
     ...new Set(
-      d.items
+      open
         .filter((r) => r.quote && Number(r.quantity) > 0)
         .map((r) => r.quote!.as_of),
     ),
   ].sort();
   const sorted = d.items
-    .filter((r) => !onlyOpen || Number(r.quantity) !== 0)
+    .filter((r) => group(r) === shelf.active)
     .sort(
       (a, b) =>
         Number(!!Number(b.quantity)) - Number(!!Number(a.quantity)) ||
         Math.abs(Number(b.realized)) - Math.abs(Number(a.realized)),
     );
-  const max = Math.max(
-    1,
-    ...d.items.map((r) => Math.abs(Number(r.total) || 0)),
-  );
+  const max = Math.max(1, ...sorted.map((r) => Math.abs(Number(r.total) || 0)));
   return (
     <div className="pf">
       <div className="heading">
         <div>
           <h1>Performance</h1>
-          <p>Gross trading P&amp;L · USD · Moving average cost</p>
+          <p>全账户 · 美元 · 上方按成交价计算，报表实际收付单独列出</p>
         </div>
         <div className="tools">
           <button
@@ -290,10 +295,10 @@ export function Performance({ p }: Screen) {
           <div className="pf-kpis">
             {(
               [
-                ["Gross P&L", "total", "Realized + unrealized"],
-                ["Market value", "market_value", "Latest saved prices"],
-                ["Realized", "realized", "Since opening balance"],
-                ["Unrealized", "unrealized", "Open positions"],
+                ["总盈亏", "total", "已实现 + 浮动盈亏"],
+                ["持仓市值", "market_value", "按最近录入的股价"],
+                ["累计已实现", "realized", "按成交价计算"],
+                ["浮动盈亏", "unrealized", "仅当前持仓"],
               ] as const
             ).map(([label, key, hint]) => (
               <div key={key} className="card pf-kpi">
@@ -301,149 +306,194 @@ export function Performance({ p }: Screen) {
                 <strong className={key === "market_value" ? "" : tone(t[key])}>
                   {dollars(t[key])}
                 </strong>
-                <small>{t[key] == null ? "Incomplete inputs" : hint}</small>
+                <small>{t[key] == null ? "缺少股价或成本" : hint}</small>
               </div>
             ))}
           </div>
           {d.statement_realized != null && (
             <div className="card pf-statement">
               <div>
-                <b>Realized · statement amounts</b>
+                <b>按报表收付核算的累计已实现盈亏</b>
                 <strong className={tone(d.statement_realized)}>
                   {dollars(d.statement_realized)}
                 </strong>
               </div>
               <p>
-                Uses Revolut’s Total Amount for each purchase and sale. The
-                gross figures above use share price × quantity. Differences can
-                include rounding and costs. Dividends and transfers are
-                excluded.
+                按买入实际支出和卖出实际到账计算，和交易复盘使用同一口径。与按成交价计算的差额可能包含舍入或费用。股息和转账不计入。
               </p>
             </div>
           )}
           <div className="card pf-holdings">
             <div className="pf-top">
               <div>
-                <h2>Holdings breakdown</h2>
+                <h2>
+                  {shelf.active === "current"
+                    ? "当前持仓明细"
+                    : shelf.active === "closed"
+                      ? "历史清仓明细"
+                      : "持仓待核对"}
+                </h2>
                 <p>
-                  {complete} of {d.items.length} valued ·{" "}
-                  {dates.length
-                    ? "Price dates " + dates.join(" / ")
-                    : "No active prices"}
+                  {shelf.active === "current" ? (
+                    <>
+                      持仓 {open.length} 只 · 已估值 {complete} 只
+                      {dates.length ? " · 股价日期 " + dates.join(" / ") : ""}
+                      。已实现栏包含该股票过去的所有卖出。
+                    </>
+                  ) : shelf.active === "closed" ? (
+                    "只显示已卖完的股票。两栏分别按成交价和报表收付核算。"
+                  ) : (
+                    "这些股票的数量或成本还未核实。请在数据核对页查看原因。"
+                  )}
                 </p>
               </div>
-              {d.items.length > 1 && (
-                <button
-                  aria-pressed={onlyOpen}
-                  onClick={() => setOnlyOpen(!onlyOpen)}
-                >
-                  {onlyOpen ? "Show all" : "Open positions only"}
-                </button>
-              )}
               <a className="textlink" href={route(p.id, "quality")}>
                 <ShieldCheck />
                 Data quality <ArrowUpRight />
               </a>
             </div>
-            {(complete < d.items.length || stale > 0 || dates.length > 1) && (
-              <div className="pf-warning">
-                <Info />
-                <div>
-                  {complete < d.items.length &&
-                    "Totals are withheld where any holding lacks verified inputs. "}
-                  {stale > 0 &&
-                    stale +
-                      (stale === 1 ? " quote is " : " quotes are ") +
-                      "over four calendar days old. Historical prices are included. "}
-                  {dates.length > 1 && "Prices use different dates."}
+            <PositionTabs state={shelf} />
+            {shelf.active === "current" &&
+              (complete < open.length || stale > 0 || dates.length > 1) && (
+                <div className="pf-warning">
+                  <Info />
+                  <div>
+                    {complete < open.length &&
+                      "有仓位缺少股价或成本，暂不估算账户总盈亏。点击对应股票的「补充数据」即可录入。"}
+                    {stale > 0 &&
+                      stale + " 只股票使用的是超过 4 天的历史价格。"}
+                    {dates.length > 1 && "不同股票的估值日期不一致。"}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
             <div className="pf-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Holding",
-                      "Price",
-                      "Avg. cost",
-                      "Market value",
-                      "Realized",
-                      "Unrealized",
-                      "Gross P&L",
-                      "",
-                    ].map((k) => (
-                      <th key={k}>{k}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((r) => (
-                    <tr key={r.symbol}>
-                      <td>
-                        <b>{r.symbol}</b>
-                        <small>
-                          {shares(r.quantity)} shares · {pretty(r.quality)}
-                        </small>
-                        {r.problems.map((k) => (
-                          <small className="pf-problem" key={k}>
-                            {labels[k] || pretty(k)}
-                          </small>
-                        ))}
-                      </td>
-                      <td>
-                        {dollars(r.quote?.price)}
-                        {r.quote && (
-                          <small className={r.stale ? "pf-problem" : ""}>
-                            {asDate(r.quote.as_of)} · {source(r.quote)}
-                          </small>
-                        )}
-                      </td>
-                      <td>
-                        {dollars(r.average)}
-                        <small>Basis {dollars(r.basis)}</small>
-                      </td>
-                      <td>{dollars(r.market_value)}</td>
-                      <td className={tone(r.realized)}>
-                        {dollars(r.realized)}
-                        {r.statement_realized != null && (
-                          <small>
-                            Statement {dollars(r.statement_realized)}
-                          </small>
-                        )}
-                      </td>
-                      <td className={tone(r.unrealized)}>
-                        {dollars(r.unrealized)}
-                      </td>
-                      <td className={tone(r.total)}>
-                        <b>{dollars(r.total)}</b>
-                        {!!Number(r.total) && (
-                          <div className="pf-magnitude">
-                            <span
-                              style={{
-                                width:
-                                  (Math.abs(Number(r.total)) / max) * 100 + "%",
-                              }}
-                            />
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          aria-label={"Inputs for " + r.symbol}
-                          onClick={() => {
-                            edit(r.symbol);
-                            notify("");
-                          }}
-                        >
-                          {p.archived_at ? "History" : "Inputs"}
-                          <ChevronRight />
-                        </button>
-                      </td>
+              {sorted.length === 0 ? (
+                <div className="yv-empty-position">这一组暂无标的。</div>
+              ) : shelf.active === "closed" ? (
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "已清仓",
+                        "最后成交日",
+                        "按成交价已实现",
+                        "按报表已实现",
+                        "查看记录",
+                      ].map((x) => (
+                        <th key={x}>{x}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {sorted.map((r) => (
+                      <tr key={r.symbol}>
+                        <td>
+                          <b>{r.symbol}</b>
+                        </td>
+                        <td>{asDate(r.latest_day)}</td>
+                        <td className={tone(r.realized)}>
+                          {dollars(r.realized)}
+                        </td>
+                        <td className={tone(r.statement_realized)}>
+                          {dollars(r.statement_realized)}
+                        </td>
+                        <td>
+                          <a
+                            className="yv-pos-link"
+                            href={route(p.id, "review?symbol=" + r.symbol)}
+                          >
+                            逐笔复盘 →
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "标的",
+                        "股价",
+                        "平均成本",
+                        "市值",
+                        "历次已实现",
+                        "浮动盈亏",
+                        "累计毛盈亏",
+                        "",
+                      ].map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sorted.map((r) => (
+                      <tr key={r.symbol}>
+                        <td>
+                          <b>{r.symbol}</b>
+                          <small>
+                            {shares(r.quantity)} shares · {pretty(r.quality)}
+                          </small>
+                          {r.problems.map((k) => (
+                            <small className="pf-problem" key={k}>
+                              {labels[k] || pretty(k)}
+                            </small>
+                          ))}
+                        </td>
+                        <td>
+                          {dollars(r.quote?.price)}
+                          {r.quote && (
+                            <small className={r.stale ? "pf-problem" : ""}>
+                              {asDate(r.quote.as_of)} · {source(r.quote)}
+                            </small>
+                          )}
+                        </td>
+                        <td>
+                          {dollars(r.average)}
+                          <small>成本 {dollars(r.basis)}</small>
+                        </td>
+                        <td>{dollars(r.market_value)}</td>
+                        <td className={tone(r.realized)}>
+                          {dollars(r.realized)}
+                          {r.statement_realized != null && (
+                            <small>报表 {dollars(r.statement_realized)}</small>
+                          )}
+                        </td>
+                        <td className={tone(r.unrealized)}>
+                          {dollars(r.unrealized)}
+                        </td>
+                        <td className={tone(r.total)}>
+                          <b>{dollars(r.total)}</b>
+                          {!!Number(r.total) && (
+                            <div className="pf-magnitude">
+                              <span
+                                style={{
+                                  width:
+                                    (Math.abs(Number(r.total)) / max) * 100 +
+                                    "%",
+                                }}
+                              />
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <button
+                            aria-label={"Inputs for " + r.symbol}
+                            onClick={() => {
+                              edit(r.symbol);
+                              notify("");
+                            }}
+                          >
+                            {p.archived_at ? "历史" : "补充数据"}
+                            <ChevronRight />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
           <div className="card pf-method">

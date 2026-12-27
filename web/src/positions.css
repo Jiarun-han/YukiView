@@ -1,0 +1,111 @@
+.yv-position-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 4px;
+  background: var(--subtle);
+  border-radius: 11px;
+  width: fit-content;
+}
+.yv-position-tabs button {
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  letter-spacing: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  height: auto;
+  padding: 6px 12px;
+  color: var(--muted);
+}
+.yv-position-tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--blue);
+  border-color: var(--border);
+  box-shadow: 0 2px 6px #15286108;
+}
+.yv-position-tabs span {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  border-radius: 5px;
+  padding: 0 5px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.yv-position-tabs button:hover {
+  color: var(--blue);
+}
+.holdings .yv-positions-title {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.holdings .yv-positions-caption {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 22px 14px;
+  line-height: 1.65;
+}
+.yv-pos-link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--blue);
+  font-weight: 550;
+}
+.holdings .yv-pos-actions {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.yv-empty-position {
+  color: var(--muted);
+  padding: 27px 18px;
+  font-size: 14px;
+  text-align: center;
+}
+.pf-holdings .yv-position-tabs {
+  margin: 0 18px 14px;
+}
+.pl-section .yv-position-tabs {
+  margin-bottom: 12px;
+}
+.holdings .yv-muted {
+  color: var(--muted);
+  font-weight: 450;
+}
+@media (max-width: 750px) {
+  .holdings .yv-positions-caption {
+    padding: 0 15px 13px;
+  }
+  .yv-position-tabs button {
+    padding: 5px 9px;
+    gap: 5px;
+  }
+  .yv-position-tabs {
+    max-width: 100%;
+  }
+  .holdings .yv-positions-title {
+    gap: 9px;
+  }
+  .pf-holdings .yv-position-tabs {
+    margin: 0 10px 12px;
+  }
+  .holdings .yv-pos-actions {
+    gap: 6px;
+  }
+  .holdings .bar .tools {
+    flex-wrap: wrap;
+  }
+}

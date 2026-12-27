@@ -1,3 +1,5 @@
+import { PositionTabs } from "./PositionTabs";
+import { usePositionGroup, positionGroup } from "./positionView";
 import { useMemo, useState, type PointerEvent } from "react";
 import {
   ArrowRight,
@@ -319,10 +321,9 @@ function Trend({ series }: { series?: number[] }) {
 }
 
 export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
-  const [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [flow, setFlow] = useState(false);
-  const [sort, setSort] = useState("open");
+  const [sort, setSort] = useState("ticker");
   const q = useRead<Schema["Pipeline"]>(
     base(p.id) + "/pipeline",
     p.id,
@@ -338,37 +339,50 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
       ? q.data.report
       : null;
   const paths = useMemo(() => realizedPaths(report), [report]);
-  const pnl = new Map(report?.positions.map((row) => [row[0], Number(row[5])]));
-  const held = (r: Summary["positions"][number]) =>
-    !!Number(r.reconstructed_quantity);
+  const v = useRead<Schema["Performance"]>(
+    base(p.id) + "/performance",
+    p.id,
+    p.data_version,
+  );
+  const values = new Map(v.data?.items.map((r) => [r.symbol, r]));
+  const counts = new Map(report?.positions.map((r) => [r[0], r[1]]));
+  const pnl = new Map<string, number>();
+  for (const a of v.data?.items ?? []) {
+    const n = a.statement_realized ?? a.realized;
+    if (n != null) pnl.set(a.symbol, Number(n));
+  }
+  for (const row of report?.positions ?? [])
+    if (row[5] != null) pnl.set(row[0], Number(row[5]));
+  const classify = (x: Summary["positions"][number]) =>
+    positionGroup(
+      x.reconstructed_quantity,
+      !x.blocked && x.quality_status === "verified",
+    );
+  const shelf = usePositionGroup(s.positions.map(classify));
+  const matches = (x: Summary["positions"][number]) =>
+    x.symbol.includes(search.trim().toUpperCase());
+  const matched = s.positions.find(matches);
   const rows = s.positions
-    .filter(
-      (r) =>
-        r.symbol.includes(search.toUpperCase()) &&
-        (filter === "all" ||
-          (filter === "open" && held(r)) ||
-          (filter === "review"
-            ? r.blocked
-            : r.quality_status === filter && !r.blocked)),
-    )
+    .filter((r) => classify(r) === shelf.active && matches(r))
     .sort(
       (a, b) =>
-        (report && sort === "pnl"
-          ? (pnl.get(b.symbol) ?? 0) - (pnl.get(a.symbol) ?? 0)
-          : report && sort === "loss"
-            ? (pnl.get(a.symbol) ?? 0) - (pnl.get(b.symbol) ?? 0)
-            : sort === "open"
-              ? Number(held(b)) - Number(held(a)) ||
-                Number(b.blocked) - Number(a.blocked)
-              : 0) || a.symbol.localeCompare(b.symbol),
+        (sort === "ticker"
+          ? 0
+          : ((pnl.get(a.symbol) ?? 0) - (pnl.get(b.symbol) ?? 0)) *
+            (sort === "loss" ? 1 : -1)) || a.symbol.localeCompare(b.symbol),
     );
+  const amount = (n?: string | null) => (n == null ? "—" : money(Number(n)));
+  const tone = (n?: number | string | null) =>
+    Number(n) > 0 ? "green" : Number(n) < 0 ? "red" : "";
   return (
     <>
       <div className="heading">
         <div>
           <h1>Portfolio overview</h1>
           <p>
-            {p.ledger_label} · US equities · {s.positions.length} symbols
+            {p.ledger_label} · 当前持仓 {shelf.counts.current} · 历史清仓{" "}
+            {shelf.counts.closed}{" "}
+            {shelf.counts.review > 0 && <> · 待核对 {shelf.counts.review}</>}
           </p>
         </div>
         <div className="tools">
@@ -416,131 +430,174 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
       )}
       <section className="card tablecard holdings">
         <div className="bar">
-          <h2>
-            Positions <span className="number">{rows.length}</span>
-          </h2>
+          <div className="yv-positions-title">
+            <h2>Positions</h2>
+            <PositionTabs
+              state={shelf}
+              change={() => {
+                setSearch("");
+                setSort("ticker");
+              }}
+            />
+          </div>
           <div className="tools">
             <div className="search">
               <Search />
               <input
-                placeholder="Search symbol"
+                placeholder="搜索股票代码"
                 aria-label="Search symbol"
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <select
-              aria-label="Filter positions"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">All statuses</option>
-              <option value="open">Open only</option>
-              <option value="review">Needs review</option>
-              <option value="verified">Verified</option>
-              <option value="unverified">Unverified</option>
-            </select>
-            <select
-              aria-label="Sort positions"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="open">Open first</option>
-              <option value="ticker">Symbol A–Z</option>
-              {report && (
-                <>
-                  <option value="pnl">Top gains</option>
-                  <option value="loss">Top losses</option>
-                </>
-              )}
-            </select>
+            {shelf.active === "closed" && (
+              <select
+                aria-label="Sort positions"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                <option value="ticker">股票代码 A–Z</option>
+                <option value="pnl">盈利优先</option>
+                <option value="loss">亏损优先</option>
+              </select>
+            )}
           </div>
+        </div>
+        <div className="yv-positions-caption">
+          {shelf.active === "current" ? (
+            <>
+              按最后一次对账显示非零仓位。未录入股价时不估算浮盈亏。平均成本显示到美分，总成本按原始精度计算。
+            </>
+          ) : shelf.active === "closed" ? (
+            "这里只列出余额已归零的股票。已实现盈亏包含该股票的全部历史买卖。"
+          ) : (
+            "这些标的缺少期初或对账记录，或数量有差异。核对前不计为持有或清仓。"
+          )}{" "}
+          {search && <>　找到 {rows.length} 项</>}
         </div>
         {rows.length ? (
           <div className="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Symbol</th>
-                  <th>
-                    Shares
-                    {report && (
-                      <small className="mobile-only">Realized P&amp;L</small>
-                    )}
-                  </th>
-                  <th>{report ? "Realized · All" : "Net change"}</th>
-                  <th>Broker shares</th>
-                  <th>Status</th>
-                  {report && (
-                    <th
-                      className="trend-col"
-                      title="Cumulative realized P&L by active day"
-                    >
-                      P&amp;L trend
-                    </th>
+                  <th>标的</th>
+                  {shelf.active === "current" ? (
+                    <>
+                      <th>
+                        持有股数<small className="mobile-only">平均成本</small>
+                      </th>
+                      <th>平均成本</th>
+                      <th>持仓成本</th>
+                      <th>浮动盈亏</th>
+                      <th className="trend-col">持仓市值</th>
+                      <th className="as-of">对账日期</th>
+                    </>
+                  ) : shelf.active === "closed" ? (
+                    <>
+                      <th>已实现盈亏</th>
+                      <th>期末股数</th>
+                      <th>成交笔数</th>
+                      <th>最后成交</th>
+                      <th className="trend-col">盈亏走势</th>
+                      <th className="as-of">对账状态</th>
+                    </>
+                  ) : (
+                    <>
+                      <th>账本股数</th>
+                      <th>券商股数</th>
+                      <th>差异</th>
+                      <th>状态</th>
+                      <th className="trend-col">上次核对</th>
+                      <th className="as-of">对账日期</th>
+                    </>
                   )}
-                  <th className="as-of">As of (ET)</th>
-                  <th />
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const history = route(p.id, "history?symbol=" + r.symbol);
-                  const net = pnl.get(r.symbol);
-                  const netClass = net ? (net > 0 ? "green" : "red") : "";
-                  const netText =
-                    net == null ? "—" : (net > 0 ? "+" : "") + money(net);
-                  return (
-                    <tr key={r.symbol}>
-                      <td>
-                        <a href={history}>
-                          <SymbolTag symbol={r.symbol} />
-                        </a>
-                      </td>
-                      <td className="strong">
-                        {shares(r.reconstructed_quantity)}
-                        {report ? (
-                          <small className={"mobile-only " + netClass}>
-                            {netText}
-                          </small>
-                        ) : (
-                          <small className="mobile-only">shares</small>
-                        )}
-                      </td>
-                      {report ? (
-                        <td className={netClass}>{netText}</td>
-                      ) : (
-                        <td
-                          className={
-                            Number(r.net_change) > 0
-                              ? "green"
-                              : Number(r.net_change) < 0
-                                ? "red"
-                                : ""
-                          }
-                        >
-                          {Number(r.net_change) > 0 ? "+" : ""}
-                          {shares(r.net_change)}
-                        </td>
-                      )}
-                      <td>{shares(r.broker_quantity)}</td>
-                      <td>
+                  const item = values.get(r.symbol),
+                    net = pnl.get(r.symbol);
+                  const valuation = route(
+                    p.id,
+                    "performance?symbol=" + r.symbol,
+                  );
+                  const quality = route(
+                    p.id,
+                    "quality" +
+                      (r.issue_ids.length
+                        ? "?issue=" + r.issue_ids[0]
+                        : "?symbol=" + r.symbol),
+                  );
+                  const badge = (
+                    <a href={quality}>
+                      <Badge status={r.quality_status} blocked={r.blocked} />
+                    </a>
+                  );
+                  const tag = (
+                    <td>
+                      <a href={history}>
+                        <SymbolTag symbol={r.symbol} />
+                      </a>
+                    </td>
+                  );
+                  const actions = (
+                    <td>
+                      <div className="yv-pos-actions">
                         <a
-                          href={route(
-                            p.id,
-                            "quality" +
-                              (r.issue_ids.length
-                                ? "?issue=" + r.issue_ids[0]
-                                : "?symbol=" + r.symbol),
-                          )}
+                          className="yv-pos-link"
+                          href={route(p.id, "review?symbol=" + r.symbol)}
                         >
-                          <Badge
-                            status={r.quality_status}
-                            blocked={r.blocked}
-                          />
+                          复盘
                         </a>
-                      </td>
-                      {report && (
+                        <a
+                          className="icon"
+                          aria-label={"View history " + r.symbol}
+                          href={history}
+                        >
+                          <ChevronRight />
+                        </a>
+                      </div>
+                    </td>
+                  );
+                  const date = <td className="as-of">{asDate(r.as_of)}</td>;
+                  if (shelf.active === "review")
+                    return (
+                      <tr key={r.symbol}>
+                        {tag}
+                        <td className="strong">
+                          {shares(r.reconstructed_quantity)}
+                          <small className="mobile-only">
+                            券商 {shares(r.broker_quantity)}
+                          </small>
+                        </td>
+                        <td>{shares(r.broker_quantity)}</td>
+                        <td>{shares(r.difference)}</td>
+                        <td>{badge}</td>
+                        <td className="trend-col">
+                          {shares(r.latest_verified?.quantity)}
+                        </td>
+                        {date}
+                        <td>
+                          <a className="yv-pos-link" href={quality}>
+                            去核对 →
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  if (shelf.active === "closed")
+                    return (
+                      <tr key={r.symbol}>
+                        {tag}
+                        <td className={"strong " + tone(net)}>
+                          {net == null ? "—" : money(net)}
+                          <small className="mobile-only">已清仓</small>
+                        </td>
+                        <td>0</td>
+                        <td>{counts.get(r.symbol) ?? "—"}</td>
+                        <td>{asDate(item?.latest_day)}</td>
                         <td className="trend-col">
                           <a
                             href={history}
@@ -549,17 +606,50 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
                             <Trend series={paths.get(r.symbol)} />
                           </a>
                         </td>
-                      )}
-                      <td className="as-of">{asDate(r.as_of, true)}</td>
-                      <td>
-                        <a
-                          className="icon"
-                          aria-label={"View history " + r.symbol}
-                          href={history}
-                        >
-                          <ChevronRight />
-                        </a>
+                        <td className="as-of">{badge}</td>
+                        {actions}
+                      </tr>
+                    );
+                  return (
+                    <tr key={r.symbol}>
+                      {tag}
+                      <td className="strong">
+                        {shares(r.reconstructed_quantity)}
+                        <small className="mobile-only">
+                          {amount(item?.average)}
+                        </small>
                       </td>
+                      <td
+                        title={
+                          item?.average ? "每股 $" + item.average : undefined
+                        }
+                      >
+                        {!v.data && !v.error
+                          ? "核算中…"
+                          : amount(item?.average)}
+                      </td>
+                      <td>{amount(item?.basis)}</td>
+                      <td className={tone(item?.unrealized)}>
+                        {item?.unrealized != null ? (
+                          <a href={valuation} title={item.quote?.as_of}>
+                            {amount(item.unrealized)}
+                            {item.stale && <small>历史价格</small>}
+                          </a>
+                        ) : item && !p.archived_at ? (
+                          <a href={valuation} className="yv-pos-link">
+                            {item.problems.includes("missing_quote")
+                              ? "补录股价"
+                              : "补充估值"}
+                          </a>
+                        ) : (
+                          <span className="yv-muted">暂无估值</span>
+                        )}
+                      </td>
+                      <td className="trend-col">
+                        {amount(item?.market_value)}
+                      </td>
+                      {date}
+                      {actions}
                     </tr>
                   );
                 })}
@@ -568,22 +658,61 @@ export function Overview({ p, summary: s }: Screen & { summary: Summary }) {
           </div>
         ) : (
           <Empty>
-            {s.positions.length ? (
-              "No matching positions."
-            ) : (
+            {!s.positions.length ? (
               <>
-                No positions yet.{" "}
+                <span>No positions yet.</span>{" "}
                 {!p.archived_at && (
-                  <a
-                    className="textlink"
-                    href={route(p.id, "quality?add=openings")}
-                  >
-                    Add an opening balance
-                  </a>
+                  <>
+                    <a
+                      className="textlink"
+                      href={route(p.id, "quality?add=openings")}
+                    >
+                      Add an opening balance
+                    </a>
+                    {" · "}
+                    <a className="textlink" href={route(p.id, "imports")}>
+                      导入券商流水
+                    </a>
+                  </>
                 )}
               </>
+            ) : search ? (
+              <>
+                <span>本组找不到 {search}。</span>
+                <button className="textlink" onClick={() => setSearch("")}>
+                  清除搜索
+                </button>
+                {matched && (
+                  <button
+                    className="textlink"
+                    onClick={() => shelf.set(classify(matched))}
+                  >
+                    去
+                    {classify(matched) === "closed"
+                      ? "历史清仓"
+                      : classify(matched) === "current"
+                        ? "当前持仓"
+                        : "待核对"}
+                    查看
+                  </button>
+                )}
+              </>
+            ) : shelf.active === "current" ? (
+              "没有已核对的在持仓位。清仓记录和待核对标的可在上方切换。"
+            ) : shelf.active === "closed" ? (
+              "暂无已清仓标的。"
+            ) : (
+              "没有待核对的仓位。"
             )}
           </Empty>
+        )}
+        {v.error && (
+          <p className="yv-positions-caption">
+            暂时无法读取估值。
+            <button className="textlink" onClick={v.retry}>
+              重新加载
+            </button>
+          </p>
         )}
       </section>
     </>

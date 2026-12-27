@@ -1,3 +1,5 @@
+import { PositionTabs } from "./PositionTabs";
+import { positionGroup, usePositionGroup } from "./positionView";
 import { useEffect, useState } from "react";
 import {
   Database,
@@ -496,13 +498,28 @@ function Curve({ r, pid, initial }: Props & { initial?: string }) {
 }
 function Positions({ r, pid }: Props) {
   const [symbol, find] = useState("");
+  const shelf = usePositionGroup(
+    r.positions.map((row) =>
+      positionGroup(
+        row[2],
+        row[3] != null && Number(row[3]) === Number(row[2]),
+      ),
+    ),
+  );
   const rows = r.positions
-    .filter((row) => row[0].includes(symbol.trim().toUpperCase()))
+    .filter(
+      (row) =>
+        positionGroup(
+          row[2],
+          row[3] != null && Number(row[3]) === Number(row[2]),
+        ) === shelf.active && row[0].includes(symbol.trim().toUpperCase()),
+    )
     .sort((a, b) => Number(b[2]) - Number(a[2]) || Number(a[5]) - Number(b[5]));
   return (
     <div className="pl-section">
       <div className="pl-head">
-        <h2>期末对账 · {rows.length} 个标的</h2>
+        <h2>期末对账</h2>
+        <PositionTabs compact state={shelf} change={() => find("")} />
         <input
           placeholder="搜索标的"
           aria-label="搜索期末持仓"
@@ -529,6 +546,11 @@ function Positions({ r, pid }: Props) {
             </tr>
           </thead>
           <tbody>
+            {!rows.length && (
+              <tr>
+                <td colSpan={7}>本组没有匹配的标的。</td>
+              </tr>
+            )}
             {rows.map(([sym, n, q, b, , v, g]) => (
               <tr key={sym}>
                 <td>
@@ -539,7 +561,9 @@ function Positions({ r, pid }: Props) {
                 <td>{num(b)}</td>
                 <td>{usd(g)}</td>
                 <td className={tint(v)}>{usd(v)}</td>
-                <td className="pl-pos">一致</td>
+                <td className={shelf.active === "review" ? "" : "pl-pos"}>
+                  {shelf.active === "review" ? "待核对" : "一致"}
+                </td>
               </tr>
             ))}
           </tbody>
