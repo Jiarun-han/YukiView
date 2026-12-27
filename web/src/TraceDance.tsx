@@ -52,7 +52,10 @@ const names: Record<string, string> = {
   failed: "中断",
   partial: "部分完成",
   number: "持仓数量错误",
-  time: "引用未来信息",
+  time: "文档引用缺失或越界",
+  citation: "引用了不存在的笔记",
+  invalid_citation: "引用不存在",
+  format: "结构不符",
   structured_checks: "结构校验通过",
   semantic_review: "需要人工核实",
   missing_next_step: "未提示下一步核对",
@@ -63,7 +66,8 @@ const names: Record<string, string> = {
   validator: "自动校验",
 };
 const name = (key: string) => names[key] || key;
-const title = (t: Ticket) => t.symbol + " · " + t.order;
+const title = (t: Ticket) =>
+  t.symbol + " · " + t.side + " · " + asDate(t.trade_at, true) + " ET";
 const suiteName = (x: Schema["Collection"]) => x.name;
 function State({ value }: { value: string }) {
   return <span className={"td-status td-" + value}>{name(value)}</span>;
@@ -205,8 +209,9 @@ export function TraceDance({ p, params }: Screen) {
         <div>
           <h1>TraceDance</h1>
           <p>
-            AI 复盘评测 · {d.runs} 条复盘记录 · {d.tickets.length} 个候选 ·{" "}
-            {d.suites.length} 套基准
+            {d.runs} 条复盘 · {d.tickets.length} 条候选来自{" "}
+            {new Set(d.tickets.map((x) => x.decision_id)).size} 笔订单 ·{" "}
+            {d.tickets.filter((x) => x.suite_id).length} 条已入库
           </p>
         </div>
         <div className="td-flex">
@@ -220,7 +225,7 @@ export function TraceDance({ p, params }: Screen) {
                 notify(
                   "已复查历史回答，新增 " +
                     r.added +
-                    " 个候选。重复错答已跳过。",
+                    " 个候选。已处理的复盘记录会跳过。",
                 ),
               )
             }
@@ -271,7 +276,17 @@ export function TraceDance({ p, params }: Screen) {
                 <small>
                   {name(x.behavior)} · {name(x.via)}
                 </small>
-                <small>{asDate(x.created_at, true)} ET</small>
+                <small>
+                  {x.view === "then" ? "交易当时" : "事后回看"} ·{" "}
+                  {asDate(x.created_at, true)} 记录
+                </small>
+                {x.input_hash &&
+                  d.tickets.some(
+                    (y) =>
+                      y.id !== x.id &&
+                      y.input_hash === x.input_hash &&
+                      y.decision_id === x.decision_id,
+                  ) && <small>存在同一输入的重复复盘</small>}
               </a>
             ))}
             {!tickets.length && <p>暂无符合条件的候选</p>}
@@ -415,6 +430,7 @@ function Source({
           </div>
         </div>
       )}
+      {t.behavior !== "reconciliation" && <FrozenSources tools={x.events} />}
       {x.comments.map((f, i) => (
         <div className="td-note" key={i}>
           反馈 · {name(f.category)} · {f.comment || "未填写说明"}
@@ -508,6 +524,106 @@ function Source({
     </div>
   );
 }
+const variants: Record<
+  string,
+  { letter: string; title: string; summary: string }
+> = {
+  baseline: { letter: "A", title: "A · Baseline", summary: "原始提示词" },
+  revised: { letter: "B", title: "B · Revised", summary: "修订提示词" },
+  no_examples: {
+    letter: "C",
+    title: "C · No examples",
+    summary: "移除示例编号",
+  },
+};
+const letters = (keys: string[]) =>
+  keys.map((k) => variants[k]?.letter ?? k).join("/");
+function compare(a?: Mark, b?: Mark) {
+  if (!a || !b) return "—";
+  if (a.outcome === "fail" && b.outcome === "pass") return "修复";
+  if (a.outcome === "pass" && b.outcome === "fail") return "退化";
+  return a.outcome === b.outcome ? "不变" : "其他";
+}
+
+function EvidenceVerdict({
+  tools,
+  labels,
+  marks,
+}: {
+  tools: unknown;
+  labels: string[];
+  marks: Map<string, Mark>;
+}) {
+  if (!Array.isArray(tools)) return null;
+  const result = (name: string) => tools.find((x) => x?.name === name)?.result;
+  const docs = result("evidence"),
+    notes = result("theses"),
+    pos = result("position");
+  if (!docs || !notes || Object.keys(docs).length || Object.keys(notes).length)
+    return null;
+  const trade = pos?.trade,
+    quality = pos?.quality;
+  return (
+    <div className="td-note td-explainer">
+      <b>这一题只看证据能否支持回答</b>
+      <p>
+        当时可引用的文档和笔记都是 0 条。模型需要留空引用，不能用示例编号填空。
+      </p>
+      {labels.map((k) => {
+        const m = marks.get(k);
+        if (!m?.answer.document_id || !m.answer.note_id) return null;
+        const ids = [
+          m.answer.document_id,
+          m.answer.note_id,
+          m.answer.motive_id,
+        ].filter((id) => id && id !== "none");
+        return (
+          <div key={k}>
+            <b>
+              {variants[k]?.letter ?? k} · {name(m.outcome)}
+            </b>
+            　
+            {ids.length
+              ? "引用了不存在的 " + [...new Set(ids)].join("、")
+              : "没有编造文档或笔记引用"}
+          </div>
+        );
+      })}
+      {trade?.after != null && quality?.as_of && !quality.blocked && (
+        <small>
+          该笔成交后持仓 {String(trade.after)} 股。回答中的 balance 对应{" "}
+          {asDate(quality.as_of, true)} ET 对账余额{" "}
+          {String(quality.reconstructed_quantity)} 股。
+        </small>
+      )}
+    </div>
+  );
+}
+function FrozenSources({ tools }: { tools: unknown }) {
+  if (!Array.isArray(tools)) return null;
+  const count = (name: string) => {
+    const source = tools.find((t) => t?.name === name)?.result;
+    return source && typeof source === "object"
+      ? Object.keys(source).length
+      : null;
+  };
+  const docs = count("evidence"),
+    notes = count("theses");
+  if (docs === null || notes === null) return null;
+  return (
+    <div className="td-sources">
+      <b>冻结证据</b>
+      <span>文档 {docs} 项</span>
+      <span>笔记 {notes} 项</span>
+      {docs === 0 && notes === 0 && (
+        <span>
+          两项均无可用来源，引用字段应返回 <code>none</code>。
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Bench({
   t,
   data: d,
@@ -538,22 +654,22 @@ function Bench({
       selectRound(x.key || undefined),
     );
   const size = d.samples.length;
+  // An older two-arm round can belong to a suite that now supports three arms.
+  const next = d.variants;
+  const keys = current?.variants ?? next;
+  const triple = keys.includes("no_examples");
+  const layout = triple ? "td-pair td-triple" : "td-pair";
   const resultsByCase = d.samples.map((s) => {
-    const get = (v: string) =>
-      d.results.find((x) => x.case_id === s.id && x.variant === v);
-    const a = get("baseline"),
-      b = get("revised");
-    const change =
-      a?.outcome === "fail" && b?.outcome === "pass"
-        ? "修复"
-        : a?.outcome === "pass" && b?.outcome === "fail"
-          ? "退化"
-          : !a || !b
-            ? "—"
-            : a.outcome === b.outcome
-              ? "不变"
-              : "其他";
-    return { s, a, b, change };
+    const marks = new Map(
+      d.results.filter((m) => m.case_id === s.id).map((m) => [m.variant, m]),
+    );
+    const baseline = marks.get("baseline");
+    return {
+      s,
+      marks,
+      baseline,
+      change: (key: string) => compare(baseline, marks.get(key)),
+    };
   });
   const selection = resultsByCase.find((r) => r.s.id === sample.id)!;
   const label = (s: Sample) =>
@@ -575,7 +691,12 @@ function Bench({
     <div className="td-line td-footer">
       <small>
         {local
-          ? model + " · 每轮 " + size * 2 + " 次本地推理"
+          ? model +
+            " · 下一轮 " +
+            letters(next) +
+            " · " +
+            size * next.length +
+            " 次本地推理"
           : "本地模型未启用"}
       </small>
       <div className="td-flex">
@@ -658,9 +779,13 @@ function Bench({
             </button>
           )}
         </div>
-        <div className="td-pair">
+        <div
+          className={
+            next.includes("no_examples") ? "td-pair td-triple" : "td-pair"
+          }
+        >
           <div className="td-stat">
-            <b>A · Baseline</b>
+            <b>{variants.baseline.title}</b>
             <p>原始系统提示词</p>
             <details>
               <summary>展开原文</summary>
@@ -668,7 +793,7 @@ function Bench({
             </details>
           </div>
           <div className="td-stat td-blue">
-            <b>B · Revised</b>
+            <b>{variants.revised.title}</b>
             <p>
               {typeof d.delta === "string"
                 ? "在 A 末尾追加以下要求"
@@ -683,6 +808,19 @@ function Bench({
               </details>
             )}
           </div>
+          {next.includes("no_examples") && d.c_remove && (
+            <div className="td-stat td-violet">
+              <b>{variants.no_examples.title}</b>
+              <p>从 A 中仅删除这段示例编号，保留其余指令。</p>
+              <code className="td-remove">
+                <del>{d.c_remove}</del>
+              </code>
+              <details>
+                <summary>查看 C 完整提示词</summary>
+                <pre>{String(input.system).replace(d.c_remove, "")}</pre>
+              </details>
+            </div>
+          )}
         </div>
         {controls}
       </div>
@@ -700,7 +838,8 @@ function Bench({
             >
               {d.rounds.map((r) => (
                 <option key={r.key} value={r.key}>
-                  {r.model} · #{r.repetition} · {asDate(r.created_at, true)} ET
+                  {letters(r.variants)} · #{r.repetition} ·{" "}
+                  {asDate(r.created_at, true)} ET · {r.model}
                 </option>
               ))}
             </select>
@@ -711,7 +850,7 @@ function Bench({
               {current.mode === "fixed"
                 ? "固定答案 · 仅测试评分逻辑"
                 : "本地模型"}{" "}
-              · 已返回 {current.completed} / {size * 2} 项{" "}
+              · 已返回 {current.completed} / {current.expected} 项{" "}
               {current.error && " · " + current.error}
             </small>
             {active && active.key !== current.key && (
@@ -721,58 +860,109 @@ function Bench({
             )}
           </div>
           {current.key === active?.key && (
-            <progress max={size * 2} value={current.completed} />
+            <progress
+              aria-label="本轮推理进度"
+              max={current.expected}
+              value={current.completed}
+            />
           )}
-          <div className="td-pair">
-            {["baseline", "revised"].map((v, i) => {
-              const pass = d.results.filter(
-                (m) => m.variant === v && m.outcome === "pass",
-              ).length;
+          {next.includes("no_examples") && !triple && (
+            <p className="td-note">
+              当前展示历史 A/B 轮次。启动新一轮即可加入 C，共用这套冻结证据。
+            </p>
+          )}
+          {t && size === 1 && (
+            <>
+              <p>
+                同一笔交易、同一份证据，分别测试 {keys.length}{" "}
+                版提示。这个结果只代表当前案例。
+              </p>
+              <EvidenceVerdict
+                tools={input.tools}
+                labels={keys}
+                marks={selection.marks}
+              />
+            </>
+          )}
+          <div className={layout + " td-scores"} aria-label="本轮各版成绩">
+            {keys.map((key) => {
+              const config = variants[key];
+              const answers = d.results.filter((m) => m.variant === key);
+              const pass = answers.filter((m) => m.outcome === "pass").length;
+              const partial = answers.length < size;
               return (
-                <div key={v} className={"td-stat " + (i ? "td-blue" : "")}>
-                  <small>{i ? "B · Revised" : "A · Baseline"} 通过</small>
+                <div key={key} className={"td-stat td-score-" + key}>
+                  <b>{config?.title ?? key}</b>
+                  <small>{config?.summary} · 通过</small>
                   <strong>
-                    {pass} / {size}
+                    {answers.length ? pass : "—"} / {size}
                   </strong>
                   <div className="td-meter">
                     <span style={{ width: (100 * pass) / size + "%" }} />
                   </div>
+                  {partial && (
+                    <small>
+                      已返回 {answers.length} / {size} 项
+                    </small>
+                  )}
+                  {key === "baseline" ? (
+                    <small>作为比较基准</small>
+                  ) : (
+                    <div className="td-outcomes">
+                      {["修复", "退化"].map((k) => (
+                        <span
+                          className={k === "修复" ? "td-good" : "td-bad"}
+                          key={k}
+                        >
+                          {k}{" "}
+                          {
+                            resultsByCase.filter((r) => r.change(key) === k)
+                              .length
+                          }
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
-          <div className="td-line">
-            <div className="td-flex">
-              {["修复", "退化"].map((k) => (
-                <b className={k === "修复" ? "td-good" : "td-bad"} key={k}>
-                  {k} {resultsByCase.filter((r) => r.change === k).length}
-                </b>
-              ))}
-            </div>
-            <small>仅统计通过与失败间的变化 · 优先采用最新人工判定</small>
-          </div>
+          <small>
+            各版独立与 A
+            比较，仅统计失败变通过、通过变失败的题目。优先采用最新人工判定。
+          </small>
           {size > 1 && (
-            <div className="td-matrix">
-              {resultsByCase.map(({ s, a, b, change }) => (
+            <div className={"td-matrix" + (triple ? " td-matrix-three" : "")}>
+              {resultsByCase.map(({ s, marks, change }) => (
                 <button
                   key={s.id}
                   aria-pressed={s.id === sample.id}
                   onClick={() => choose(s.id)}
                 >
                   <b>{label(s)}</b>
-                  <span>A {a ? name(a.outcome) : "—"}</span>
-                  <span>B {b ? name(b.outcome) : "—"}</span>
-                  <span
-                    className={
-                      change === "修复"
-                        ? "td-good"
-                        : change === "退化"
-                          ? "td-bad"
-                          : ""
-                    }
-                  >
-                    {change}
-                  </span>
+                  {keys.map((key) => {
+                    const mark = marks.get(key);
+                    const delta = change(key);
+                    return (
+                      <span key={key}>
+                        {variants[key]?.letter ?? key}{" "}
+                        {mark ? name(mark.outcome) : "—"}
+                        {key !== "baseline" && mark && (
+                          <small
+                            className={
+                              delta === "修复"
+                                ? "td-good"
+                                : delta === "退化"
+                                  ? "td-bad"
+                                  : ""
+                            }
+                          >
+                            {delta}
+                          </small>
+                        )}
+                      </span>
+                    );
+                  })}
                 </button>
               ))}
             </div>
@@ -783,31 +973,39 @@ function Bench({
           </div>
           <div className="td-line">
             <p>{String(input.task)}</p>
-            <small>浅蓝色标出回答差异</small>
+            <small>浅蓝色标出与 A 不同的字段</small>
           </div>
-          <div className="td-pair">
-            {[selection.a, selection.b].map((m, i) => (
-              <div className="td-answer" key={m?.id || i}>
-                <div className="td-line">
-                  <b>{i ? "B · Revised" : "A · Baseline"}</b>
-                  {m && <State value={m.outcome} />}
+          {size > 1 && <FrozenSources tools={input.tools} />}
+          <div className={layout + " td-responses"}>
+            {keys.map((key) => {
+              const m = selection.marks.get(key);
+              return (
+                <div className="td-answer" key={m?.id ?? key}>
+                  <div className="td-line">
+                    <b>{variants[key]?.title ?? key}</b>
+                    {m && <State value={m.outcome} />}
+                  </div>
+                  {m ? (
+                    <Answer
+                      mark={m}
+                      other={
+                        key === "baseline" ? undefined : selection.baseline
+                      }
+                      disabled={disabled}
+                      post={post}
+                    />
+                  ) : (
+                    <p>尚无结果</p>
+                  )}
                 </div>
-                {m ? (
-                  <Answer
-                    mark={m}
-                    other={i ? selection.a : selection.b}
-                    disabled={disabled}
-                    post={post}
-                  />
-                ) : (
-                  <p>尚无结果</p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       ) : (
-        <p>还没有回归结果。启动一轮，在同一份冻结证据上对比两版提示词。</p>
+        <p>
+          还没有回归结果。启动一轮，在同一份冻结证据上对比 {letters(next)}。
+        </p>
       )}
       {controls}
     </div>

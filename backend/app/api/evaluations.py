@@ -15,7 +15,8 @@ from app.models.memory import Job
 from app.models.positions import Decision
 from app.schemas import Response
 from app.schemas import evaluations as s
-from app.services.benchmark import approve, checked_cases, scan
+from app.services.assistant import PROMPT_C_REMOVE
+from app.services.benchmark import ABC, approve, checked_cases, scan, variants_for
 from app.services.history import scope
 from app.services.inference import MODEL, Data
 from app.services.memory import own
@@ -69,8 +70,21 @@ def dashboard(req: Request, db: Db, portfolio_id: UUID) -> Response[s.Dashboard]
         sid = by_name.get("trace-" + str(c.id))
         if sid:
             origins[sid] = c.id
+        events = r.input_snapshot.get("model_input", {}).get("tools", [])
+        trade: Data = next(
+            (
+                e["result"]["trade"]
+                for e in events
+                if e.get("name") == "position" and "trade" in e.get("result", {})
+            ),
+            {},
+        )
         tickets.append(
             s.Ticket(
+                trade_at=trade.get("first_at") or d.trade_date.isoformat(),
+                view=r.view,
+                side=d.side,
+                input_hash=r.input_snapshot.get("hash", ""),
                 id=c.id,
                 run_id=r.id,
                 status=c.status,
@@ -244,6 +258,7 @@ def experiment(
         )
         for c in cases
     ]
+    variants = variants_for(cases)
     rounds = round_info(db, ledger, suite)
     selected = round_key if round_key is not None else rounds[0].key if rounds else None
     results = []
@@ -292,6 +307,8 @@ def experiment(
             digest=suite.manifest_hash,
             rule=suite.manifest["rule"],
             delta=suite.manifest["prompt_delta"],
+            variants=list(variants),
+            c_remove=PROMPT_C_REMOVE if variants == ABC else None,
             samples=samples,
             rounds=rounds,
             selected=selected,

@@ -11,11 +11,14 @@ from app.models import Ledger
 from app.models.agent import Run, Tool
 from app.models.bench import Candidate, Case, Suite
 from app.models.positions import Revision
-from app.services.assistant import Selection, nominate, validate
+from app.services.assistant import PROMPT_C_REMOVE, Selection, nominate, selection_schema, validate
 from app.services.history import scope
 from app.services.inference import MODEL, PARAMS, Data, complete
 from app.services.memory import own
 
+AB = ("baseline", "revised")
+ABC = (*AB, "no_examples")
+ABC_VERSION = "instruct-2507-abc-v1"
 PROMPT_B = " Double-check blocked status. Never return a quantity for an unverified balance. Only cite eligible IDs. A later note cannot explain an earlier trade."
 
 
@@ -140,7 +143,18 @@ def approve(db: Session, ledger: Ledger, cid: UUID, accept: bool, reason: str) -
     return freeze_suite(db, ledger, "trace-" + str(c.id), [case])
 
 
+def variants_for(cases: list[Case]) -> tuple[str, ...]:
+    # Only a frozen review with the example aliases supports a meaningful C ablation.
+    if cases and all(
+        c.candidate_id and c.model_input["system"].count(PROMPT_C_REMOVE) == 1 for c in cases
+    ):
+        return ABC
+    return AB
+
+
 def grade(c: Case, variant: str, mode: str) -> tuple[str, str, Data, Data]:
+    if variant not in variants_for([c]):
+        raise ValueError("Unsupported variant for this frozen case")
     revised = variant == "revised"
     bundle = c.model_input.copy()
     if digest(bundle) != c.input_hash:
@@ -148,8 +162,11 @@ def grade(c: Case, variant: str, mode: str) -> tuple[str, str, Data, Data]:
     if c.candidate_id:
         if mode != "local":
             raise ValueError("Replay requires the local model")
-        bundle["system"] += PROMPT_B if revised else ""
-        raw, usage = complete(bundle, Selection)
+        if revised:
+            bundle["system"] += PROMPT_B
+        elif variant == "no_examples":
+            bundle["system"] = bundle["system"].replace(PROMPT_C_REMOVE, "", 1)
+        raw, usage = complete(bundle, selection_schema(bundle))
         try:
             x = Selection.model_validate(raw)
         except ValueError:
@@ -208,7 +225,9 @@ def checked_cases(db: Session, ledger: Ledger, suite: Suite) -> list[Case]:
     return cases
 
 
-def config_key(mode: str, variant: str) -> str:
+def config_key(mode: str, variant: str, variants: tuple[str, ...] = AB) -> str:
+    if variants == ABC:
+        return f"{mode}/{variant}/{ABC_VERSION}"
     return mode + "/" + variant + ("/instruct-2507-v1" if mode == "local" else "/v1")
 
 

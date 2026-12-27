@@ -25,8 +25,38 @@ import "./coach.css";
 type Brief = Schema["Brief"];
 
 type Stats = Schema["Stats"];
-type Props = { p: Portfolio; d: Brief; refresh: () => void };
+type Props = {
+  p: Portfolio;
+  d: Brief;
+  refresh: () => void;
+  initialCycle: string;
+  initialGroup: string;
+};
 const topics: Record<string, string[]> = {
+  overnight_lower: [
+    "跨日低价再买",
+    "其余跨日周期",
+    "overnight_other",
+    "持仓跨越纽约交易日，期间有买入成交价低于首买价。再次买入也可能发生在首日。对照包括只买一次的跨日周期。",
+  ],
+  repeated_lower: [
+    "低价再买且买入 ≥3 笔",
+    "低价再买且仅买入 2 笔",
+    "twice_lower",
+    "两组都曾低于首买价再次买入，比较整个周期内的买入成交笔数。一次委托可能分多笔成交。",
+  ],
+  quick_day: [
+    "日内不足 15 分钟",
+    "日内至少 15 分钟",
+    "long_day",
+    "仅比较在同一纽约日开仓并清仓的周期，以首笔买入至最后清仓的实际用时分组。",
+  ],
+  loss_reentry: [
+    "亏损后同日重开",
+    "非亏损后同日重开",
+    "other_reentry",
+    "同一股票清仓后当天重开，按上一轮盈亏分组。这里只统计重开这一轮的结果。",
+  ],
   lower: [
     "低价再买",
     "其余周期",
@@ -105,7 +135,7 @@ export function Coach({ p, params }: Screen) {
       <div className="heading">
         <div>
           <h1>Trading coach</h1>
-          <p>个人交易复盘 · 纽约时间 · USD</p>
+          <p>从空仓到再次清仓算一轮 · 纽约时间 · USD</p>
         </div>
         <div className="tools">
           <CalendarDays />
@@ -124,7 +154,8 @@ export function Coach({ p, params }: Screen) {
       {d ? (
         <>
           <div className="gc-day">
-            {d.day} 当日成交 {d.daily_fills} 笔 · 已实现 {usd(d.daily_realized)}
+            {d.day} 当日成交 {d.daily_fills} 笔 · 当日已实现{" "}
+            {usd(d.daily_realized)} · 下方统计累计至当日
             {d.daily_fills > 0 && (
               <a className="textlink" href={dayHistory(p.id, d.day)}>
                 查看当日成交 →
@@ -136,7 +167,14 @@ export function Coach({ p, params }: Screen) {
               </button>
             )}
           </div>
-          <Dashboard key={p.id + d.fingerprint} p={p} d={d} refresh={q.retry} />
+          <Dashboard
+            key={p.id + d.fingerprint + params.toString()}
+            p={p}
+            d={d}
+            refresh={q.retry}
+            initialCycle={params.get("cycle") || ""}
+            initialGroup={params.get("group") || ""}
+          />
         </>
       ) : (
         <Pending error={q.error} retry={q.retry} />
@@ -145,10 +183,172 @@ export function Coach({ p, params }: Screen) {
   );
 }
 
-function Dashboard({ p, d, refresh }: Props) {
+const signals = {
+  recurring: "反复亏损",
+  concentrated: "表现不稳定",
+  limited: "样本较少",
+  mixed: "未发现稳定劣势",
+};
+type Pattern = Brief["patterns"][number];
+function checkText(h: Pattern, check: string, a: Stats, isCash: boolean) {
+  if (check === "without_worst" && h.worst_symbol)
+    return (
+      <>
+        去掉组内净亏最多的 {h.worst_symbol}，其余周期合计{" "}
+        {usd(h.without_symbol)}。
+      </>
+    );
+  if (check === "same_symbol" && h.common_symbols)
+    return (
+      <>
+        逐只比较两组都有的 {h.common_symbols} 只股票，其中 {h.worse_symbols}{" "}
+        只在本组的每千美元盈亏更低。
+      </>
+    );
+  if (check === "cost" && isCash)
+    return (
+      <>
+        按成交价计算为 {usd(a.gross)}，按实际收付为 {usd(a.net)}
+        。差额含费用和舍入等因素。
+      </>
+    );
+  if (check === "cost") return <>缺少报表收付，无法比较成本。</>;
+  if (check === "same_symbol") return <>两组没有可直接比较的共同股票。</>;
+  if (check === "without_worst") return <>样本不足以排除单只股票的影响。</>;
+  if (h.early != null)
+    return (
+      <>
+        按清仓时间平分样本，前半段 {usd(h.early)}，后半段 {usd(h.late)}。
+      </>
+    );
+  return <>只有一轮，暂无法比较前后两段。</>;
+}
+function Patterns({
+  d,
+  stats,
+  selected,
+  choose,
+}: {
+  d: Brief;
+  stats: Record<string, Stats>;
+  selected: string;
+  choose: (k: string) => void;
+}) {
+  const h = d.patterns.find((x) => x.key === selected);
+  const overlap =
+    h &&
+    Object.entries(h.overlap)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1])[0];
+  const a = h && stats[h.key],
+    b = h && stats[h.peer];
+  const day = stats.intraday;
+  const joint = ["overnight_lower", "repeated_lower"].includes(selected)
+    ? stats.multi_day_lower
+    : undefined;
+  if (!d.patterns.length) return null;
+  return (
+    <section className="gc-box gc-patterns" aria-label="习惯对照">
+      <div className="gc-row">
+        <h2>哪些习惯反复伴随亏损？</h2>
+        <small>同一轮可命中多组，金额不可相加</small>
+      </div>
+      <div className="gc-choices">
+        {d.patterns.map((x) => {
+          const g = stats[x.key];
+          return (
+            <button
+              key={x.key}
+              aria-pressed={x.key === selected}
+              onClick={() => choose(x.key)}
+            >
+              <span>{topics[x.key][0]}</span>
+              <strong className={color(g.net)}>{usd(g.net)}</strong>
+              <small>
+                {g.n} 轮 · {g.losses} 亏
+              </small>
+              <span className={"gc-badge " + x.signal}>
+                {signals[x.signal]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {h && a && b && (
+        <>
+          <div className="gc-summary">
+            <div>
+              <b>每买入 $1,000</b>　
+              <span className={color(a.normalized)}>{usd(a.normalized)}</span>{" "}
+              <small>
+                对照 · {topics[h.key][1]}（{b.n} 轮）
+              </small>{" "}
+              <span className={color(b.normalized)}>{usd(b.normalized)}</span>
+            </div>
+            <button
+              className="textlink"
+              onClick={() =>
+                document
+                  .getElementById("gc-ledger")
+                  ?.scrollIntoView({ block: "start" })
+              }
+            >
+              查看 {a.n} 轮明细 ↓
+            </button>
+          </div>
+          <p>
+            {h.losing_days} 个清仓日出现亏损，{h.losing_months}/{h.months}{" "}
+            个月净亏。每轮盈亏中位数 {usd(h.median)}。
+            {a.trimmed !== null && <>剔除最亏的三轮后为 {usd(a.trimmed)}。</>}
+            {joint?.n ? (
+              <>
+                两种习惯重合的 {joint.n} 轮中，{joint.losses} 轮亏损，合计{" "}
+                <b className={color(joint.net)}>{usd(joint.net)}</b>
+                （跨日、低价再买且买入至少 3 笔）。
+              </>
+            ) : (
+              overlap && (
+                <>
+                  其中 {overlap[1]} 轮同时符合「{topics[overlap[0]][0]}」。
+                </>
+              )
+            )}
+          </p>
+          {h.key === "quick_day" && d.mode === "statement" && (
+            <p>
+              合看日内全部 {day.n} 轮，按成交价 {usd(day.gross)}，按报表收付{" "}
+              {usd(day.net)}。差额 {usd(day.gap)} 可能包含费用和舍入。
+            </p>
+          )}
+          <details>
+            <summary>核对个股、时间与判定规则</summary>
+            <p>{topics[h.key][3]}</p>
+            <p>
+              {h.symbols} 只股票中有 {h.losing_symbols} 只净亏。
+              {h.common_symbols > 0 && checkText(h, "same_symbol", a, false)}
+              {h.worst_symbol && checkText(h, "without_worst", a, false)}
+              {checkText(h, "time_split", a, false)}
+            </p>
+            <small>
+              两组各至少 15 轮，本组净亏且按累计买入额折算的盈亏低于对照组，至少
+              5
+              个清仓日出现亏损。分别去掉最亏三轮、净亏最多的股票，以及按清仓顺序分成前后两半，结果均为负才标注反复亏损。分组用于发现历史关联，不能推断因果。每千美元盈亏不等于账户收益率。
+            </small>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Dashboard({ p, d, refresh, initialCycle, initialGroup }: Props) {
   const w = useWrite(p.id);
-  const [topic, choose] = useState(""),
-    [cycle, open] = useState("");
+  const [topic, choose] = useState(
+      Object.hasOwn(topics, initialGroup) ? initialGroup : "",
+    ),
+    [cycle, open] = useState(
+      d.trips.some((t) => t.id === initialCycle) ? initialCycle : "",
+    );
   const stats = Object.fromEntries(d.groups.map((g) => [g.key, g]));
   const all = stats.all;
   const run = d.runs[0],
@@ -157,10 +357,12 @@ function Dashboard({ p, d, refresh }: Props) {
   const key =
     topic ||
     ai?.focus ||
+    d.patterns.find((x) => x.signal === "recurring")?.key ||
     (stats.lower.n ? "lower" : stats.tail.n ? "tail" : "intraday");
   const [label, other, bkey, description] = topics[key];
   const a = stats[key],
     b = stats[bkey];
+  const pattern = d.patterns.find((x) => x.key === key);
   const list = d.trips.filter((t) => t.tags.includes(key));
   const examples = list.length > 1 ? [list[0], list[list.length - 1]] : list;
   const isCash = d.mode === "statement";
@@ -184,7 +386,7 @@ function Dashboard({ p, d, refresh }: Props) {
             all.wins + " 盈 / " + all.losses + " 亏 · 共 " + all.n + " 轮",
           ],
           [
-            isCash ? "已实现盈亏" : "已实现毛盈亏",
+            isCash ? "累计已实现盈亏" : "累计已实现毛盈亏",
             usd(d.realized),
             "平均盈 / 亏 " + usd(all.win_mean) + " / " + usd(all.loss_mean),
             color(d.realized),
@@ -206,6 +408,7 @@ function Dashboard({ p, d, refresh }: Props) {
       </div>
       {all.n ? (
         <>
+          <Patterns d={d} stats={stats} selected={key} choose={choose} />
           <section className="gc-hero">
             <div>
               <div className="gc-brand">
@@ -220,19 +423,29 @@ function Dashboard({ p, d, refresh }: Props) {
               </h2>
               {ai && ai.focus === key ? (
                 <>
-                  <p>
-                    {topics[ai.focus][0]}组有 {stats[ai.focus].n} 轮，合计{" "}
-                    {usd(stats[ai.focus].net)}。
-                    {stats[ai.focus].trimmed && (
-                      <>去掉最亏的三轮，剩余 {usd(stats[ai.focus].trimmed)}。</>
-                    )}
-                  </p>
-                  <p>{ai.question}</p>
+                  {!pattern && (
+                    <p>
+                      {topics[ai.focus][0]}组有 {stats[ai.focus].n} 轮，合计{" "}
+                      {usd(stats[ai.focus].net)}。
+                    </p>
+                  )}
+                  {pattern && (
+                    <p>
+                      <b>AI 选定的核查点 · </b>
+                      {checkText(pattern, ai.check, a, isCash)}
+                    </p>
+                  )}
                   <p>{ai.contrast}</p>
+                  <p>
+                    <b>回看成交时问自己</b>　{ai.question}
+                  </p>
+                  <small>
+                    模型选择分组和核查角度并提问，盈亏与案例数据均由账本计算。
+                  </small>
                 </>
               ) : (
                 <p>
-                  先对比同组两个案例，核对当时的仓位上限、加仓依据和退出记录。模型只生成复盘问题，统计由账本计算。
+                  先对比同组两个案例，核对当时的仓位上限、加仓依据和退出记录。本地模型选择核查重点并提问，金额由账本计算。
                 </p>
               )}
               <div className="gc-row">
@@ -314,7 +527,7 @@ function Dashboard({ p, d, refresh }: Props) {
                       <span className={color(t.net)}>{usd(t.net)}</span>
                     </strong>
                     <small>
-                      买入 {t.buys} 次 · 峰值股数为首笔 {t.peak_multiple} 倍
+                      买入 {t.buys} 笔 · 峰值股数为首笔 {t.peak_multiple} 倍
                       <br />
                       {t.legs} 笔 · {duration(t.minutes)} · 累计买入{" "}
                       {usd(t.spent)}
@@ -329,15 +542,25 @@ function Dashboard({ p, d, refresh }: Props) {
           <section className="gc-box">
             <h2>交易习惯与盈亏</h2>
             <div className="gc-tabs">
-              {Object.entries(topics).map(([k, [text]]) => (
-                <button
-                  key={k}
-                  aria-pressed={key === k}
-                  onClick={() => choose(k)}
-                >
-                  {text}
-                </button>
-              ))}
+              {Object.entries(topics)
+                .filter(
+                  ([k]) =>
+                    ![
+                      "overnight_lower",
+                      "repeated_lower",
+                      "quick_day",
+                      "loss_reentry",
+                    ].includes(k),
+                )
+                .map(([k, [text]]) => (
+                  <button
+                    key={k}
+                    aria-pressed={key === k}
+                    onClick={() => choose(k)}
+                  >
+                    {text}
+                  </button>
+                ))}
             </div>
             <p>{description}</p>
             <div className="gc-scroll">
@@ -415,7 +638,9 @@ function Dashboard({ p, d, refresh }: Props) {
               每千美元按累计买入额折算。亏损不超过三次时不做剔除。各标签可能重叠，持仓规模、标的与行情也会影响结果，分组差异只用于复盘。
             </small>
           </section>
-          <Explorer key={key} d={d} group={key} open={open} />
+          <div id="gc-ledger">
+            <Explorer key={key} d={d} group={key} open={open} />
+          </div>
         </>
       ) : (
         <section className="gc-box">
@@ -523,6 +748,9 @@ function Explorer({
                 {name}
               </option>
             ))}
+          {["overnight_lower", "repeated_lower"].includes(group) && (
+            <option value="multi_day_lower">跨日低价再买且买入 ≥3 笔</option>
+          )}
           <option value="all">全部周期</option>
           <option value="today">当日清仓</option>
         </select>
@@ -633,6 +861,7 @@ function Cycle({
   const [note, write] = useState("");
   const x = q.data;
   const f = x?.fills.find((v) => v.id === x.trip.focus);
+  const last = x?.fills.at(-1);
   const lower = x?.trip.tags.includes("lower");
   const task = (r: Schema["Followed"]) => action(p.id, r);
   return (
@@ -661,6 +890,18 @@ function Cycle({
               查看当时证据与单笔 AI 复盘 <ArrowUpRight />
             </a>
           </div>
+          {last?.decision && (
+            <div className="gc-tip">
+              <b>清仓 · {asDate(last.at, true)} ET</b>
+              <p>
+                {shares(last.shares)} 股 × ${last.price} · 成交后{" "}
+                {shares(last.balance)} 股
+              </p>
+              <a href={route(p.id, "review?decision=" + last.decision)}>
+                查看清仓单的 AI 复盘 <ArrowUpRight />
+              </a>
+            </div>
+          )}
           {x.evidence.map((v, i) => (
             <p key={i}>{v}</p>
           ))}
@@ -765,7 +1006,7 @@ function Cycle({
   );
 }
 
-function Signals({ p, d, refresh }: Props) {
+function Signals({ p, d, refresh }: Pick<Props, "p" | "d" | "refresh">) {
   const w = useWrite(p.id);
   const [sym, pick] = useState(d.open_symbols[0] || ""),
     [cik, set] = useState(""),

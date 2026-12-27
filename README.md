@@ -37,6 +37,8 @@ The session above closed with a realized loss. The largest contributor was MSFT.
 
 A review can cite the ledger for the number of shares sold. It needs a separate record to explain the trader’s intent. Flag an unsupported claim and inspect the resulting candidate in **TraceDance**. A human approves the evidence before it becomes a frozen regression case.
 
+For a review that included example identifiers, TraceDance replays the same frozen inputs with three prompts. A keeps the original instructions. B adds evidence checks. C removes just the example identifiers to test whether the model copies them when sources are empty. Each score is scoped to the selected round and its cases. [Inspect the checks and limitations](docs/setup.md#interpreting-a-review).
+
 [See how regression cases are built](docs/architecture/README.md#review-and-regression)
 
 ## Review a trading day

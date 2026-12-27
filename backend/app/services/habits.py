@@ -1,6 +1,6 @@
 """Round trips are flat-to-flat, never inferred orders. Rebuild using today's reconciled ledger."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal as D
@@ -16,7 +16,7 @@ from app.domain.csv_import import NY
 from app.models import Ledger, Portfolio
 from app.models.imports import RawRow
 from app.models.positions import Part, Revision
-from app.schemas.coach import Execution, RoundTrip, Stats
+from app.schemas.coach import Execution, Pattern, PatternSignal, RoundTrip, Stats
 from app.services.history import number, scope
 from app.services.quality import Evaluation
 from app.services.valuation import dollars
@@ -27,6 +27,7 @@ class Study:
     trips: list[RoundTrip]
     fills: dict[UUID, list[Execution]]
     stats: list[Stats]
+    patterns: list[Pattern]
     realized: D
     partial: D
     daily_realized: D
@@ -75,7 +76,101 @@ def summarize(key: str, rows: list[Outcome], cash: bool) -> Stats:
     )
 
 
+# The cohorts use completed positions, never individual fills. The other side
+# of each comparison is drawn from the same holding or re-entry context.
+COMPARISONS = {
+    "overnight_lower": "overnight_other",
+    "repeated_lower": "twice_lower",
+    "quick_day": "long_day",
+    "loss_reentry": "other_reentry",
+}
+
+
+def compare_patterns(rows: list[Outcome], stats: list[Stats]) -> list[Pattern]:
+    groups = {g.key: g for g in stats}
+    result = []
+    for key, peer in COMPARISONS.items():
+        cohort = [r for r in rows if key in r.trip.tags]
+        control = [r for r in rows if peer in r.trip.tags]
+        if not cohort:
+            continue
+        ordered = sorted(cohort, key=lambda r: (r.trip.exit, str(r.trip.id)))
+        by_symbol: dict[str, D] = defaultdict(D)
+        by_month: dict[str, D] = defaultdict(D)
+        negative_days = set()
+        for r in ordered:
+            closed = r.trip.exit.astimezone(NY).date()
+            by_symbol[r.trip.symbol] += r.net
+            by_month[closed.strftime("%Y-%m")] += r.net
+            if r.net < 0:
+                negative_days.add(closed)
+
+        def values_by_symbol(rr: list[Outcome]) -> dict[str, D]:
+            total: dict[str, D] = defaultdict(D)
+            spend: dict[str, D] = defaultdict(D)
+            for x in rr:
+                total[x.trip.symbol] += x.net
+                spend[x.trip.symbol] += x.spent
+            return {k: v / spend[k] for k, v in total.items() if spend[k] > 0}
+
+        own = values_by_symbol(cohort)
+        peers = values_by_symbol(control)
+        shared = own.keys() & peers.keys()
+        worst = min(by_symbol, key=lambda x: (by_symbol[x], x))
+        net = sum(by_symbol.values(), D(0))
+        without = net - by_symbol[worst] if by_symbol[worst] < 0 and len(by_symbol) > 1 else None
+        left = sum((x.net for x in ordered[: len(ordered) // 2]), D(0))
+        right = net - left
+        g, b = groups[key], groups[peer]
+        label: PatternSignal
+        # An interpretability filter, not an estimate of causal effect.
+        if min(g.n, b.n) < 15 or g.normalized is None or b.normalized is None:
+            label = "limited"
+        elif net >= 0 or D(g.normalized) >= D(b.normalized):
+            label = "mixed"
+        elif (
+            len(negative_days) >= 5
+            and g.trimmed is not None
+            and D(g.trimmed) < 0
+            and without is not None
+            and without < 0
+            and left < 0
+            and right < 0
+        ):
+            label = "recurring"
+        else:
+            label = "concentrated"
+        result.append(
+            Pattern(
+                key=key,
+                peer=peer,
+                signal=label,
+                months=len(by_month),
+                losing_months=sum(x < 0 for x in by_month.values()),
+                symbols=len(by_symbol),
+                losing_symbols=sum(x < 0 for x in by_symbol.values()),
+                losing_days=len(negative_days),
+                median=dollars(median([r.net for r in ordered])),
+                common_symbols=len(shared),
+                worse_symbols=sum(own[k] < peers[k] for k in shared),
+                worst_symbol=worst if without is not None else None,
+                without_symbol=dollars(without) if without is not None else None,
+                early=dollars(left) if len(ordered) > 1 else None,
+                late=dollars(right) if len(ordered) > 1 else None,
+                overlap={k: sum(k in x.trip.tags for x in cohort) for k in COMPARISONS if k != key},
+            )
+        )
+    return result
+
+
 GROUPS = [
+    "multi_day_lower",
+    "repeated_lower",
+    "twice_lower",
+    "quick_day",
+    "long_day",
+    "loss_reentry",
+    "other_reentry",
     "lower",
     "single",
     "other_add",
@@ -155,6 +250,7 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
             excluded += len(steps)
             continue
         previous = None
+        prior_net = D(0)
         legs: list[Execution] = []
         valid = False
         running = Fraction(0)
@@ -242,6 +338,14 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
                 ("intraday" if day == f.trade_date else "overnight")
                 + ("_lower" if focus else "_other")
             )
+            if focus:
+                tags.append("repeated_lower" if buy_count >= 3 else "twice_lower")
+                if buy_count >= 3 and day != f.trade_date:
+                    tags.append("multi_day_lower")
+            if day == f.trade_date:
+                tags.append("quick_day" if minutes < 15 else "long_day")
+            if previous == day:
+                tags.append("loss_reentry" if prior_net < 0 else "other_reentry")
             if not focus:
                 tags.append("other_add" if adds else "single")
             if cash and gross > 0 and net <= 0:
@@ -265,6 +369,7 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
             completed.append(Outcome(t, net, gross, bought))
             all_legs[start.id] = legs
             previous = f.trade_date
+            prior_net = net
             legs = []
             valid = False
         if valid and legs:
@@ -283,6 +388,7 @@ def _analyze(db: Session, p: Portfolio, ledger: Ledger, cut: datetime) -> Study:
         [r.trip for r in completed],
         all_legs,
         groups,
+        compare_patterns(completed, groups),
         sum((x.net for x in completed), open_pnl),
         open_pnl,
         D(realized.numerator) / D(realized.denominator),

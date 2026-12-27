@@ -808,6 +808,12 @@ export interface components {
             /** Parent Run Id */
             parent_run_id?: string | null;
             /**
+             * Prompt
+             * @default baseline
+             * @enum {string}
+             */
+            prompt: "baseline" | "no_examples" | "ledger";
+            /**
              * View
              * @default then
              * @enum {string}
@@ -919,6 +925,8 @@ export interface components {
             open_symbols: string[];
             /** Partial */
             partial: string;
+            /** Patterns */
+            patterns: components["schemas"]["Pattern"][];
             /** Realized */
             realized: string;
             /** Runs */
@@ -1029,6 +1037,8 @@ export interface components {
         Coaching: {
             /** Calls */
             calls: components["schemas"]["ToolCall"][];
+            /** Check */
+            check: string;
             /** Contrast */
             contrast: string;
             /**
@@ -1319,6 +1329,8 @@ export interface components {
         };
         /** Experiment */
         Experiment: {
+            /** C Remove */
+            c_remove: string | null;
             /** Delta */
             delta: string | {
                 [key: string]: string;
@@ -1340,6 +1352,8 @@ export interface components {
             samples: components["schemas"]["Sample"][];
             /** Selected */
             selected: string | null;
+            /** Variants */
+            variants: string[];
         };
         /** Failure */
         Failure: {
@@ -1810,6 +1824,46 @@ export interface components {
             items: components["schemas"]["RunOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** Pattern */
+        Pattern: {
+            /** Common Symbols */
+            common_symbols: number;
+            /** Early */
+            early: string | null;
+            /** Key */
+            key: string;
+            /** Late */
+            late: string | null;
+            /** Losing Days */
+            losing_days: number;
+            /** Losing Months */
+            losing_months: number;
+            /** Losing Symbols */
+            losing_symbols: number;
+            /** Median */
+            median: string;
+            /** Months */
+            months: number;
+            /** Overlap */
+            overlap: {
+                [key: string]: number;
+            };
+            /** Peer */
+            peer: string;
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "recurring" | "concentrated" | "limited" | "mixed";
+            /** Symbols */
+            symbols: number;
+            /** Without Symbol */
+            without_symbol: string | null;
+            /** Worse Symbols */
+            worse_symbols: number;
+            /** Worst Symbol */
+            worst_symbol: string | null;
         };
         /** Performance */
         Performance: {
@@ -2378,6 +2432,8 @@ export interface components {
             created_at: string;
             /** Error */
             error: string | null;
+            /** Expected */
+            expected: number;
             /** Key */
             key: string;
             /** Mode */
@@ -2388,6 +2444,8 @@ export interface components {
             repetition: number;
             /** Status */
             status: string;
+            /** Variants */
+            variants: string[];
         };
         /** RoundTrip */
         RoundTrip: {
@@ -2517,6 +2575,8 @@ export interface components {
              * Format: uuid
              */
             portfolio_id: string;
+            /** Prompt Version */
+            prompt_version: string;
             /** Quality Status */
             quality_status: string;
             /** Stale */
@@ -2673,6 +2733,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Input Hash */
+            input_hash: string;
             /** Order */
             order: string;
             /**
@@ -2680,6 +2742,8 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+            /** Side */
+            side: string;
             /** Source */
             source: string;
             /** Status */
@@ -2688,8 +2752,12 @@ export interface components {
             suite_id: string | null;
             /** Symbol */
             symbol: string;
+            /** Trade At */
+            trade_at: string;
             /** Via */
             via: string;
+            /** View */
+            view: string;
         };
         /** ToolCall */
         ToolCall: {

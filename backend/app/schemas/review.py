@@ -134,6 +134,7 @@ class Queue(BaseModel):
 
 
 class Ask(Input):
+    prompt: Literal["baseline", "no_examples", "ledger"] = "baseline"
     mode: Literal["fixed", "local", "cloud"] = "fixed"
     view: View = "then"
     parent_run_id: UUID | None = None
@@ -179,6 +180,7 @@ class Ref(BaseModel):
 
 
 class RunOut(Out):
+    prompt_version: str
     decision_id: UUID
     decision_version: int
     portfolio_id: UUID

@@ -533,6 +533,9 @@ export function Assistant({ p, params }: Screen) {
             Choose an order to check what was known at the time of the trade.
           </p>
         </div>
+        <a className="primary" href={route(p.id, "coach")}>
+          <Sparkles /> 复盘交易习惯 <ArrowUpRight />
+        </a>
       </div>
       <section className="review-guide">
         <div>
@@ -641,7 +644,7 @@ function Inspect({
   initialView: string;
 }) {
   const [view, setView] = useState(initialView === "later" ? "later" : "then"),
-    [mode, setMode] = useState("fixed"),
+    [override, setMode] = useState(""),
     [selected, select] = useState(initial),
     [rev, bump] = useState(0),
     [cursor, more] = useState("");
@@ -667,6 +670,28 @@ function Inspect({
     rev,
   );
   const r = selected ? run.data : current;
+  const versionLabel = (record: Schema["RunOut"]) =>
+    record.prompt_version === "review-v2-ledger"
+      ? "日常复盘"
+      : record.prompt_version === "review-v1-no-examples"
+        ? "C"
+        : "A";
+  const mode =
+    override ||
+    (r?.mode === "local"
+      ? r.status === "failed" || r.prompt_version === "review-v2-ledger"
+        ? "daily"
+        : r.prompt_version === "review-v1-no-examples"
+          ? "local_c"
+          : "local"
+      : r?.mode === "fixed"
+        ? "fixed"
+        : "fixed");
+  const source = runs.data?.items.find(
+    (x) =>
+      x.id === r?.parent_run_id &&
+      (x.validation_status === "rejected" || x.feedback_count > 0),
+  );
   const w = useWrite(p.id);
   const working = r?.status === "queued" || r?.status === "running";
   const [polls, count] = useState(0);
@@ -713,10 +738,18 @@ function Inspect({
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
               >
-                <option value="local">Qwen3 · Local</option>
+                <option value="daily">日常复盘 · 账本 + Qwen3</option>
+                <option value="local">实验 A · 原始提示</option>
+                <option value="local_c">实验 C · 无编号示例</option>
                 <option value="fixed">Rule-based</option>
               </select>
             </div>
+            {mode === "daily" && (
+              <p>
+                股数由账本核对，模型从可用资料和备选问题中选择。A 和 C
+                用于测试原始回答。
+              </p>
+            )}
             <div className="switcher">
               {[
                 ["then", "At the trade"],
@@ -726,6 +759,7 @@ function Inspect({
                   key={k}
                   aria-pressed={view === k}
                   onClick={() => {
+                    setMode("");
                     setView(k);
                     select("");
                     count(0);
@@ -748,7 +782,17 @@ function Inspect({
                 onClick={() =>
                   w.send<Schema["Started"]>(
                     path + "/review-runs",
-                    { view, mode, parent_run_id: r?.id || null },
+                    {
+                      view,
+                      mode: mode === "fixed" ? "fixed" : "local",
+                      prompt:
+                        mode === "daily"
+                          ? "ledger"
+                          : mode === "local_c"
+                            ? "no_examples"
+                            : "baseline",
+                      parent_run_id: r?.id || null,
+                    },
                     (x) => {
                       select(x.id);
                       more("");
@@ -770,8 +814,10 @@ function Inspect({
             {r && (
               <div className="answer">
                 <small>
-                  {r.model_version} · {r.status} · ledger v{r.data_version} ·
-                  order v{r.decision_version}
+                  {r.model_version}
+                  {r.mode === "local" ? " · " + versionLabel(r) : ""} ·{" "}
+                  {r.status} · ledger v{r.data_version} · order v
+                  {r.decision_version}
                 </small>
                 {r.stale && (
                   <p className="alert">
@@ -781,8 +827,11 @@ function Inspect({
                 {working && <p>Reviewing the frozen evidence…</p>}
                 {r.status === "failed" && (
                   <p className="alert">
-                    <AlertCircle /> Answer withheld · {pretty(r.error_code)}.
-                    Check the source records or retry.
+                    <AlertCircle /> Answer withheld ·{" "}
+                    {r.error_code === "time"
+                      ? "Missing or out-of-window document"
+                      : pretty(r.error_code)}
+                    . Check the source records or retry.
                   </p>
                 )}
                 {r.output && (
@@ -790,6 +839,13 @@ function Inspect({
                     <div className="passed">
                       <CheckCircle2 /> Evidence checks passed
                     </div>
+                    {r.output.facts.some((f) =>
+                      f.text.startsWith("Position immediately after"),
+                    ) && (
+                      <p>
+                        成交后的股数看本笔订单。对账余额对应券商报表日期，两者可能不同。
+                      </p>
+                    )}
                     {(
                       [
                         "facts",
@@ -870,6 +926,17 @@ function Inspect({
                     Open in TraceDance <ArrowUpRight />
                   </a>
                 )}
+                {source && r.output && (
+                  <a
+                    className="textlink"
+                    href={route(
+                      p.id,
+                      "evaluations?run=" + source.id + "&step=results",
+                    )}
+                  >
+                    查看上一版的问题与 TraceDance 回归结果 <ArrowUpRight />
+                  </a>
+                )}
                 {r.output && !p.archived_at && (
                   <Feedback
                     key={r.id}
@@ -896,6 +963,7 @@ function Inspect({
                 className="run"
                 key={x.id}
                 onClick={() => {
+                  setMode("");
                   setView(x.view);
                   select(x.id);
                   count(0);
@@ -903,6 +971,7 @@ function Inspect({
               >
                 <b>
                   {x.mode === "fixed" ? "Rules" : "Local"} ·{" "}
+                  {x.mode === "local" && versionLabel(x) + " · "}
                   {x.view === "then" ? "At trade" : "Hindsight"}
                 </b>{" "}
                 {asDate(x.created_at, true)} · {x.status}

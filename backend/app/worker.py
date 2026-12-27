@@ -17,7 +17,7 @@ from app.models import Ledger, Portfolio
 from app.models.agent import Run
 from app.models.memory import Job
 from app.services import coach, pipeline, regression
-from app.services.assistant import Selection, fixed, nominate, validate
+from app.services.assistant import fixed, nominate, selection_schema, validate
 from app.services.inference import Data, complete
 from app.services.memory import due, own
 
@@ -109,7 +109,7 @@ def tick(engine: Engine, settings: Settings, at: datetime | None = None) -> bool
     if is_review and not error:
         try:
             if mode == "local":
-                raw, usage = complete(snap["model_input"], Selection)
+                raw, usage = complete(snap["model_input"], selection_schema(snap["model_input"]))
             else:
                 raw = fixed(snap["model_input"])
             error, output, refs = validate(snap, raw)

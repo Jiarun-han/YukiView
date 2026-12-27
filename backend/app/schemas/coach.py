@@ -83,13 +83,37 @@ class Coaching(BaseModel):
     focus: str
     question: str
     contrast: str
+    check: str
     elapsed_ms: int
     tokens: int | None
     fingerprint: str
     replay: bool
 
 
+PatternSignal = Literal["recurring", "concentrated", "limited", "mixed"]
+
+
+class Pattern(BaseModel):
+    key: str
+    peer: str
+    signal: PatternSignal
+    losing_days: int
+    symbols: int
+    losing_symbols: int
+    months: int
+    losing_months: int
+    median: str
+    common_symbols: int
+    worse_symbols: int
+    worst_symbol: str | None
+    without_symbol: str | None
+    early: str | None
+    late: str | None
+    overlap: dict[str, int]
+
+
 class Brief(BaseModel):
+    patterns: list[Pattern]
     day: date
     latest: date | None
     days: list[date]
@@ -155,6 +179,19 @@ class FilingResult(BaseModel):
 
 
 class Choice(Input):
-    focus: Literal["lower", "reentry", "intraday", "cost", "short", "volume", "tail"]
+    focus: Literal[
+        "overnight_lower",
+        "repeated_lower",
+        "quick_day",
+        "loss_reentry",
+        "lower",
+        "reentry",
+        "intraday",
+        "cost",
+        "short",
+        "volume",
+        "tail",
+    ]
     question: str = Field(min_length=8, max_length=100)
-    contrast: str = Field(min_length=8, max_length=100)
+    compare_by: Literal["peak", "buys", "minutes"]
+    check: Literal["same_symbol", "time_split", "without_worst", "cost"] = "time_split"

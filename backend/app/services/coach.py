@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Any
 from uuid import UUID
 
+from pydantic import Field, create_model
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,14 +17,15 @@ from app.models import Ledger, Portfolio
 from app.models.memory import Evidence, Item, Job, Note
 from app.models.valuation import ValuationInput
 from app.schemas import coach as s
-from app.services.habits import Study, study
+from app.services.habits import COMPARISONS, Study, study
 from app.services.history import number, scope
 from app.services.inference import MODEL, Data, complete
 from app.services.memory import notes, order, own, packet
 from app.services.valuation import dollars
 
-VERSION = "coach-1"
-SYSTEM = """你负责整理个人历史成交复盘。只输出 JSON。choose focus from the supplied candidates for review. 优先选择有足够样本、剔除极端亏损后仍为负、且与对照组差异大的可检查行为。lower=未清仓时再次买入且成交价低于本轮首买价。reentry=同一标的当天清仓后重开。intraday=纽约同日完成。short=持仓不足十五分钟。volume=开仓当天全账户成交至少十笔。cost=按成交单价为正但按报表金额不再盈利。tail=最大亏损样本。examples 每组是同一行为下结果最差和最好的两个样本。只围绕已选择的同一个行为提问。question 请第一人称询问我在第一个样本下单前预设过什么具体限制（如加仓总额上限），contrast 请第一人称比较两个样本执行时有什么可核对的差异，例如买入次数不同，哪次的持仓峰值超过了自己原先设想的范围？清仓后仓位归零，不询问清仓后持仓。若该组仅一个样本，请只问该样本。不可改问另一行为，不要问该行为是否发生过（已知发生过）。聚焦能用下单前笔记、成交记录核实的事实。两句都以中文问号结束。不要给出答案、数字、股票名称、投资建议、心理判断、原因推断或假定存在笔记。"""
+VERSION = "coach-3"
+SYSTEM = """你帮助交易者复查自己的历史执行记录，只输出 JSON。focus 选择 candidates 的一个键。优先比较同一情境中每千美元盈亏差距大的组，选择剔除极端亏损后仍然亏损且前后两段都亏损的行为。overnight_lower 表示持仓跨日且曾低于首买价再次买入，repeated_lower 表示至少有一次低于首买价的买入且买入总成交至少三笔，不一定多次低价买入，quick_day 表示同日短时间内清仓，loss_reentry 表示亏后同日重开同一标的。lower=低于首价再买，intraday=日内，reentry=同日重开，short=短持，volume=全天高频。
+examples 是同组最低和最高的周期，可能一盈一亏或同号，也可能只有一轮。compare_by 选最值得回看且差异明显的一项。peak 为最高股数相对首笔的倍数，buys 为买入成交笔数，minutes 为持有分钟数。不要自行描述案例。question 只提一个用“我在”开头的中文问题，问首笔下单前是否记录过明确的执行边界，例如加仓的仓位上限。问题不用数字、英文、股票名或盈亏描述，不假定存在原计划、策略或多次低价买入，不虚构规则、不假定有笔记，不猜测动机或因果，不建议买卖。check 选一个最需要核实的替代解释：same_symbol 检查标的差异，time_split 检查前后两段，without_worst 检查极端个股影响，cost 检查收付差额。"""
 PAIRS = {
     "lower": "not_lower",
     "reentry": "first",
@@ -144,6 +146,7 @@ def public(j: Job) -> s.Coaching:
         focus=a.get("focus", ""),
         question=a.get("question", ""),
         contrast=a.get("contrast", ""),
+        check=a.get("check", ""),
         elapsed_ms=x.get("elapsed_ms", 0),
         tokens=x.get("tokens"),
         fingerprint=x["fingerprint"],
@@ -171,7 +174,12 @@ def report(
     start = perf_counter()
     a = study(db, p, lgr, cut)
     groups = {v.key: v for v in a.stats}
-    candidates = {k: v for k, v in PAIRS.items() if groups[k].n}
+    # Outcome-defined tags such as the largest losses cannot predict a habit.
+    candidates = {x.key: x.peer for x in a.patterns if x.signal == "recurring"}
+    if not candidates:
+        candidates = {k: v for k, v in COMPARISONS.items() if min(groups[k].n, groups[v].n) >= 15}
+    if not candidates:
+        candidates = {k: v for k, v in PAIRS.items() if k not in ("tail", "cost") and groups[k].n}
     simple = {
         g.key: dict(
             n=g.n, net=g.net, per_thousand=g.normalized, without_worst_three=g.trimmed, wins=g.wins
@@ -195,7 +203,7 @@ def report(
                 minutes=t.minutes,
                 day=t.entry.astimezone(NY).date().isoformat(),
             )
-            for t in (options[0], options[-1])
+            for t in (options if len(options) == 1 else [options[0], options[-1]])
         ]
     days = sorted(a.days, reverse=True)
     log(
@@ -205,6 +213,7 @@ def report(
         {
             "mode": a.mode,
             "groups": simple,
+            "recurrence": [x.model_dump() for x in a.patterns],
             "examples": examples,
             "flips": groups["all"].flipped,
             "trades_today": a.days[day],
@@ -263,6 +272,7 @@ def report(
         symbols=a.symbols,
         groups=a.stats,
         trips=a.trips,
+        patterns=a.patterns,
         events=events,
         open_symbols=sorted(a.positions),
         notes=active,
@@ -319,25 +329,48 @@ def launch(db: Session, p: Portfolio, lgr: Ledger, body: s.LaunchBrief, now: dat
     return j
 
 
+def contrast_examples(choice: s.Choice, inp: Data) -> str:
+    """Only show facts copied from the frozen cycles, even if both have the same sign."""
+    rows = inp["tools"][0]["result"]["examples"][choice.focus]
+    metric, unit, follow_up = {
+        "peak": ("peak_shares_over_initial", "倍", "持仓股数最高是首笔的多少倍？"),
+        "buys": ("buys", "笔", "买入成交有几笔？"),
+        "minutes": ("minutes", "分钟", "从建仓到清仓用了多久？"),
+    }[choice.compare_by]
+    values = "，".join(f"{r['symbol']}（{r['day']}）{r[metric]} {unit}" for r in rows)
+    return f"{follow_up}{values}。"
+
+
 def infer(payload: Data) -> Data:
     inp = payload["model_input"]
     if digest([VERSION, MODEL, inp]) != payload["fingerprint"]:
         raise ValueError("snapshot_changed")
-    raw, usage = complete(inp, s.Choice)
+    # Constrain the local decoder to eligible cohorts. The ledger, never the
+    # language model, supplies every numerical claim shown next to the questions.
+    schema = create_model(
+        "GuidedChoice",
+        __base__=s.Choice,
+        focus=(str, Field(json_schema_extra={"enum": list(inp["candidates"])})),
+        question=(str, Field(pattern=r"^我在[一-龥，、]{8,68}？$")),
+        check=(
+            str,
+            Field(
+                json_schema_extra={"enum": ["same_symbol", "time_split", "without_worst", "cost"]}
+            ),
+        ),
+    )
+    raw, usage = complete(inp, schema)
     choice = s.Choice.model_validate(raw)
-    if choice.focus not in inp["candidates"] or choice.contrast == choice.question:
+    if choice.focus not in inp["candidates"]:
         raise ValueError("invalid_focus")
-    for q in (choice.question, choice.contrast):
-        if (
-            not q.endswith(("?", "？"))
-            or not re.search("[一-鿿]", q)
-            or re.search(
-                r"[0-9a-zA-Z$%<>]|应该|建议|必然|保证|一定会|推荐|立刻|因为|必赚|恐慌|贪婪|冲动|报复|抄底|追涨|导致|不如|最好",
-                q,
-            )
-        ):
-            raise ValueError("unsupported_question")
-    return {"answer": choice.model_dump(), "tokens": usage.get("total_tokens")}
+    q = choice.question
+    if not re.fullmatch(r"我在[一-龥，、]{8,68}？", q) or re.search(
+        r"应该|建议|必然|保证|一定会|推荐|立刻|因为|必赚|恐慌|贪婪|冲动|报复|抄底|追涨|导致|不如|最好|必须|止损卖出|稳赚|肯定|减仓吧|亏|盈利|赚钱|获利|两轮|两次|两个周期",
+        q,
+    ):
+        raise ValueError("unsupported_question")
+    answer = {**choice.model_dump(), "contrast": contrast_examples(choice, inp)}
+    return {"answer": answer, "tokens": usage.get("total_tokens")}
 
 
 def detail(

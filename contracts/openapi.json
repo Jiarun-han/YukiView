@@ -70,6 +70,16 @@
             ],
             "title": "Parent Run Id"
           },
+          "prompt": {
+            "default": "baseline",
+            "enum": [
+              "baseline",
+              "no_examples",
+              "ledger"
+            ],
+            "title": "Prompt",
+            "type": "string"
+          },
           "view": {
             "default": "then",
             "enum": [
@@ -321,6 +331,13 @@
             "title": "Partial",
             "type": "string"
           },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/Pattern"
+            },
+            "title": "Patterns",
+            "type": "array"
+          },
           "realized": {
             "title": "Realized",
             "type": "string"
@@ -364,6 +381,7 @@
           }
         },
         "required": [
+          "patterns",
           "day",
           "latest",
           "days",
@@ -703,6 +721,10 @@
             "title": "Calls",
             "type": "array"
           },
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
           "contrast": {
             "title": "Contrast",
             "type": "string"
@@ -778,6 +800,7 @@
           "focus",
           "question",
           "contrast",
+          "check",
           "elapsed_ms",
           "tokens",
           "fingerprint",
@@ -1453,6 +1476,17 @@
       },
       "Experiment": {
         "properties": {
+          "c_remove": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C Remove"
+          },
           "delta": {
             "anyOf": [
               {
@@ -1511,6 +1545,13 @@
               }
             ],
             "title": "Selected"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
           }
         },
         "required": [
@@ -1518,6 +1559,8 @@
           "digest",
           "rule",
           "delta",
+          "variants",
+          "c_remove",
           "samples",
           "rounds",
           "selected",
@@ -3002,6 +3045,131 @@
           "next_cursor"
         ],
         "title": "Page[RunOut]",
+        "type": "object"
+      },
+      "Pattern": {
+        "properties": {
+          "common_symbols": {
+            "title": "Common Symbols",
+            "type": "integer"
+          },
+          "early": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Early"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "late": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late"
+          },
+          "losing_days": {
+            "title": "Losing Days",
+            "type": "integer"
+          },
+          "losing_months": {
+            "title": "Losing Months",
+            "type": "integer"
+          },
+          "losing_symbols": {
+            "title": "Losing Symbols",
+            "type": "integer"
+          },
+          "median": {
+            "title": "Median",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "overlap": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Overlap",
+            "type": "object"
+          },
+          "peer": {
+            "title": "Peer",
+            "type": "string"
+          },
+          "signal": {
+            "enum": [
+              "recurring",
+              "concentrated",
+              "limited",
+              "mixed"
+            ],
+            "title": "Signal",
+            "type": "string"
+          },
+          "symbols": {
+            "title": "Symbols",
+            "type": "integer"
+          },
+          "without_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Without Symbol"
+          },
+          "worse_symbols": {
+            "title": "Worse Symbols",
+            "type": "integer"
+          },
+          "worst_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Symbol"
+          }
+        },
+        "required": [
+          "key",
+          "peer",
+          "signal",
+          "losing_days",
+          "symbols",
+          "losing_symbols",
+          "months",
+          "losing_months",
+          "median",
+          "common_symbols",
+          "worse_symbols",
+          "worst_symbol",
+          "without_symbol",
+          "early",
+          "late",
+          "overlap"
+        ],
+        "title": "Pattern",
         "type": "object"
       },
       "Performance": {
@@ -4757,6 +4925,10 @@
             ],
             "title": "Error"
           },
+          "expected": {
+            "title": "Expected",
+            "type": "integer"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -4776,6 +4948,13 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
           }
         },
         "required": [
@@ -4785,6 +4964,8 @@
           "repetition",
           "status",
           "completed",
+          "variants",
+          "expected",
           "created_at",
           "error"
         ],
@@ -5082,6 +5263,10 @@
             "title": "Portfolio Id",
             "type": "string"
           },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
           "quality_status": {
             "title": "Quality Status",
             "type": "string"
@@ -5113,6 +5298,7 @@
         "required": [
           "id",
           "created_at",
+          "prompt_version",
           "decision_id",
           "decision_version",
           "portfolio_id",
@@ -5507,6 +5693,10 @@
             "title": "Id",
             "type": "string"
           },
+          "input_hash": {
+            "title": "Input Hash",
+            "type": "string"
+          },
           "order": {
             "title": "Order",
             "type": "string"
@@ -5514,6 +5704,10 @@
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
+            "type": "string"
+          },
+          "side": {
+            "title": "Side",
             "type": "string"
           },
           "source": {
@@ -5540,12 +5734,24 @@
             "title": "Symbol",
             "type": "string"
           },
+          "trade_at": {
+            "title": "Trade At",
+            "type": "string"
+          },
           "via": {
             "title": "Via",
+            "type": "string"
+          },
+          "view": {
+            "title": "View",
             "type": "string"
           }
         },
         "required": [
+          "view",
+          "trade_at",
+          "side",
+          "input_hash",
           "id",
           "run_id",
           "status",

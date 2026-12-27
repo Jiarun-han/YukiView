@@ -12,7 +12,16 @@ from app.models import Ledger
 from app.models.bench import Case, Result, Suite
 from app.models.memory import Job
 from app.schemas.evaluations import Round
-from app.services.benchmark import checked_cases, config_key, evaluate_one
+from app.services.assistant import PROMPT_C_REMOVE
+from app.services.benchmark import (
+    AB,
+    ABC,
+    ABC_VERSION,
+    checked_cases,
+    config_key,
+    evaluate_one,
+    variants_for,
+)
 from app.services.history import scope
 from app.services.inference import MODEL, Data
 from app.services.memory import own
@@ -34,11 +43,12 @@ def round_info(db: Session, ledger: Ledger, suite: Suite) -> list[Round]:
     for config, n, at in rows:
         key = key_for(config, n)
         mode, _, version = config.split("/")
+        variants = ABC if version == ABC_VERSION else AB
         title = (
             "Rule-based"
             if mode == "fixed"
             else MODEL
-            if version == "instruct-2507-v1"
+            if version in ("instruct-2507-v1", ABC_VERSION)
             else suite.manifest["model"]
         )
         if key not in runs:
@@ -49,11 +59,13 @@ def round_info(db: Session, ledger: Ledger, suite: Suite) -> list[Round]:
                 repetition=n,
                 status="partial",
                 completed=0,
+                variants=list(variants),
+                expected=len(variants) * len(suite.manifest["cases"]),
                 created_at=at,
                 error=None,
             )
         runs[key].completed += 1
-        if runs[key].completed == 2 * len(suite.manifest["cases"]):
+        if runs[key].completed == runs[key].expected:
             runs[key].status = "succeeded"
     for j in db.scalars(
         select(Job)
@@ -67,11 +79,13 @@ def round_info(db: Session, ledger: Ledger, suite: Suite) -> list[Round]:
             model=j.payload["model"],
             repetition=j.payload["repeat"],
             status=j.status,
+            variants=j.payload.get("variants", list(AB)),
+            expected=j.payload["size"],
             completed=runs[key].completed if key in runs else 0,
             created_at=j.created_at,
             error=j.error_code,
         )
-    return sorted(runs.values(), key=lambda x: x.created_at, reverse=True)
+    return sorted(runs.values(), key=lambda x: (x.created_at, x.repetition), reverse=True)
 
 
 def enqueue(db: Session, ledger: Ledger, suite: Suite, at: datetime, mode: str) -> Job:
@@ -85,7 +99,8 @@ def enqueue(db: Session, ledger: Ledger, suite: Suite, at: datetime, mode: str) 
     except ValueError as exc:
         raise Problem(409, "snapshot_changed") from exc
     repeat = max((r.repetition for r in history if r.mode == mode), default=0) + 1
-    key = key_for(config_key(mode, "baseline"), repeat)
+    variants = variants_for(cases)
+    key = key_for(config_key(mode, "baseline", variants), repeat)
     j = Job(
         **scope(ledger),
         kind="regression",
@@ -96,7 +111,9 @@ def enqueue(db: Session, ledger: Ledger, suite: Suite, at: datetime, mode: str) 
             "suite": str(suite.id),
             "key": key,
             "cursor": 0,
-            "size": len(cases) * 2,
+            "size": len(cases) * len(variants),
+            "variants": list(variants),
+            "c_remove": PROMPT_C_REMOVE if variants == ABC else None,
             "repeat": repeat,
             "mode": mode,
             "model": MODEL if mode == "local" else "Rule-based",
@@ -127,13 +144,25 @@ def prepare(db: Session, ledger: Ledger, job: Job) -> Work:
         raise ValueError("config drift")
     cases = checked_cases(db, ledger, suite)
     idx = p["cursor"]
-    case = cases[idx // 2]
-    variant = "revised" if idx % 2 else "baseline"
+    # Pre-C jobs have no variant plan. Never upgrade an in-flight A/B round.
+    variants = tuple(p.get("variants", AB))
+    if (
+        variants not in (AB, ABC)
+        or (variants == ABC and variants_for(cases) != ABC)
+        or p.get("c_remove") != (PROMPT_C_REMOVE if variants == ABC else None)
+        or p["key"] != key_for(config_key(p["mode"], "baseline", variants), p["repeat"])
+        or p["size"] != len(cases) * len(variants)
+        or not 0 <= idx < p["size"]
+    ):
+        raise ValueError("Invalid frozen variant plan")
+    case_index, variant_index = divmod(idx, len(variants))
+    case = cases[case_index]
+    variant = variants[variant_index]
     identity = dict(
         **scope(ledger),
         case_id=case.id,
         suite_id=suite.id,
-        config_key=config_key(p["mode"], variant),
+        config_key=config_key(p["mode"], variant, variants),
         repetition=p["repeat"],
     )
     saved = db.scalar(select(Result.id).filter_by(**identity)) is not None

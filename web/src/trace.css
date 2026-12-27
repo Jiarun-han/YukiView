@@ -362,7 +362,7 @@
   height: 100%;
   background: #6783b4;
 }
-.td-blue .td-meter span {
+.td-score-revised .td-meter span {
   background: var(--blue);
 }
 .td progress {
@@ -377,11 +377,163 @@
 }
 .td-matrix button {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 0.65fr;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
   text-align: left;
   border-color: transparent;
   border-bottom-color: var(--border);
   font-size: 12px;
+}
+
+.td-matrix-three button {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+.td-matrix small {
+  font-size: 11px;
+}
+.td .td-matrix .td-good {
+  color: var(--green);
+}
+.td .td-matrix .td-bad {
+  color: var(--red);
+}
+.td-triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.td-score-revised,
+.td-score-revised strong {
+  color: var(--blue);
+}
+.td-score-revised {
+  background: var(--accent);
+}
+.td-violet,
+.td-score-no_examples {
+  --violet: #7247c2;
+  background: color-mix(in srgb, var(--violet) 9%, var(--surface));
+}
+[data-theme="dark"] :is(.td-violet, .td-score-no_examples) {
+  --violet: #c3a7ff;
+}
+.td-violet b,
+.td-score-no_examples b,
+.td-score-no_examples strong {
+  color: var(--violet);
+}
+.td-score-no_examples .td-meter span {
+  background: var(--violet);
+}
+.td-remove {
+  display: block;
+  color: var(--red);
+  margin: 10px 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.td-scores .td-stat {
+  padding: 15px;
+  min-width: 0;
+}
+.td-scores .td-stat > b {
+  font-size: 13px;
+  display: block;
+  margin-bottom: 4px;
+}
+.td-scores .td-meter {
+  margin: 4px 0 11px;
+}
+.td-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.td-responses .td-answer > .td-line {
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+}
+.td-responses .td-answer > small {
+  margin-top: 0;
+}
+.td-triple .td-answer {
+  padding: 13px;
+}
+.td-triple .td-answer dl > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 6px;
+}
+.td-triple .td-answer dt {
+  font-size: 12px;
+}
+.td-triple .td-answer dd {
+  text-align: right;
+}
+.td-triple .td-answer dl > div:last-child {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.td-triple .td-answer dl > div:last-child dd {
+  text-align: left;
+}
+.td-work {
+  container: trace / inline-size;
+}
+@container trace (max-width:740px) {
+  .td-triple.td-responses,
+  .td-triple:has(.td-violet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .td-scores .td-stat {
+    padding: 11px;
+  }
+  .td-steps button > span {
+    display: none;
+  }
+}
+@container trace (max-width:560px) {
+  .td-triple.td-scores {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .td-triple.td-scores .td-stat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 11px 13px;
+    gap: 3px;
+  }
+  .td-triple.td-scores .td-stat > b {
+    margin: 0;
+  }
+  .td-triple.td-scores .td-stat > strong {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  .td-triple.td-scores .td-meter {
+    grid-column: 1 / -1;
+    margin: 4px 0;
+    height: 4px;
+  }
+  .td-triple.td-scores .td-outcomes {
+    grid-column: 1 / -1;
+  }
+}
+.td-sources {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  color: var(--body);
+  background: var(--subtle);
+  border-radius: 9px;
+  font-size: 12px;
+}
+.td-sources code {
+  color: var(--blue);
 }
 .td-footer {
   border-top: 1px solid var(--border);
@@ -432,7 +584,8 @@
 }
 @media (max-width: 650px) {
   .td-pair:has(.td-answer),
-  .td-pair:has(details) {
+  .td-pair:has(details),
+  .td-triple.td-scores {
     grid-template-columns: minmax(0, 1fr);
   }
   .td-steps {
@@ -476,4 +629,17 @@
   .td-rail small {
     font-size: 11px;
   }
+}
+
+.td-explainer {
+  display: grid;
+  gap: 6px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.td-explainer p {
+  margin: 0;
+}
+.td-explainer small {
+  margin-top: 3px;
 }

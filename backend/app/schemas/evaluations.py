@@ -32,6 +32,10 @@ class Change(BaseModel):
 
 
 class Ticket(BaseModel):
+    view: str
+    trade_at: str
+    side: str
+    input_hash: str
     id: UUID
     run_id: UUID
     status: str
@@ -118,6 +122,8 @@ class Round(BaseModel):
     repetition: int
     status: str
     completed: int
+    variants: list[str]
+    expected: int
     created_at: datetime
     error: str | None
 
@@ -146,6 +152,8 @@ class Experiment(BaseModel):
     digest: str
     rule: str
     delta: str | dict[str, str]
+    variants: list[str]
+    c_remove: str | None
     samples: list[Sample]
     rounds: list[Round]
     selected: str | None
