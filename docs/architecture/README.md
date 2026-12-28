@@ -1,57 +1,59 @@
 # Architecture
 
-[Overview](../../README.md) · [Setup](../setup.md) · [中文导览](../README.zh-CN.md)
+[Home](../../README.md) · [Setup](../setup.md) · [Review guide](../reviews.md) · [中文导览](../README.zh-CN.md)
 
 ## System boundary
 
-![System map](system.svg)
+![Browser, API, ledger, leased worker and local analytics paths](system.svg)
 
-The browser sends typed requests to FastAPI. In Compose, Nginx serves the compiled client and forwards calls through the shared network namespace. Only the web port is bound to the host loopback interface. The API and worker use an application role without superuser privileges.
+The application is a single-user workspace. The browser calls a typed FastAPI boundary. PostgreSQL holds the source ledger, review state and job queue. A leased worker processes queued work. Reading orders, generating selected reports and rebuilding warehouse data are separate operations.
 
-| Boundary | Invariant | Implementation |
+| Follow a request | Start in the client | Follow the server |
 | --- | --- | --- |
-| Browser → API | Response metadata must match the selected portfolio. | [Client](../../web/src/api.ts) · [Contract](../../contracts/api.d.ts) |
-| Write → ledger | Reuse an idempotency key on retry. Check the expected version before confirming. | [Transactions](../../backend/app/services/transactions.py) · [Imports](../../backend/app/services/imports.py) |
-| Queue → worker | Claim one job using a row lock and a lease. Reject a stale completion. | [Worker](../../backend/app/worker.py) |
-| Ledger → model | Limit evidence to the decision scope. Validate returned identifiers. | [Review](../../backend/app/services/assistant.py) · [Inference](../../backend/app/services/inference.py) |
+| Find a portfolio or import | [Portfolio](../../web/src/portfolio.tsx) · [Import and quality](../../web/src/operations.tsx) | [Import](../../backend/app/services/imports.py) · [Reconciliation](../../backend/app/services/quality.py) |
+| Account for a sale | [Position tabs](../../web/src/PositionTabs.tsx) · [Performance](../../web/src/Performance.tsx) | [Valuation](../../backend/app/services/valuation.py) · [Positions](../../backend/app/models/positions.py) |
+| Compare habits | [Trading coach](../../web/src/RecentCoach.tsx) | [Round history](../../backend/app/services/review_history.py) · [Habit analysis](../../backend/app/services/coach_focus.py) |
+| Inspect an order | [Order search](../../web/src/review.tsx) · [Decision brief](../../web/src/DecisionBrief.tsx) | [Review API](../../backend/app/api/trade_briefs.py) · [Report storage](../../backend/migrations/versions/010_trade_brief.py) |
+| Publish a report | [Data pipeline](../../web/src/Pipeline.tsx) | [Snapshot service](../../backend/app/services/pipeline.py) · [Worker](../../backend/app/worker.py) |
+| Evaluate a failure | [Original evidence](../../web/src/TraceDance.tsx) · [Ledger suggestions](../../web/src/CoachEval.tsx) | [Evidence cases](../../backend/app/services/benchmark.py) · [Ledger regression](../../backend/app/services/coach_regression.py) |
 
-## Optional coaching
+The [HTTP client](../../web/src/api.ts) uses [generated TypeScript types](../../contracts/api.d.ts) from the [OpenAPI snapshot](../../contracts/openapi.json). The operation IDs below can be searched directly in that snapshot.
 
-The [replay service](../../backend/app/services/replay.py) derives historical comparisons locally. A read returns both the local result and the exact allowlisted metrics available to the model. The [insights API](../../backend/app/api/insights.py) recomputes the snapshot and checks its signature on explicit generation. A [dedicated adapter](../../backend/app/services/deepseek.py) sends only those metrics and the task instructions to DeepSeek. The receipt contains the validated reply. Key storage bypasses the receipt writer. TraceDance uses a separate local path for original evidence.
+## Single-order review
 
-### TraceDance for coaching
+The selected order fixes the time boundary. Sources, settings and a paid generation are separate requests. Let `P` stand for `/api/v1/portfolios/{portfolio_id}` and `B` for `P/decisions/{decision_id}/brief`.
 
-The [coaching evaluation API](../../backend/app/api/coach_evaluations.py) uses a separate portfolio-scoped set of PostgreSQL tables added by migration 009. A validated review and its local trace commit together. The [scorer](../../backend/app/services/coach_scoring.py) records deterministic triage alongside the verbatim structured output. An independent direction audit checks a subset of stated falsifiers on read. Its results can change with the audit version. Votes append separate events.
+| Operation | Request | Responsibility |
+| --- | --- | --- |
+| R61 | `GET B` | Load the order, available context and saved reports. |
+| R67 | `POST B/settings` | Save review-specific recollections, exposure and benchmark preferences. |
+| R62 | `POST B/sources` | Query historical sources explicitly, with no model generation. |
+| R63 | `POST B/analyze` | Check the proposed input and request one bilingual response on confirmation. |
+| R64 | `GET P/trade-briefs` | Read the saved review list. |
+| R65 / R66 | `GET P/coach/focus` and `POST P/coach/focus/analyze` | Read portfolio comparisons or independently request an account-level analysis. |
 
-The [replay service for frozen cases](../../backend/app/services/coach_regression.py) verifies the source and manifest, checks field names and values, then sends the same approved indicators to the two prompts. The confirmation, idempotency key and case lock guard duplicate submissions during normal operation. A provider charge can outlive an interrupted database transaction. A pair stores separate prompt digests, answers and errors. The model alias alone cannot guarantee identical completions.
+1. [Order selection](../../backend/app/services/order_window.py) sets the position cycle and the target step. [Historical sources](../../backend/app/services/public_context.py) and the [step timeline](../../backend/app/services/review_timeline.py) restrict public evidence to its availability time.
+2. [Grouping](../../backend/app/services/review_episodes.py) tests whether nearby purchases could belong to one plan. [Personal history](../../backend/app/services/account_habits.py) evaluates multiple signals against rounds already closed before entry. The coach instead uses the selected account cutoff.
+3. [Decision input and response handling](../../backend/app/services/decision_memo.py) prepare the preview and process the bilingual reply. The [credential store](../../backend/app/services/vault.py) is separate from the review record.
+4. [Evidence checks](../../backend/app/services/decision_checks.py) and [reasoning checks](../../backend/app/services/review_reasoning.py) identify selected conflicts. [Review context](../../web/src/ReviewContext.tsx) shows the original input and relevant flags. Checking stored text does not request another model response.
 
-Local historical comparisons are separate from prompt input. Neither the old textual answer, the screen, the local tool history nor user feedback enters the model request. The public checkout contains no imported reviews, cases, pair results or provider credentials.
+Compare the implementation with the [review tests](../../backend/tests/test_trade_briefs.py), [context tests](../../backend/tests/test_review_context.py) and [habit tests](../../backend/tests/test_account_habits.py). A passing test cannot establish whether a suggestion addressed the user's actual decision.
 
 ## Data pipeline
 
-![From import validation through dbt and an independent local SQL check](pipeline.svg)
+![From import validation through dbt and a local SQL cross-check](pipeline.svg)
 
-**Read.** Take a repeatable-read snapshot. Check opening quantities, cost basis, closing broker quantities and fill order before handing the input to an isolated analytics process. This releases the database transaction before dbt runs.
-
-**Build.** Create a candidate schema. For incremental work, compare fingerprints by instrument. A correction can change every later cost allocation for that symbol, so the build recomputes its history. Unchanged instruments can reuse prior results. Full rebuild and date-based repair are available.
-
-**Check.** The [dbt project](../../warehouse/dbt/models) builds seven models. The daily mart aggregates by portfolio and New York trading day. A separate local FakeSnow run checks the SQL output and the [monthly ranking](../../warehouse/snowflake/monthly.sql). It does not measure hosted Snowflake performance.
-
-**Publish.** Compare the ledger totals and daily figures. If the underlying version changes or checks fail, keep the previous successful release. [Overview](../../web/src/portfolio.tsx) hides a stale report. [Data pipeline](../../web/src/Pipeline.tsx) retains the run history.
-
-Source paths include the [snapshot service](../../backend/app/services/pipeline.py), [warehouse build](../../warehouse/orchestration/build.py) and [daily mart](../../warehouse/dbt/models/mart_portfolio_review.sql).
+1. **Read.** Take a repeatable-read snapshot. Check opening quantities, cost basis, closing broker quantities and fill order. Release the database transaction before dbt runs.
+2. **Build.** Create a candidate schema. Compare fingerprints per instrument. Earlier corrections can affect all later cost allocations, so a changed instrument is rebuilt from the beginning. Unchanged instruments can reuse prior results.
+3. **Check.** The [dbt project](../../warehouse/dbt/models) builds seven models. The [daily mart](../../warehouse/dbt/models/mart_portfolio_review.sql) aggregates by portfolio and New York trading day. A [local build process](../../warehouse/orchestration/build.py) cross-checks output with FakeSnow and [monthly ranking SQL](../../warehouse/snowflake/monthly.sql). Both paths share the input. Broker reconciliation remains independent. Hosted Snowflake performance is outside this check.
+4. **Publish.** Verify totals, version and job lease. Retain the previous successful release on failure. The pipeline page keeps the job history. A source change can make an older report stale.
 
 ## Review and regression
 
-![TraceDance candidate, approval, frozen input and paired evaluation](evaluation.svg)
+![Evidence workflow from a failed check through human approval, freezing and local replay](evaluation.svg)
 
-Consider an answer that explains an order using a note written after the trade. A validator can flag the unsupported attribution. An investor can also report it directly.
+**Original evidence workflow.** [Candidate routes](../../backend/app/api/evaluations.py) expose scanning and human review. Approved cases preserve evidence and verified input hashes. [Local replay](../../backend/app/services/regression.py) runs prompt variants on frozen evidence. Judgments remain separate from mechanical checks.
 
-1. **Nominate.** Keep the original run, the selected decision revision and the ordered tool responses. Duplicate nominations share the run, behavior, cutoff and rule version.
-2. **Review.** A reviewer confirms the error category and records a reason. The backend checks the original decision version, tool sequence, input hash and evidence. Incomplete traces cannot be frozen.
-3. **Freeze.** The accepted trace becomes a versioned challenge case in a development suite. The input contains the task, system instruction and original tool results. The failed answer and feedback stay outside the prompt.
-4. **Replay.** A local model runs the baseline and revised instructions against the same evidence. The system compares case outcomes, flags fixes and regressions, and records human judgements separately. A prompt change does not retrain the model.
+**Earlier ledger coaching.** The [comparison service](../../backend/app/services/replay.py) derives restricted metrics locally. The [insights API](../../backend/app/api/insights.py) checks their signature. The [coaching evaluation API](../../backend/app/api/coach_evaluations.py) supports frozen comparisons, [response checks](../../backend/app/services/coach_scoring.py) and two explicitly confirmed billable calls.
 
-The public edition starts with an empty evaluation queue. A case derived from a reported error is a targeted regression test. Its pass rate alone cannot establish general model quality.
-
-[Candidate API](../../backend/app/api/evaluations.py) · [Case construction](../../backend/app/services/benchmark.py) · [Regression worker](../../backend/app/services/regression.py) · [TraceDance UI](../../web/src/TraceDance.tsx)
+**Coverage limit.** The diagram describes original evidence cases. Single-order and account-habit replies have independent storage and validation. Their warnings do not automatically enter either regression workflow. [Review eligibility and costs](../reviews.md#review-and-regression)
