@@ -150,6 +150,18 @@
             "title": "Alternative",
             "type": "string"
           },
+          "counter": {
+            "default": "",
+            "maxLength": 620,
+            "title": "Counter",
+            "type": "string"
+          },
+          "habit": {
+            "default": "",
+            "maxLength": 620,
+            "title": "Habit",
+            "type": "string"
+          },
           "lesson": {
             "maxLength": 310,
             "minLength": 3,
@@ -559,6 +571,11 @@
       },
       "BriefView": {
         "properties": {
+          "attempts": {
+            "default": 0,
+            "title": "Attempts",
+            "type": "integer"
+          },
           "can_recheck": {
             "default": false,
             "title": "Can Recheck",
@@ -613,6 +630,17 @@
               }
             ],
             "title": "Preview Json"
+          },
+          "previous_preview_json": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Preview Json"
           },
           "scene": {
             "$ref": "#/components/schemas/Scene"
@@ -936,6 +964,72 @@
         "title": "Claim",
         "type": "object"
       },
+      "CoachAnswer": {
+        "properties": {
+          "attempt": {
+            "default": "",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sequence": {
+            "default": 1,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature"
+        ],
+        "title": "CoachAnswer",
+        "type": "object"
+      },
       "CoachBoard": {
         "properties": {
           "audit": {
@@ -1003,6 +1097,126 @@
           }
         },
         "title": "CoachChange",
+        "type": "object"
+      },
+      "CoachNote": {
+        "properties": {
+          "en": {
+            "$ref": "#/components/schemas/Lesson"
+          },
+          "topic": {
+            "enum": [
+              "lower",
+              "reopen",
+              "quick",
+              "trim",
+              "overnight",
+              "add"
+            ],
+            "title": "Topic",
+            "type": "string"
+          },
+          "zh": {
+            "$ref": "#/components/schemas/Lesson"
+          }
+        },
+        "required": [
+          "topic",
+          "zh",
+          "en"
+        ],
+        "title": "CoachNote",
+        "type": "object"
+      },
+      "CoachView": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/Example"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "preview_json": {
+            "title": "Preview Json",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "through": {
+            "format": "date-time",
+            "title": "Through",
+            "type": "string"
+          }
+        },
+        "required": [
+          "through",
+          "orders",
+          "examples",
+          "groups",
+          "latest",
+          "symbol",
+          "configured",
+          "signature",
+          "report",
+          "preview_json",
+          "eligible"
+        ],
+        "title": "CoachView",
         "type": "object"
       },
       "Coaching": {
@@ -1277,6 +1491,35 @@
           "basis"
         ],
         "title": "Compare",
+        "type": "object"
+      },
+      "Comparison": {
+        "properties": {
+          "matches": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "others": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "topic": {
+            "enum": [
+              "lower",
+              "reopen",
+              "quick",
+              "trim",
+              "overnight",
+              "add"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "matches",
+          "others"
+        ],
+        "title": "Comparison",
         "type": "object"
       },
       "Confirmation": {
@@ -1777,6 +2020,79 @@
           "checked"
         ],
         "title": "Evidence",
+        "type": "object"
+      },
+      "Example": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change": {
+            "title": "Change",
+            "type": "number"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "reentry_known": {
+            "default": true,
+            "title": "Reentry Known",
+            "type": "boolean"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "enum": [
+                "lower",
+                "reopen",
+                "quick",
+                "trim",
+                "overnight",
+                "add"
+              ],
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "triggers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Trigger"
+            },
+            "propertyNames": {
+              "enum": [
+                "lower",
+                "reopen",
+                "quick",
+                "trim",
+                "overnight",
+                "add"
+              ]
+            },
+            "title": "Triggers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "decision",
+          "symbol",
+          "at",
+          "change",
+          "minutes",
+          "tags"
+        ],
+        "title": "Example",
         "type": "object"
       },
       "Execution": {
@@ -2305,6 +2621,49 @@
           "reason"
         ],
         "title": "Grade",
+        "type": "object"
+      },
+      "Group": {
+        "properties": {
+          "contrary_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrary Pct"
+          },
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "losses": {
+            "default": 0,
+            "title": "Losses",
+            "type": "integer"
+          },
+          "typical_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Pct"
+          },
+          "wins": {
+            "default": 0,
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "title": "Group",
         "type": "object"
       },
       "Holding": {
@@ -2988,6 +3347,42 @@
         "title": "LaunchBrief",
         "type": "object"
       },
+      "Lesson": {
+        "properties": {
+          "action": {
+            "maxLength": 450,
+            "minLength": 10,
+            "title": "Action",
+            "type": "string"
+          },
+          "decision": {
+            "maxLength": 300,
+            "minLength": 8,
+            "title": "Decision",
+            "type": "string"
+          },
+          "evidence": {
+            "maxLength": 600,
+            "minLength": 10,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "exception": {
+            "maxLength": 440,
+            "minLength": 8,
+            "title": "Exception",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "evidence",
+          "exception",
+          "action"
+        ],
+        "title": "Lesson",
+        "type": "object"
+      },
       "LimitEffect": {
         "properties": {
           "allowed": {
@@ -3294,6 +3689,17 @@
       },
       "Memo": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
           "cautions": {
             "items": {
               "type": "string"
@@ -4036,6 +4442,16 @@
             "title": "Comparable",
             "type": "integer"
           },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "complete": {
             "default": false,
             "title": "Complete",
@@ -4095,6 +4511,17 @@
             "title": "Exits Seen",
             "type": "integer"
           },
+          "fill_result_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fill Result Pct"
+          },
           "first_loss_share": {
             "anyOf": [
               {
@@ -4105,6 +4532,17 @@
               }
             ],
             "title": "First Loss Share"
+          },
+          "gross_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Basis"
           },
           "held_minutes": {
             "anyOf": [
@@ -4178,6 +4616,11 @@
               }
             ],
             "title": "Previous Match At"
+          },
+          "prior_closed": {
+            "default": 0,
+            "title": "Prior Closed",
+            "type": "integer"
           },
           "prior_count": {
             "default": 0,
@@ -5778,6 +6221,54 @@
         "title": "ReplayCoach",
         "type": "object"
       },
+      "RequestFocus": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "const": true,
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "previous_attempt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Attempt"
+          },
+          "retry_paid": {
+            "default": false,
+            "title": "Retry Paid",
+            "type": "boolean"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature",
+          "consent"
+        ],
+        "title": "RequestFocus",
+        "type": "object"
+      },
       "ResponseNote": {
         "additionalProperties": false,
         "properties": {
@@ -5919,6 +6410,22 @@
         "title": "Response[Change]",
         "type": "object"
       },
+      "Response_CoachAnswer_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoachAnswer"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[CoachAnswer]",
+        "type": "object"
+      },
       "Response_CoachBoard_": {
         "properties": {
           "data": {
@@ -5949,6 +6456,22 @@
           "meta"
         ],
         "title": "Response[CoachChange]",
+        "type": "object"
+      },
+      "Response_CoachView_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoachView"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Response[CoachView]",
         "type": "object"
       },
       "Response_Coaching_": {
@@ -8353,6 +8876,26 @@
         "title": "TraceEvent",
         "type": "object"
       },
+      "Trigger": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "at"
+        ],
+        "title": "Trigger",
+        "type": "object"
+      },
       "Update": {
         "additionalProperties": false,
         "properties": {
@@ -9695,6 +10238,283 @@
           }
         },
         "summary": "Filing Sync"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/coach/focus": {
+      "get": {
+        "operationId": "R65",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_CoachView_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Recent Focus"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/coach/focus/analyze": {
+      "post": {
+        "operationId": "R66",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestFocus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_CoachAnswer_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Analyze Focus"
       }
     },
     "/api/v1/portfolios/{portfolio_id}/coach/follow": {

@@ -427,6 +427,7 @@ function Report({
   onDraft?: (text: string) => void;
 }) {
   const f = { ...data.facts, ...data.comparison, ...data.breakdown.facts };
+  const [confirmPaid, askPaid] = useState(false);
   const [configured, ready] = useState(data.configured),
     [settings, open] = useState(setup),
     [issue, setIssue] = useState(""),
@@ -544,14 +545,17 @@ function Report({
             <div className="iv-head">
               <span className="iv-kicker">
                 <Sparkles size={17} />
-                {t("AI 复盘", "AI review")} · DeepSeek Flash
+                {t("旧版账本对照", "Legacy ledger comparison")} · DeepSeek Flash
               </span>
               {!p.archived_at && (
                 <div className="iv-buttons">
                   <button
                     className="textlink"
                     disabled={writing}
-                    onClick={() => open(!settings)}
+                    onClick={() => {
+                      askPaid(false);
+                      open(!settings);
+                    }}
                   >
                     {settings
                       ? t("收起设置", "Hide settings")
@@ -567,6 +571,11 @@ function Report({
                         open(true);
                         return;
                       }
+                      if (!confirmPaid) {
+                        askPaid(true);
+                        return;
+                      }
+                      askPaid(false);
                       w.send<Schema["Commentary"]>(
                         url + "/generate",
                         {
@@ -586,10 +595,20 @@ function Report({
                     <Sparkles size={16} />
                     {w.busy
                       ? t("正在解读…", "Analyzing…")
-                      : saved
-                        ? t("重新生成解读", "Analyze again")
-                        : t("生成 AI 复盘", "Generate AI review")}
+                      : confirmPaid
+                        ? t(
+                            "确认调用 DeepSeek · 计费一次",
+                            "Confirm one paid call",
+                          )
+                        : saved
+                          ? t("重新生成解读", "Analyze again")
+                          : t("生成 AI 复盘", "Generate AI review")}
                   </button>
+                  {confirmPaid && (
+                    <button onClick={() => askPaid(false)}>
+                      {t("取消", "Cancel")}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

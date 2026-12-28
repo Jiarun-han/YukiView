@@ -459,3 +459,59 @@
     font-size: 12px;
   }
 }
+
+.mb-state {
+  margin: 20px 0;
+}
+.mb-state.needs-attention {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #bc8126;
+  border-radius: 10px;
+  background: var(--subtle);
+}
+.research .mb-state h2 {
+  font-size: clamp(20px, 1.8vw, 25px);
+  margin: 0 0 8px;
+}
+.research .mb-state p + p {
+  margin-top: 5px;
+}
+.mb-review .mb-found,
+.mb-review .mb-actions {
+  margin-top: 18px;
+}
+.research .mb-why p + h3 {
+  margin-top: 18px;
+}
+.research .mb-review .mb-checkout {
+  width: 100%;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--accent);
+  line-height: 1.55;
+}
+.research .mb-checkout p {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.mb-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 300px;
+  overflow: auto;
+  line-height: 1.65;
+  font-size: 12px;
+}
+.mb-review .mb-actions button {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  min-height: 36px;
+}
+.mb-review .mb-flagged summary {
+  cursor: pointer;
+}
+.mb-review .mb-habits {
+  margin-block: 14px;
+}

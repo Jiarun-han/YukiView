@@ -406,7 +406,7 @@ export function App() {
   const p = list.find((x) => x.id === id);
   const manage = kind === "portfolios" || !kind;
   // The trade list and drill-down need only a page of orders or the selected one.
-  const orderPage = page === "history" || page === "review";
+  const orderPage = page === "history" || page === "review" || page === "coach";
   const sum = useRead<Schema["Overview"]>(
     p && !orderPage ? base(p.id) + "/summary" : "",
     p?.id,

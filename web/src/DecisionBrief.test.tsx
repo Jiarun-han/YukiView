@@ -22,6 +22,8 @@ function mockFlow(mode: "ready" | "missing" | "saved" | "news" | "flagged") {
     strength: "The sale reduced risk.",
     mistake: "The new exposure needs a reason.",
     why: "The announcement did not verify margins.",
+    habit: "There are no comparable earlier orders.",
+    counter: "The rebound did not establish customer demand.",
     alternative: "Keep the existing position.",
     lesson: "Separate product launches from revenue.",
   };
@@ -128,6 +130,8 @@ it("gets public sources separately, then makes one explicit paid request for bot
   const find = await screen.findByText(/Get historical sources/);
   expect(calls).toEqual(["brief"]);
   fireEvent.click(find);
+  expect(document.querySelector(".mb-answer")).toBeNull();
+  fireEvent.click(await screen.findByText(/Generate trade review/));
   const generate = await screen.findByText(/One paid call/);
   expect(calls).toEqual(["brief", "sources"]);
   fireEvent.click(generate);
@@ -166,18 +170,18 @@ it("a headline alone cannot enable a paid review", async () => {
 
 it("withholds a contradicted memo from both the verdict and the journal draft", async () => {
   const { calls, draft, assessment } = mockFlow("flagged");
-  await screen.findByText(/pause this lower-priced add/);
+  await screen.findByText(/AI review needs attention/);
   expect(document.querySelector(".mb-habits")?.textContent).toContain(
     "2 were at a lower price",
   );
-  expect(document.querySelector(".mb-flagged")?.hasAttribute("open")).toBe(
-    false,
-  );
-  expect(document.querySelector(".mb-answer")?.textContent).not.toContain(
+  expect(document.querySelector(".mb-answer")).toBeNull();
+  expect(screen.queryByText(/Use in journal draft/)).toBeNull();
+  expect(document.querySelector(".mb-flagged")?.textContent).toContain(
     assessment.verdict,
   );
-  fireEvent.click(screen.getByText(/Use in journal draft/));
-  expect(draft.mock.calls[0][0]).not.toContain(assessment.verdict);
+  expect(draft).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Review regeneration options"));
+  fireEvent.click(screen.getByText("Cancel"));
   expect(calls).toEqual(["brief"]);
 });
 
@@ -210,11 +214,11 @@ it("retains a bounded review without labelling an unverified sale a full exit", 
       }
     />,
   );
-  await screen.findByText(/Sale proceeds alone/);
+  await screen.findByText(/Missing opening balance/);
   expect(document.querySelector(".mb-habits")?.textContent).toContain(
     "No verified sequence",
   );
-  expect(document.querySelector(".mb-why")?.textContent).toContain("$22.00");
+  expect(document.querySelector(".mb-answer")).toBeNull();
   expect(document.querySelector(".mb-gain")).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 });

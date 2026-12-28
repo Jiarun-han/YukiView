@@ -193,7 +193,19 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
             "alternative": "等需求确认再评估。",
             "lesson": "先验证核心假设。",
         }
-        msg = {"content": json.dumps({"zh": zh, "en": en, "cited": [99 if bad_reference else 1]})}
+        zh.update(
+            habit="无同股历史，不能以往绩支持入场。", counter="反弹虽然有利，但仍缺少需求证据。"
+        )
+        en.update(
+            habit="No comparable history to support entry.",
+            counter="The bounce is encouraging but does not confirm demand.",
+        )
+        assert "personal_history" in json.loads(q["messages"][1]["content"])
+        msg = {
+            "content": json.dumps(
+                {"zh": zh, "en": en, "action": "defer", "cited": [99 if bad_reference else 1]}
+            )
+        }
         return json.dumps({"choices": [{"finish_reason": "stop", "message": msg}]}).encode()
 
     monkeypatch.setattr(pc, "collect", collect)

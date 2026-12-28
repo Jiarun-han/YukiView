@@ -470,6 +470,7 @@ def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = Non
         [
             x
             for x in existing.sources
+            if x.published < cut
             if x.kind != "news"
             or not x.provider.startswith("Google News")
             or relevant_headline(x.title)
@@ -479,24 +480,47 @@ def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = Non
     )
 
     def needed(kind: str) -> bool:
-        return kind in kinds and not any(s.kind == kind for s in sources)
+        return kind in kinds and not any(
+            s.kind == kind and (kind != "news" or not s.provider.startswith("Google News"))
+            for s in sources
+        )
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         price = pool.submit(safe, "market") if needed("market") else None
         index = pool.submit(safe, "benchmark") if needed("benchmark") else None
         if any(needed(k) for k in ("calendar", "earnings", "news")):
-            sources.extend(r for r in safe("issuer") if needed(r.kind))
+            sources.extend(r for r in safe("issuer") if r.published < cut and needed(r.kind))
         tasks = []
         if needed("earnings"):
             tasks.append(pool.submit(safe, "filing"))
-        if needed("news"):
+        if needed("news") and not any(x.kind == "news" for x in sources):
             tasks.append(pool.submit(safe, "news"))
         if price:
             sources = price.result() + sources
         sources.extend(s for task in tasks for s in task.result())
         if index:
             sources.extend(index.result())
-    sources = [s for s in sources if s.published < cut]
+    unique = []
+    news_titles: set[str] = set()
+    news_urls: set[str] = set()
+    has_verified = any(
+        x.kind == "news" and not x.provider.startswith("Google News") and x.published < cut
+        for x in sources
+    )
+    for row in sources:
+        if row.published >= cut:
+            continue
+        if row.kind == "news":
+            if has_verified and row.provider.startswith("Google News"):
+                continue
+            title = re.sub(r"[^a-z0-9一-鿿]", "", row.title.lower())
+            url = row.url.partition("?")[0].partition("#")[0]
+            if (title and title in news_titles) or url in news_urls:
+                continue
+            news_titles.add(title)
+            news_urls.add(url)
+        unique.append(row)
+    sources = unique
     equity = next((s for s in sources if s.kind == "market"), None)
     if equity:
         sources = [s for s in sources if s.kind != "benchmark" or s.published == equity.published]

@@ -2,7 +2,7 @@ import { displayCode } from "./language";
 import { say as localize } from "./language";
 import { Insights } from "./Insights";
 import { say } from "./language";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import {
   ArrowUpRight,
   RefreshCw,
@@ -153,10 +153,75 @@ function action(pid: string, r: Schema["Followed"]) {
   navigate(route(pid, "opportunities?item=" + r.id + "&status=" + r.status));
 }
 
-export function Coach({ p, params }: Screen) {
+const RecentCoach = lazy(() =>
+  import("./RecentCoach").then((m) => ({ default: m.RecentCoach })),
+);
+export function Coach(props: Screen) {
+  const { p, params } = props;
+  const full =
+    params.get("mode") === "account" ||
+    params.has("cycle") ||
+    params.has("group");
+  const day = params.get("day") || "";
+  return (
+    <div className="coach">
+      <div className="heading">
+        <div>
+          <h1>{localize("交易教练", "Trading coach")}</h1>
+          <p>
+            {full
+              ? localize(
+                  "完整账本 · 从空仓到再次清仓算一轮",
+                  "Full ledger · Each round runs from flat to flat",
+                )
+              : localize(
+                  "最近的交易习惯 · 美东时间 · 不自动调用模型",
+                  "Recent trading habits · New York time · No automatic model calls",
+                )}
+          </p>
+        </div>
+        <div className="cf-modes">
+          <a
+            className="button"
+            aria-current={!full ? "page" : undefined}
+            href={route(p.id, "coach" + (day ? "?day=" + day : ""))}
+          >
+            {localize("近期习惯", "Recent habits")}
+          </a>
+          <a
+            className="button"
+            aria-current={full ? "page" : undefined}
+            href={route(
+              p.id,
+              "coach?mode=account" + (day ? "&day=" + day : ""),
+            )}
+          >
+            {localize("完整账本", "Full ledger")}
+          </a>
+        </div>
+      </div>
+      {full ? (
+        <LedgerCoach {...props} />
+      ) : (
+        <Suspense
+          fallback={
+            <div role="status">
+              {localize("读取近期交易…", "Loading recent trades…")}
+            </div>
+          }
+        >
+          <RecentCoach {...props} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+function LedgerCoach({ p, params }: Screen) {
+  const [legacy, setLegacy] = useState(false);
   const day = params.get("day") || "";
   const pick = (date: string) =>
-    navigate(route(p.id, "coach" + (date ? "?day=" + date : "")));
+    navigate(route(p.id, "coach?mode=account" + (date ? "&day=" + date : "")));
   const q = useRead<Brief>(
     base(p.id) + "/coach" + (day ? "?day=" + day : ""),
     p.id,
@@ -171,15 +236,6 @@ export function Coach({ p, params }: Screen) {
   return (
     <div className="coach">
       <div className="heading">
-        <div>
-          <h1>{localize("交易教练", "Trading coach")}</h1>
-          <p>
-            {localize(
-              "从空仓到再次清仓算一轮 · 纽约时间 · USD",
-              "One cycle runs from flat to flat · New York time · USD",
-            )}
-          </p>
-        </div>
         <div className="tools">
           <CalendarDays />
           <input
@@ -232,13 +288,6 @@ export function Coach({ p, params }: Screen) {
               </a>
             )}
           </div>
-          {d.groups[0].n > 0 && (
-            <Insights
-              p={p}
-              target={{ day: d.latest ?? d.day }}
-              setup={params.get("setup") === "deepseek"}
-            />
-          )}
           <Dashboard
             key={p.id + d.fingerprint + params.toString()}
             p={p}
@@ -247,6 +296,20 @@ export function Coach({ p, params }: Screen) {
             initialCycle={params.get("cycle") || ""}
             initialGroup={params.get("group") || ""}
           />
+          {d.groups[0].n > 0 && (
+            <details
+              className="card cf-legacy"
+              onToggle={(e) => setLegacy(e.currentTarget.open)}
+            >
+              <summary>
+                {localize(
+                  "历史模拟与旧版评测 · 展开后读取全账本",
+                  "Historical simulation and legacy evaluation · loads full ledger",
+                )}
+              </summary>
+              {legacy && <Insights p={p} target={{ day: d.latest ?? d.day }} />}
+            </details>
+          )}
         </>
       ) : (
         <Pending error={q.error} retry={q.retry} />

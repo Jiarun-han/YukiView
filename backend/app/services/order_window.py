@@ -14,10 +14,13 @@ from app.domain.csv_import import NY
 from app.models import Ledger
 from app.models.imports import Fill, RawRow
 from app.models.positions import Decision, Part, Revision
+from app.services import review_history as rh
 from app.services.valuation import dollars
 
 
 class OrderWindow(BaseModel):
+    comparison: rh.Comparison | None = None
+    prior_closed: int = 0
     prior_count: int = 0
     comparable: int = 0
     additions_seen: int = 0
@@ -40,6 +43,8 @@ class OrderWindow(BaseModel):
     elapsed_minutes: int | None = None
     realized: str | None = None
     cost: str | None = None
+    gross_basis: str | None = None
+    fill_result_pct: str | None = None
     statement: bool = False
     opening_shares: str | None = None
     first_loss_share: int | None = None
@@ -71,6 +76,8 @@ def pattern(x: Revision, prev: Revision | None) -> str:
     if kind == "add":
         if action(prev) == "trim" and x.after_quantity == prev.before_quantity:
             return "restore"
+        if action(prev) == "trim":
+            return "add"
         return (
             "add_lower"
             if x.avg_price < prev.avg_price
@@ -180,7 +187,37 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
             if not out.previous_match:
                 out.previous_match = x.decision_id
                 out.previous_match_at = x.first_at
+    completed = rh.rounds(
+        [(d.symbol, x) for x in window[:24] if x.cycle_id != r.cycle_id], r.first_at
+    )
+    out.prior_closed = len(completed)
+
+    def contrast() -> rh.Comparison:
+        topic: rh.Topic
+        if out.pattern in {"start", "reentry"}:
+            topic = "reopen"
+        elif out.pattern in {"undo", "staged_exit"} or action(r) == "trim":
+            topic = "trim"
+        elif (
+            out.pattern == "add_lower"
+            or out.additions
+            and out.earlier_buy
+            and out.recent_buy
+            and D(out.recent_buy) < D(out.earlier_buy)
+        ):
+            topic = "lower"
+        elif action(r) == "add" or out.additions:
+            topic = "add"
+        elif out.pattern == "overnight_exit":
+            topic = "overnight"
+        else:
+            topic = "quick"
+        return rh.compare(completed, topic)
+
+    out.comparison = contrast()
     if not r.cycle_id:
+        # A confirmed flat opening needs no earlier basis. Never infer one for a sale.
+        out.complete = bool(r.before_quantity == 0)
         return out
     cycle = [x for x in window if x.cycle_id == r.cycle_id]
     if cycle and cycle[-1].before_quantity != 0 and len(window) == 25:
@@ -207,6 +244,7 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
     out.recent_buy = str(buys[-1].avg_price)
     if len(buys) > 1:
         out.earlier_buy = str(buys[-2].avg_price)
+    out.comparison = contrast()
     out.restored = out.pattern == "undo"
     if action(r) == "close" and len(buys) == len(chain) - 1 and len(buys) > 1:
         losses = [(x.avg_price - r.avg_price) * x.filled_quantity for x in buys]
@@ -240,25 +278,43 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
         return out
     out.statement = statement
     cost = Fraction()
+    gross = Fraction()
     for x in chain:
         total = Fraction(amounts[x.id] if statement else x.avg_price * x.filled_quantity)
         if x.id == r.id and x.before_quantity:
             out.cost = dollars(D(cost.numerator) / D(cost.denominator) / x.before_quantity)
+            out.gross_basis = str(D(gross.numerator) / D(gross.denominator) / x.before_quantity)
         if action(x) in ("start", "add"):
             cost += total
+            gross += Fraction(x.avg_price * x.filled_quantity)
         elif x.before_quantity:
             released = cost * Fraction(x.filled_quantity) / Fraction(x.before_quantity)
             cost -= released
+            gross -= gross * Fraction(x.filled_quantity) / Fraction(x.before_quantity)
             if x.id == r.id:
                 pnl = total - released
                 out.realized = dollars(D(pnl.numerator) / D(pnl.denominator))
+                if released > 0:
+                    out.fill_result_pct = f"{float(100 * pnl / released):+.2f}%"
     return out
 
 
 def cautions(window: OrderWindow, zh: dict[str, str], en: dict[str, str]) -> list[str]:
     """Only raise concerns. Never invent or silently substitute a model response."""
     result = []
-    text = " ".join([*zh.values(), *en.values()])
+    text = "\n".join([*zh.values(), *en.values()])
+    # A warning about a claim is not the claim. Avoid flagging explicit negations.
+    text = re.sub(
+        r"(?:不能|无法|并非|而非|没有依据|没有证据|不可|不应|不是|并不|不宜|并无|不要|避免|别再|防止|不再|不算|不属于|不代表)[^。！？；，,.!?\n]{0,20}(?:追高|低价加仓|低位补仓|恐慌性抛售|害怕踏空|不该清仓|清仓不合理|必须留底仓|取消全清)",
+        "",
+        text,
+    )
+    text = re.sub(
+        r"\b(?:not|cannot|no evidence of|didn't|avoid|never)\s+(?:a |an )?(?:panic sell\w*|chas(?:e|ing) (?:a |the )?(?:price|rally)|averaging down|a mistake)",
+        "",
+        text,
+        flags=re.I,
+    )
     if window.recent_buy and window.earlier_buy:
         direction = D(window.recent_buy) - D(window.earlier_buy)
         if (
@@ -274,7 +330,7 @@ def cautions(window: OrderWindow, zh: dict[str, str], en: dict[str, str]) -> lis
         window.quantity_after
         and D(window.quantity_after) == 0
         and re.search(
-            r"清仓不合理|不该清仓|取消全清|不应全卖|full (?:exit|close|liquidation).{0,16}(?:mistake|wrong|unjustified)|should (?:have )?kept",
+            r"清仓不合理|不该清仓|取消全清|不应全卖|(?:应该|必须|一定要|理应|应当|本应)(?:保留|留)(?:一部分)?(?:原始|初始|原有)?底仓|full (?:exit|close|liquidation).{0,16}(?:mistake|wrong|unjustified)|should (?:have )?kept (?:some |the |a |your |part of |initial |original |core )*(?:position|stake|shares|holding|exposure|lot)\b",
             text,
             re.I,
         )

@@ -411,3 +411,35 @@
 .coach .gc-summary small {
   display: inline;
 }
+
+.cf-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.cf-modes a.button {
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  min-height: 34px;
+}
+.cf-modes .button[aria-current="page"] {
+  background: var(--accent);
+  color: var(--blue);
+}
+.cf-legacy {
+  padding: 18px;
+  margin-top: 16px;
+}
+.cf-legacy summary {
+  cursor: pointer;
+  color: var(--muted);
+}

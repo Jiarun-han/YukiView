@@ -107,6 +107,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/coach/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent Focus */
+        get: operations["R65"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolios/{portfolio_id}/coach/focus/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyze Focus */
+        post: operations["R66"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{portfolio_id}/coach/follow": {
         parameters: {
             query?: never;
@@ -1066,6 +1100,16 @@ export interface components {
         Assessment: {
             /** Alternative */
             alternative: string;
+            /**
+             * Counter
+             * @default
+             */
+            counter: string;
+            /**
+             * Habit
+             * @default
+             */
+            habit: string;
             /** Lesson */
             lesson: string;
             /** Mistake */
@@ -1219,6 +1263,11 @@ export interface components {
         /** BriefView */
         BriefView: {
             /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /**
              * Can Recheck
              * @default false
              */
@@ -1233,6 +1282,8 @@ export interface components {
             persistent: boolean;
             /** Preview Json */
             preview_json: string | null;
+            /** Previous Preview Json */
+            previous_preview_json?: string | null;
             scene: components["schemas"]["Scene"];
             /** Signature */
             signature: string;
@@ -1326,6 +1377,28 @@ export interface components {
             /** Value */
             value?: string | null;
         };
+        /** CoachAnswer */
+        CoachAnswer: {
+            /**
+             * Attempt
+             * @default
+             */
+            attempt: string;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Issue */
+            issue?: string | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            report?: components["schemas"]["CoachNote"] | null;
+            /**
+             * Sequence
+             * @default 1
+             */
+            sequence: number;
+            /** Signature */
+            signature: string;
+        };
         /** CoachBoard */
         CoachBoard: {
             /** Audit */
@@ -1355,6 +1428,43 @@ export interface components {
              * @default 0
              */
             unmatched: number;
+        };
+        /** CoachNote */
+        CoachNote: {
+            en: components["schemas"]["Lesson"];
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add";
+            zh: components["schemas"]["Lesson"];
+        };
+        /** CoachView */
+        CoachView: {
+            /** Configured */
+            configured: boolean;
+            /** Eligible */
+            eligible: boolean;
+            /** Examples */
+            examples: components["schemas"]["Example"][];
+            /** Groups */
+            groups: components["schemas"]["Comparison"][];
+            /** Latest */
+            latest: string | null;
+            /** Orders */
+            orders: number;
+            /** Preview Json */
+            preview_json: string;
+            report: components["schemas"]["CoachAnswer"] | null;
+            /** Signature */
+            signature: string;
+            /** Symbol */
+            symbol: string | null;
+            /**
+             * Through
+             * Format: date-time
+             */
+            through: string;
         };
         /** Coaching */
         Coaching: {
@@ -1465,6 +1575,16 @@ export interface components {
             quantity: string;
             /** Symbol */
             symbol: string;
+        };
+        /** Comparison */
+        Comparison: {
+            matches: components["schemas"]["Group"];
+            others: components["schemas"]["Group"];
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add";
         };
         /** Confirmation */
         Confirmation: {
@@ -1650,6 +1770,36 @@ export interface components {
             flags?: string[];
             /** Sources */
             sources?: components["schemas"]["Source"][];
+        };
+        /** Example */
+        Example: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Change */
+            change: number;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Reentry Known
+             * @default true
+             */
+            reentry_known: boolean;
+            /** Symbol */
+            symbol: string;
+            /** Tags */
+            tags: ("lower" | "reopen" | "quick" | "trim" | "overnight" | "add")[];
+            /** Triggers */
+            triggers?: {
+                [key: string]: components["schemas"]["Trigger"];
+            };
         };
         /** Execution */
         Execution: {
@@ -1846,6 +1996,28 @@ export interface components {
             previous?: string | null;
             /** Reason */
             reason: string;
+        };
+        /** Group */
+        Group: {
+            /** Contrary Pct */
+            contrary_pct?: number | null;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Losses
+             * @default 0
+             */
+            losses: number;
+            /** Typical Pct */
+            typical_pct?: number | null;
+            /**
+             * Wins
+             * @default 0
+             */
+            wins: number;
         };
         /** Holding */
         Holding: {
@@ -2051,6 +2223,17 @@ export interface components {
             /** Replay Id */
             replay_id?: string | null;
         };
+        /** Lesson */
+        Lesson: {
+            /** Action */
+            action: string;
+            /** Decision */
+            decision: string;
+            /** Evidence */
+            evidence: string;
+            /** Exception */
+            exception: string;
+        };
         /** LimitEffect */
         LimitEffect: {
             /** Allowed */
@@ -2178,6 +2361,8 @@ export interface components {
         };
         /** Memo */
         Memo: {
+            /** Action */
+            action?: string | null;
             /** Cautions */
             cautions?: string[];
             /** Cited */
@@ -2415,6 +2600,7 @@ export interface components {
              * @default 0
              */
             comparable: number;
+            comparison?: components["schemas"]["Comparison"] | null;
             /**
              * Complete
              * @default false
@@ -2438,8 +2624,12 @@ export interface components {
              * @default 0
              */
             exits_seen: number;
+            /** Fill Result Pct */
+            fill_result_pct?: string | null;
             /** First Loss Share */
             first_loss_share?: number | null;
+            /** Gross Basis */
+            gross_basis?: string | null;
             /** Held Minutes */
             held_minutes?: number | null;
             /**
@@ -2465,6 +2655,11 @@ export interface components {
             previous_match?: string | null;
             /** Previous Match At */
             previous_match_at?: string | null;
+            /**
+             * Prior Closed
+             * @default 0
+             */
+            prior_closed: number;
             /**
              * Prior Count
              * @default 0
@@ -3008,6 +3203,25 @@ export interface components {
             /** Seal */
             seal: string;
         };
+        /** RequestFocus */
+        RequestFocus: {
+            /**
+             * Consent
+             * @constant
+             */
+            consent: true;
+            /** Day */
+            day?: string | null;
+            /** Previous Attempt */
+            previous_attempt?: string | null;
+            /**
+             * Retry Paid
+             * @default false
+             */
+            retry_paid: boolean;
+            /** Signature */
+            signature: string;
+        };
         /** ResponseNote */
         ResponseNote: {
             /**
@@ -3050,6 +3264,11 @@ export interface components {
             data: components["schemas"]["Change"];
             meta: components["schemas"]["Meta"];
         };
+        /** Response[CoachAnswer] */
+        Response_CoachAnswer_: {
+            data: components["schemas"]["CoachAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Response[CoachBoard] */
         Response_CoachBoard_: {
             data: components["schemas"]["CoachBoard"];
@@ -3058,6 +3277,11 @@ export interface components {
         /** Response[CoachChange] */
         Response_CoachChange_: {
             data: components["schemas"]["CoachChange"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Response[CoachView] */
+        Response_CoachView_: {
+            data: components["schemas"]["CoachView"];
             meta: components["schemas"]["Meta"];
         };
         /** Response[Coaching] */
@@ -3932,6 +4156,19 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** Trigger */
+        Trigger: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+        };
         /** Update */
         Update: {
             /** Previous */
@@ -4734,6 +4971,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_FilingResult_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    R65: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CoachView_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    R66: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestFocus"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CoachAnswer_"];
                 };
             };
             /** @description Bad Request */

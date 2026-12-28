@@ -2,23 +2,83 @@ from datetime import date, datetime
 from uuid import UUID
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import Integer, func, select
 
 from app.domain.csv_import import NY
 from app.errors import Problem
+from app.models import Portfolio, Receipt
 from app.models.memory import Item
 from app.schemas import Response
 from app.schemas import coach as s
-from app.services import coach, filings
+from app.services import coach, coach_focus, filings, review_history
 from app.services.habits import study
 from app.services.history import scope
 from app.services.transactions import respond, write
 
+from .insights import browser
 from .review import access
 from .routes import Db, Key
 from .routes import router as router
 
 ROOT = "/{portfolio_id}/coach"
+
+
+def current_focus(
+    req: Request, db: Db, portfolio_id: UUID, day: date | None
+) -> tuple[Portfolio, coach_focus.CoachView]:
+    p, ledger = access(req, db, portfolio_id)
+    now = req.app.state.clock()
+    cut = coach.boundary(day, now) if day else now
+    data = review_history.focus(db, ledger, cut)
+    item = coach_focus.prepare(data, [p.id, ledger.id], bool(req.app.state.deepseek_key))
+    path = req.url.path.removesuffix("/analyze") + "/analyze"
+    previous = db.scalar(
+        select(Receipt)
+        .filter_by(owner_id=req.app.state.settings.owner_id, path=path, method="POST")
+        .where(Receipt.response["data"]["signature"].astext == item.signature)
+        .order_by(
+            Receipt.response["data"]["sequence"].astext.cast(Integer).desc().nulls_last(),
+            Receipt.created_at.desc(),
+            Receipt.id.desc(),
+        )
+        .limit(1)
+    )
+    if previous:
+        item.report = coach_focus.CoachAnswer.model_validate(previous.response["data"])
+    return p, item
+
+
+@router.get(ROOT + "/focus", operation_id="R65")
+def recent_focus(
+    req: Request, db: Db, portfolio_id: UUID, day: date | None = None
+) -> Response[coach_focus.CoachView]:
+    p, item = current_focus(req, db, portfolio_id, day)
+    return respond(req, item, p)
+
+
+@router.post(ROOT + "/focus/analyze", operation_id="R66")
+def analyze_focus(
+    req: Request, db: Db, portfolio_id: UUID, key: Key, body: coach_focus.RequestFocus
+) -> Response[coach_focus.CoachAnswer]:
+    browser(req)
+
+    def act(now: datetime) -> Response[coach_focus.CoachAnswer]:
+        if not db.scalar(select(func.pg_try_advisory_xact_lock(int(portfolio_id.hex[:15], 16)))):
+            raise Problem(409, "in_progress")
+        p, view = current_focus(req, db, portfolio_id, body.day)
+        if p.archived_at:
+            raise Problem(409, "archived")
+        if view.signature != body.signature:
+            raise Problem(409, "brief_changed")
+        if not view.eligible:
+            raise Problem(409, "insufficient_evidence")
+        if view.report and (not view.report.issue or not body.retry_paid):
+            return respond(req, view.report, p)
+        if body.retry_paid and (not view.report or body.previous_attempt != view.report.attempt):
+            raise Problem(409, "brief_changed")
+        return respond(req, coach_focus.analyze(view, req.app.state.deepseek_key), p)
+
+    return write(req, db, key, body, 200, coach_focus.CoachAnswer, act, portfolio_id)
 
 
 @router.get(ROOT, operation_id="R45")

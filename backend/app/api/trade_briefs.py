@@ -15,7 +15,7 @@ from app.models import Portfolio
 from app.models.positions import TradeBrief
 from app.schemas import Input, Response
 from app.services import decision_memo as dm
-from app.services import order_window, vault
+from app.services import deepseek, order_window, vault
 from app.services import public_context as pc
 from app.services.history import scope
 from app.services.memory import order
@@ -39,6 +39,8 @@ class BriefView(BaseModel):
     preview_json: str | None
     issue: str | None = None
     can_recheck: bool = False
+    previous_preview_json: str | None = None
+    attempts: int = 0
 
 
 class Approval(Input):
@@ -69,26 +71,30 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
     pack = pc.Evidence.model_validate(row.context) if row else None
     saved = row.reports if row else {}
     issue = saved.get("issue")
-    memo = (
-        dm.checked(dm.Memo.model_validate(row.reports), pack)
-        if row and row.reports and pack and not issue
-        else None
-    )
-    if memo and scene.window:
-        memo.cautions = order_window.cautions(
-            scene.window, memo.zh.model_dump(), memo.en.model_dump()
-        )
+    memo = dm.Memo.model_validate(saved) if saved.get("created") else None
     if (
         pack
-        and not memo
         and scene.symbol != "SPY"
         and "benchmark" not in pack.flags
         and not any(s.kind == "benchmark" for s in pack.sources)
     ):
         pack.flags.append("benchmark")
-    preview = saved.get("snapshot") or (
-        dm.preview(scene, pack, history=not bool(memo)) if pack else None
-    )
+    preview = dm.preview(scene, pack) if pack else None
+    original = saved.get("snapshot")
+    if memo and scene.window:
+        memo.cautions = order_window.cautions(
+            scene.window, memo.zh.model_dump(), memo.en.model_dump()
+        )
+        if memo.cautions:
+            issue = "conflict"
+        elif (
+            memo.version != dm.REPORT_VERSION
+            or memo.model != deepseek.MODEL
+            or saved.get("prompt") != digest(dm.PROMPT)
+            or original != preview
+            or not all(a.habit and a.counter for a in (memo.zh, memo.en))
+        ):
+            issue = "outdated"
     return BriefView(
         scene=scene,
         pack=pack,
@@ -96,18 +102,40 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         configured=bool(req.app.state.deepseek_key),
         persistent=vault.location(req.app.state.settings) is not None,
         issue=issue,
-        can_recheck=bool(issue and saved.get("saved")),
+        can_recheck=bool(issue and saved.get("saved") and original == preview and not memo),
         signature=digest(
             [
                 scene.identity,
                 row.context if row else None,
-                dm.VERSION,
+                dm.REPORT_VERSION,
+                deepseek.MODEL,
+                digest(dm.PROMPT),
                 preview,
                 saved.get("attempt_id"),
+                issue,
             ]
         ),
         preview_json=json.dumps(preview, ensure_ascii=False, indent=2) if pack else None,
+        previous_preview_json=json.dumps(original, ensure_ascii=False, indent=2)
+        if issue and original
+        else None,
+        attempts=len(saved.get("archive", [])) + int(bool(saved)),
     )
+
+
+def archived_reports(
+    data: dict[str, object], context: dict[str, object]
+) -> list[dict[str, object]]:
+    if not data:
+        return []
+    archive = data.get("archive", [])
+    return [
+        *(archive if isinstance(archive, list) else []),
+        {
+            "context": data.get("original_context", context),
+            "report": {k: v for k, v in data.items() if k not in ("archive", "original_context")},
+        },
+    ]
 
 
 @router.get(ROOT, operation_id="R61")
@@ -129,7 +157,7 @@ def sources(
         old = view(req, s, row)
         if old.signature != body.signature:
             raise Problem(409, "brief_changed")
-        if row and (row.reports or (old.pack and not old.pack.flags)):
+        if row and ((row.reports and not old.issue) or (old.pack and not old.pack.flags)):
             return respond(req, old, p)
         pack = pc.collect(s.symbol, s.cut, s.price, old.pack)
         if not pack.sources:
@@ -144,6 +172,8 @@ def sources(
                 created_at=now,
             )
             db.add(row)
+        if row.reports and "original_context" not in row.reports:
+            row.reports = {**row.reports, "original_context": row.context}
         row.context = pack.model_dump(mode="json")
         db.flush()
         return respond(req, view(req, s, row), p)
@@ -162,34 +192,44 @@ def analyze_brief(
         item = view(req, s, row)
         if not row or not item.pack or body.signature != item.signature:
             raise Problem(409, "brief_changed")
-        if not item.memo:
-            if not any(x.kind in ("market", "earnings") for x in item.pack.sources):
-                raise Problem(409, "insufficient_evidence")
-            snapshot = row.reports.get("snapshot") or dm.preview(s, item.pack)
-            previous = row.reports
-            recheck = bool(item.issue and not body.retry_paid)
-            if recheck and not item.can_recheck:
-                return respond(req, item, p)
-            try:
-                if recheck:
-                    memo = dm.parse_saved(
-                        previous["saved"], snapshot, datetime.fromisoformat(previous["at"])
-                    )
-                else:
-                    memo = dm.analyze(req.app.state.deepseek_key, snapshot, now)
-            except dm.ReplyProblem as exc:
-                # A rejected generation may be billable. Keep only the bounded
-                # answer and its snapshot locally, not the credential or headers.
-                row.reports = {
-                    "issue": exc.reason,
-                    "saved": exc.saved,
-                    "snapshot": snapshot,
-                    "at": previous["at"] if recheck else now.isoformat(),
-                    "attempt_id": previous["attempt_id"] if recheck else str(req.state.rid),
-                }
+        if item.memo and not item.issue:
+            return respond(req, item, p)
+        previous = row.reports
+        recheck = bool(item.issue and not body.retry_paid)
+        if recheck and not item.can_recheck:
+            return respond(req, item, p)
+        if not any(x.kind in ("market", "earnings") for x in item.pack.sources):
+            raise Problem(409, "insufficient_evidence")
+        if not s.window or not s.window.complete:
+            raise Problem(409, "insufficient_evidence")
+        snapshot = dm.preview(s, item.pack)
+        meta = {
+            "snapshot": snapshot,
+            "at": previous["at"] if recheck else now.isoformat(),
+            "attempt_id": previous["attempt_id"] if recheck else str(req.state.rid),
+            "prompt": previous.get("prompt") if recheck else digest(dm.PROMPT),
+            "archive": previous.get("archive", [])
+            if recheck
+            else archived_reports(previous, row.context),
+        }
+        try:
+            if recheck:
+                memo = dm.parse_saved(
+                    previous["saved"], snapshot, datetime.fromisoformat(previous["at"])
+                )
             else:
-                row.reports = {**memo.model_dump(mode="json"), "snapshot": snapshot}
-            db.flush()
+                memo = dm.analyze(req.app.state.deepseek_key, snapshot, now)
+        except dm.ReplyProblem as exc:
+            row.reports = {**meta, "issue": exc.reason, "saved": exc.saved}
+        except Problem as exc:
+            if exc.code != "deepseek_unavailable":
+                raise
+            # A network interruption can happen after billing. A fresh request
+            # for the same decision must not be sent on refresh or double click.
+            row.reports = {**meta, "issue": "uncertain"}
+        else:
+            row.reports = {**meta, **memo.model_dump(mode="json")}
+        db.flush()
         return respond(req, view(req, s, row), p)
 
     return write(req, db, key, body, 200, BriefView, act, portfolio_id)
@@ -230,9 +270,11 @@ def recent_memos(req: Request, db: Db, portfolio_id: UUID) -> Response[RecentMem
             continue
         if row.fingerprint != s.identity:
             continue
-        memo = dm.checked(
-            dm.Memo.model_validate(row.reports), pc.Evidence.model_validate(row.context)
-        )
+        s.window = order_window.inspect(db, ledger, d, r)
+        report = view(req, s, row)
+        memo = report.memo
+        if not memo or report.issue:
+            continue
         items.append(
             MemoLink(
                 decision=d.id,

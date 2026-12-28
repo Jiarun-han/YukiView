@@ -1,0 +1,244 @@
+.cf {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  color: var(--body);
+}
+.cf > * {
+  min-width: 0;
+}
+.cf .cf-toolbar,
+.cf-toolbar > div,
+.cf-actions,
+.cf-options,
+.cf-title,
+.cf-footer,
+.cf-settings,
+.cf-intro,
+.cf-eyebrow,
+.cf-options button,
+.cf-examples a,
+.cf-step > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cf .cf-toolbar,
+.cf-title,
+.cf-footer,
+.cf-intro {
+  justify-content: space-between;
+}
+.cf .gc-day {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+}
+.cf .cf-toolbar input {
+  width: auto;
+  max-width: 100%;
+  font-size: 13px;
+}
+.cf .card {
+  padding: clamp(16px, 2.1vw, 30px);
+}
+.cf .cf-report {
+  border-top: 3px solid var(--blue);
+  background: var(--surface);
+}
+.cf-eyebrow {
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--blue);
+}
+.cf-eyebrow span {
+  background: var(--accent);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.cf-intro > div {
+  flex: 1 1 400px;
+}
+.cf .cf-report h2 {
+  font-size: clamp(21px, 1.9vw, 29px);
+  line-height: 1.45;
+  margin: 12px 0 7px;
+  text-wrap: pretty;
+  letter-spacing: -0.02em;
+  color: var(--nav);
+}
+.cf .cf-report p,
+.cf details p {
+  line-height: 1.7;
+  color: var(--body);
+  margin: 0;
+  max-width: 70em;
+  font-size: 14px;
+}
+.cf details,
+.cf-step,
+.cf-note {
+  margin-top: 16px;
+}
+.cf .cf-note,
+.cf .cf-step {
+  padding: 16px 18px;
+  background: var(--subtle);
+  border-radius: 12px;
+}
+.cf .cf-step {
+  background: var(--accent);
+  color: var(--blue);
+  margin-bottom: 10px;
+}
+.cf-actions {
+  margin-top: 12px;
+}
+.cf summary {
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.cf pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 250px;
+  overflow: auto;
+  font-size: 12px;
+}
+.cf .cf-title h2 {
+  font-size: 19px;
+  color: var(--nav);
+  margin: 0;
+}
+.cf .cf-title span,
+.cf small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.cf-options {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+  gap: 7px;
+}
+.cf .cf-options button {
+  background: var(--surface);
+  font-size: 13px;
+  padding: 8px 12px;
+  color: var(--body);
+  box-shadow: none;
+  border: 1px solid var(--border);
+  height: auto;
+  min-height: 36px;
+}
+.cf .cf-options [aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--accent);
+  border-color: var(--blue);
+}
+.cf .cf-options small {
+  font-variant-numeric: tabular-nums;
+}
+.cf-columns {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: clamp(18px, 3vw, 48px);
+}
+.cf-group {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(60px, 1fr) 80px;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.cf-group b,
+.cf-examples b {
+  font-size: 14px;
+  color: var(--nav);
+}
+.cf-group span,
+.cf-examples small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.cf-group strong {
+  text-align: right;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cf-axis {
+  height: 8px;
+  border-radius: 6px;
+  position: relative;
+  background: var(--subtle);
+}
+.cf-axis:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 18px;
+  top: -5px;
+  width: 1px;
+  background: var(--muted);
+}
+.cf-axis i {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+}
+.cf-examples a {
+  margin-top: 10px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.cf-examples a:hover {
+  border-color: var(--blue);
+}
+.cf-examples strong {
+  margin-left: auto;
+  font-size: 15px;
+}
+.cf .primary {
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+}
+@media (max-width: 950px) {
+  .cf-columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 500px) {
+  .cf-group {
+    grid-template-columns: minmax(85px, 1fr) 54px 70px;
+    gap: 6px;
+  }
+  .cf-group strong {
+    font-size: 14px;
+  }
+  .cf .cf-options button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .cf-intro > .primary {
+    width: 100%;
+  }
+  .cf-examples a {
+    padding: 8px;
+  }
+  .cf-modes .button {
+    font-size: 12px;
+  }
+}

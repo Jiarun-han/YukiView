@@ -643,12 +643,15 @@ function localInput(s: string) {
     .toISOString()
     .slice(0, 16);
 }
+// Keep the return point in this tab only, scoped to this ledger and filter.
+let reviewReturn: { filter: string; id: string; offset: number } | undefined;
 export function Assistant({ p, params }: Screen) {
   const [stats, setStats] = useState(false);
 
   const [symbol, setSymbol] = useState(params.get("symbol") || "");
   const cursor = params.get("cursor") || "";
   const did = params.get("decision");
+  const fromCoach = params.get("from") === "coach";
   const date = params.get("day") || "";
   const day =
     /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
@@ -673,13 +676,32 @@ export function Assistant({ p, params }: Screen) {
     p.id,
     p.data_version,
   );
+  const filter = JSON.stringify([p.id, p.data_version, day, symbol, cursor]);
+  useEffect(() => {
+    const saved = reviewReturn;
+    if (did || !list.data || !saved || saved.filter !== filter) return;
+    const row = document.querySelector(
+      '[data-review-row="' + CSS.escape(saved.id) + '"]',
+    );
+    if (row) {
+      window.scrollBy(0, row.getBoundingClientRect().top - saved.offset);
+      reviewReturn = undefined;
+    }
+  }, [did, filter, list.data]);
   if (did)
     return (
       <Inspect
         key={[p.id, p.data_version, did, params.toString()].join("/")}
         p={p}
         id={did}
-        back={route(p.id, "review" + query({ day, symbol, cursor }))}
+        back={
+          fromCoach
+            ? route(
+                p.id,
+                "coach" + query({ day, topic: params.get("topic") || "" }),
+              )
+            : route(p.id, "review" + query({ day, symbol, cursor }))
+        }
         initial={params.get("run") || ""}
         initialView={params.get("view") || "then"}
       />
@@ -691,8 +713,8 @@ export function Assistant({ p, params }: Screen) {
           <h1>{localize("AI 复盘", "AI review")}</h1>
           <p>
             {localize(
-              "选任意一笔，查看当时的决策、交易习惯和下一步。打开复盘不收费。",
-              "Choose any order for a free decision review and a comparison with earlier trades.",
+              "点开成交查看个人习惯与已保存的 AI 判断。只有确认生成新报告才计费。",
+              "Open any order to see your trading habits and saved AI report. Only confirmed generation is billed.",
             )}
           </p>
         </div>
@@ -771,7 +793,11 @@ export function Assistant({ p, params }: Screen) {
           <Empty>{localize("没有匹配的委托。", "No matching orders.")}</Empty>
         ) : (
           list.data.items.map((x) => (
-            <div className="row review-order review-pick-row" key={x.id}>
+            <div
+              className="row review-order review-pick-row"
+              key={x.id}
+              data-review-row={x.id}
+            >
               <SymbolTag symbol={x.symbol} />
               <div>
                 <b className={x.side === "BUY" ? "green" : "red"}>
@@ -824,6 +850,15 @@ export function Assistant({ p, params }: Screen) {
               <a
                 className="button"
                 aria-label={localize("复盘委托", "Review order")}
+                onClick={(e) => {
+                  const row = e.currentTarget.closest("[data-review-row]");
+                  if (row)
+                    reviewReturn = {
+                      filter,
+                      id: x.id,
+                      offset: row.getBoundingClientRect().top,
+                    };
+                }}
                 href={route(
                   p.id,
                   "review" + query({ decision: x.id, day, symbol, cursor }),
@@ -984,6 +1019,9 @@ function Inspect({
   back: string;
   initialView: string;
 }) {
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
   const [expanded, expand] = useState(Boolean(initial));
   const [compare, setCompare] = useState(false);
   const draftRef = useRef<((text: string) => void) | null>(null);
@@ -1080,7 +1118,9 @@ function Inspect({
       <div className="heading">
         <div>
           <a className="textlink" href={back}>
-            {localize("← 全部复盘", "← Back to reviews")}
+            {back.includes("/coach")
+              ? localize("← 返回交易教练", "← Back to coach")
+              : localize("← 全部复盘", "← Back to reviews")}
           </a>
           <h1>
             {o.symbol} <span> / </span> {tradeName(o)}
@@ -1094,6 +1134,13 @@ function Inspect({
             {localize(" 成交价 $", " at $")}
             {o.avg_price} · {asDate(o.first_at || o.trade_date, !!o.first_at)}{" "}
             ET
+            {o.before_quantity != null && o.after_quantity != null && (
+              <>
+                {" "}
+                · {localize("持仓", "Position")} {shares(o.before_quantity)} →{" "}
+                {shares(o.after_quantity)} {localize("股", "shares")}
+              </>
+            )}
           </p>
         </div>
         <div className="mb-navigation">
