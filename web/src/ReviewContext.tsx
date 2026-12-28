@@ -61,6 +61,65 @@ function label(step: Step, seq: Step[]) {
 function remark(x: Finding, w: View["scene"]["window"]) {
   const ref = refs[x.observed ?? ""] ?? t("参考价", "reference");
   switch (x.code) {
+    case "unverified_limit":
+      return t(
+        "第 " + x.verified + " 步没有证据表明超过当时的仓位上限。",
+        "No evidence of exceeding the limit at step " + x.verified + ".",
+      );
+    case "step_market":
+      return t(
+        "第 " + x.verified + " 步的行情无法支持原文的方向判断。",
+        "The available prices at step " +
+          x.verified +
+          " do not support the stated direction.",
+      );
+    case "sector_unknown":
+      return t(
+        "第 " + x.verified + " 步缺少同日行业数据。",
+        "No aligned sector data for step " + x.verified + ".",
+      );
+    case "previous_unknown":
+      return t(
+        "第 " + x.verified + " 步缺少当时已收盘的大盘对照。",
+        "No preceding benchmark session for step " + x.verified + ".",
+      );
+    case "wrong_decision":
+      return t(
+        "建议只改了更早的操作，没有说明所选第 " + x.verified + " 步该怎么做。",
+        "The alternative changes an earlier trade without addressing the selected step " +
+          x.verified +
+          ".",
+      );
+    case "compound_missing":
+      return t(
+        "原文另有披露或走势条件。模型只记录了部分触发条件，不能单凭当前价格判断已满足。",
+        "The plan also requires an event or price sequence. Its structured trigger is incomplete. Price alone cannot settle it.",
+      );
+    case "opening_unknown":
+      return t(
+        "这份资料没有当时的开盘价，不能用开盘价解释盈亏。",
+        "No verified session open was supplied for this comparison.",
+      );
+    case "motive_claim":
+      return t(
+        "成交只能说明你做了什么。题材、情绪或唯一持仓理由不能从成交推断。",
+        "Executions alone cannot establish your motive or sole reason for holding.",
+      );
+    case "coverage":
+      return t(
+        "缺少核实过的新闻，无法据此认定公司没有新消息。",
+        "Missing verified coverage cannot establish that there was no news.",
+      );
+    case "control_scope":
+      return t(
+        "对照组只含恰好一次低价追加的轮次，不含其他交易。",
+        "The control includes exactly one lower-priced add per round, excluding other trades.",
+      );
+    case "group_scope":
+      return t(
+        "合并可能的分批成交会改变低价追加次数，原答没有说明这种差异。",
+        "Grouping possible split orders changes the count of lower adds. The reply skipped this distinction.",
+      );
     case "driver_omitted":
       return t(
         "原答选择了另一笔，但没有对照贡献了 " +
@@ -781,7 +840,14 @@ export function CheckedReply({
     "flat_position",
     "invalid_move",
     "focus_conflict",
+    "wrong_decision",
     "driver_omitted",
+    "motive_claim",
+    "group_scope",
+    "opening_unknown",
+    "coverage",
+    "control_scope",
+    "compound_missing",
     "residual_missing",
     "sequence_omitted",
     "condition_met",

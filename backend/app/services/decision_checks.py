@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from decimal import Decimal as D
 from typing import Any
 
 Note = Callable[[str, str, str | None, str | None], None]
@@ -19,6 +20,9 @@ def stated_focus(text: str) -> int | None:
 
 
 def neighboring_buys(payload: dict[str, Any]) -> bool:
+    info = payload.get("personal_history", {}).get("account", {}).get("interpretation")
+    if info is not None:
+        return bool(info["bundles"])
     frame = payload.get("decision_frame")
     if frame:
         return any(g["first"] < g["last"] for g in frame["compare"])
@@ -57,7 +61,7 @@ def check_habit(text: str, account: dict[str, Any], note: Note) -> None:
         return
     # Match the section to a real trigger. A valid account total alone is insufficient.
     numbers = {int(x or y) for x, y in re.findall(r"第\s*(\d+)\s*步|\bstep[- ]*(\d+)", text, re.I)}
-    selected = [m for m in matches if m["step"] in numbers]
+    selected = [m for m in matches if numbers.intersection(m.get("steps") or [m["step"]])]
     if not selected:
         note("habit", "habit_step", None, " / ".join(str(m["step"]) for m in matches))
         return
@@ -88,6 +92,31 @@ def check_habit(text: str, account: dict[str, Any], note: Note) -> None:
         note("habit", "habit_alternative", None, None)
 
 
+def earlier_choice(text: str, selected: int) -> bool:
+    # Only an explicit recommendation for an earlier order, with no advice on the selected action.
+    steps = [int(a or b) for a, b in re.findall(r"第\s*(\d+)\s*步|\bstep[- ]*(\d+)", text, re.I)]
+    return bool(
+        steps
+        and max(steps) < selected
+        and re.match(r"\s*(?:第\s*\d+\s*步|(?:at |on |for )?step[- ]*\d+)", text, re.I)
+        and not re.search(
+            r"这(?:笔|次)|本次|当前|此时|this (?:sale|fill|trade|exit|trim)|now|selected",
+            text,
+            re.I,
+        )
+    )
+
+
+def compound(text: str) -> bool:
+    return bool(
+        re.search(
+            r"(?:且|并且|同时|还需|等到|待|须|直到|之后|先|and |once |after |until |provided |requires? )[^。;；]{0,40}(?:公告|披露|财报|业绩|earnings|results|disclos|release|news)|(?:业绩|财报|公告|披露)(?:公布|发布|确认|后|出来)|(?:跌破|回落|pullback|fall[s]? below|drop).{0,80}(?:再|重新|recovers?|reclaims?|back above)",
+            text,
+            re.I,
+        )
+    )
+
+
 def context_checks(
     answer: dict[str, str], payload: dict[str, Any], focus: int | None, note: Note
 ) -> None:
@@ -101,6 +130,26 @@ def context_checks(
     mistake = answer.get("mistake", "")
     choice = answer.get("alternative", "")
     trigger = answer.get("reconsider", "")
+    if earlier_choice(choice, selected):
+        note("alternative", "wrong_decision", None, str(selected))
+    account = payload.get("personal_history", {}).get("account", {})
+    hypothesis = answer.get("habit", "")
+    if account.get("lower_path") and re.search(
+        r"只(?:加|补|追加)(?:仓)?一次或其他|(?:one|once|single) (?:add )?or (?:other|fewer|less)",
+        hypothesis,
+        re.I,
+    ):
+        note("habit", "control_scope", None, None)
+    if (
+        account.get("interpretation", {}).get("status") == "sensitive"
+        and hypothesis
+        and not re.search(
+            r"(?:合并|合看|并作|视作|算作|视为|按一次|若当作|grouped|combined|count(?:ing|ed)? as|treated as)",
+            hypothesis + " " + mistake,
+            re.I,
+        )
+    ):
+        note("habit", "group_scope", None, None)
     if mistake:
         stated = stated_focus(mistake)
         if focus is not None and stated is not None and focus != stated:
@@ -109,8 +158,8 @@ def context_checks(
             note("mistake", "focus_unexplained", str(focus), None)
         if neighboring_buys(payload):
             split = re.search(
-                r"分批|拆单|同一(?:个)?(?:计划|决定|指令)|分次|拆分|同一笔|(?:single|same|one) (?:planned |initial )?(?:order|plan|decision)|split (?:fill|execution|order)|tranches|staged (?:entry|buy)",
-                mistake + " " + choice,
+                r"分批|拆单|同一(?:个)?(?:计划|决定|指令)|分次|拆分|同一笔|(?:single|same|one) (?:planned |initial )?(?:order|plan|decision)|split (?:fill|execution|order)|tranches?|staged (?:entry|buy|build|purchase)|scal(?:e|ing)[ -]in|planned (?:scale|add)|one[- ]time (?:purchase|add)",
+                " ".join((mistake, choice, answer.get("habit", ""), answer.get("counter", ""))),
                 re.I,
             )
             if not split:
@@ -154,6 +203,132 @@ def context_checks(
     for field, text in answer.items():
         if not text:
             continue
+        for sentence in re.split(r"[。；;!?]|\.\s", text):
+            if re.search(
+                r"可能|假如|不一定|未必|并非|不能|无法|未知|没有证据|不代表|未能|不足以|若|whether|if |might|may |could|cannot|no evidence|does not|not necessarily|unknown",
+                sentence,
+                re.I,
+            ):
+                continue
+            if re.search(
+                r"属于(?:题材|情绪|恐慌)驱动|(?:理由|动机|目的)(?:只剩|就是|仅有)|唯一(?:理由|目的|动机)|(?:was|were|is) (?:purely )?(?:theme|emotion|hype|fear)[- ]driven|the only (?:reason|motive|motivation)",
+                sentence,
+                re.I,
+            ):
+                note(field, "motive_claim", None, None)
+            if (
+                not payload.get("decision_path")
+                and not payload.get("market_facts", {}).get("open_vs_prior_close")
+                and re.search(
+                    r"(?:相对|相比|较|高于|低于|对比)(?:当日|今天)?开盘|(?:versus|vs\.?|from|relative to|above|below) (?:the )?(?:session.s )?open\b",
+                    sentence,
+                    re.I,
+                )
+            ):
+                note(field, "opening_unknown", None, None)
+            if not news_ages and re.search(
+                r"(?:公司|市场)(?:层面)?(?:没有|并无|无)(?:任何)?新(?:消息|公告|披露|进展)|there (?:was|were) no (?:new )?(?:company |corporate )?(?:news|announcements?|disclosures?)",
+                sentence,
+                re.I,
+            ):
+                note(field, "coverage", None, None)
+        if payload.get("decision_path") and field in (
+            "mistake",
+            "verdict",
+            "habit",
+            "why",
+            "alternative",
+        ):
+            ordinal = selected
+            for sentence in re.split(r"[。；;!?]|\.\s", text):
+                if re.search(
+                    r"假设|可能|未必|不确定|无法|不能|未知|如|若|whether|if |could|might|may |unknown|cannot|no evidence",
+                    sentence,
+                    re.I,
+                ):
+                    continue
+                ordinals = {
+                    int(a or b)
+                    for a, b in re.findall(r"第\s*(\d+)\s*步|\bstep[- ]*(\d+)", sentence, re.I)
+                }
+                if len(ordinals) > 1:
+                    continue
+                ordinal = next(iter(ordinals), ordinal)
+                point: dict[str, Any] = next(
+                    (x for x in payload["decision_path"]["by_step"] if x["step"] == ordinal), {}
+                )
+                if point.get("budget") != "exceeded" and re.search(
+                    r"(?:超出|超过|突破|违反)(?:了)?(?:你的|原定|计划|既定|自定)?(?:风险预算|持仓上限|仓位上限)|(?:breached|exceeded) (?:your |the )?(?:position limit|risk budget)",
+                    sentence,
+                    re.I,
+                ):
+                    note(field, "unverified_limit", None, str(ordinal))
+                if re.search(
+                    r"(?:行业|板块)(?:指数)?(?:大涨|下跌|上涨|走弱|走强)|(?:强于|弱于|跑输|跑赢)(?:同行|板块|行业)|(?:outperformed|underperformed) (?:the |its )?sector",
+                    sentence,
+                    re.I,
+                ) and not point.get("sector"):
+                    note(field, "sector_unknown", None, str(ordinal))
+
+                def number(key: str, data: dict[str, Any] = point) -> D | None:
+                    val = data.get(key)
+                    return D(str(val).rstrip("%")) if val is not None else None
+
+                stock = number("stock")
+                for name, pattern in (
+                    (
+                        "market",
+                        r"(?:前一|上个|上一)交易日.{0,18}(?:强于|弱于|跑赢|跑输)大盘|(?:previous|prior) session.{0,30}(?:outperformed|underperformed) (?:the )?market|(?:outperformed|underperformed) (?:the )?market (?:in |during )?(?:the )?(?:previous|prior) session",
+                    ),
+                    (
+                        "sector",
+                        r"(?:强于|弱于|跑赢|跑输)(?:板块|行业)|(?:outperformed|underperformed) (?:the |its )?sector",
+                    ),
+                ):
+                    claim = re.search(pattern, sentence, re.I)
+                    other = number(name)
+                    if claim:
+                        if stock is None or other is None:
+                            note(
+                                field,
+                                "previous_unknown" if name == "market" else "sector_unknown",
+                                None,
+                                str(ordinal),
+                            )
+                        elif (
+                            bool(re.search("强于|跑赢|outperformed", claim[0], re.I))
+                            != (stock > other)
+                            or stock == other
+                        ):
+                            note(field, "step_market", None, str(ordinal))
+                gap = number("open_gap")
+                op = re.search(
+                    r"高开|低开|平开|(?:相对|相比|较|高于|低于|对比)(?:当日|今天)?开盘|(?:vs\.?|from|relative to|above|below) (?:the )?open\b|open(?:ed|ing) (?:higher|lower|flat)|gap(?:ped)? (?:up|down)",
+                    sentence,
+                    re.I,
+                )
+                if op:
+                    if gap is None:
+                        note(field, "opening_unknown", None, str(ordinal))
+                    elif (
+                        (re.search(r"高开|higher|up", op[0], re.I) and gap <= 0)
+                        or (re.search(r"低开|lower|down", op[0], re.I) and gap >= 0)
+                        or (re.search("平开|flat", op[0], re.I) and gap != 0)
+                    ):
+                        note(field, "step_market", None, str(ordinal))
+                comparison = re.search(
+                    r"(?:成交价|成交时股价)(?:明显|略)?(?:低于|高于)(?:前收|昨日收盘)|(?:fill|execution) (?:was )?(?:below|above) (?:the )?(?:prior|previous) close",
+                    sentence,
+                    re.I,
+                )
+                if comparison:
+                    diff = number("vs_previous_close")
+                    if (
+                        diff is None
+                        or diff == 0
+                        or bool(re.search("高于|above", comparison[0], re.I)) != (diff > 0)
+                    ):
+                        note(field, "step_market", None, str(ordinal))
         if not payload.get("timing", {}).get("intraday_range"):
             for sentence in re.split(r"[。；，;!?]|\.\s", text):
                 if re.search(

@@ -9,7 +9,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app.domain.csv_import import digest
+from app.domain.csv_import import NY, digest
 from app.errors import Problem
 from app.models import Portfolio
 from app.models.positions import TradeBrief
@@ -18,6 +18,7 @@ from app.services import decision_memo as dm
 from app.services import deepseek, order_window, vault
 from app.services import public_context as pc
 from app.services import review_reasoning as rr
+from app.services import review_timeline as rt
 from app.services.history import scope
 from app.services.memory import order
 from app.services.transactions import respond, write
@@ -41,6 +42,7 @@ class BriefView(BaseModel):
     issue: str | None = None
     can_recheck: bool = False
     used_account_history: bool = False
+    used_decision_path: bool = False
     previous_preview_json: str | None = None
     attempts: int = 0
     findings: list[rr.Finding] = Field(default_factory=list)
@@ -76,7 +78,11 @@ def find(
 
 
 def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
-    pack = pc.Evidence.model_validate(row.context) if row else None
+    context = row.context if row else {}
+    pack = pc.Evidence.model_validate(context) if context.get("sources") else None
+    if scene.window:
+        settings = rt.ReviewSettings.model_validate(context.get("review_settings", {}))
+        scene.trace = rt.build(scene.window, pack, settings)
     saved = row.reports if row else {}
     issue = saved.get("issue")
     memo = dm.Memo.model_validate(saved) if saved.get("created") else None
@@ -163,6 +169,9 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         scene=scene,
         findings=findings,
         recovered=recovered,
+        used_decision_path=isinstance(original, dict)
+        and "decision_path" in original
+        and original == preview,
         used_account_history=bool(
             isinstance(original, dict) and original.get("personal_history", {}).get("account")
         ),
@@ -221,6 +230,48 @@ def current_brief(
     return respond(req, view(req, s, record), p)
 
 
+class SettingsInput(Input):
+    signature: str
+    settings: rt.ReviewSettings
+
+
+@router.post(ROOT + "/settings", operation_id="R67")
+def save_settings(
+    req: Request, db: Db, portfolio_id: UUID, decision_id: UUID, key: Key, body: SettingsInput
+) -> Response[BriefView]:
+    browser(req)
+
+    def act(now: datetime) -> Response[BriefView]:
+        p, scene, row = find(req, db, portfolio_id, decision_id, True)
+        old = view(req, scene, row)
+        if old.signature != body.signature:
+            raise Problem(409, "brief_changed")
+        if not scene.trace or not scene.window or not rt.validate(body.settings, scene.window):
+            raise Problem(409, "brief_changed")
+        if not row:
+            _, ledger = access(req, db, portfolio_id)
+            row = TradeBrief(
+                **scope(ledger),
+                decision_id=decision_id,
+                fingerprint=scene.identity,
+                reports={},
+                context={},
+                created_at=now,
+            )
+            db.add(row)
+        if row.reports and "original_context" not in row.reports:
+            row.reports = {**row.reports, "original_context": row.context}
+        context = dict(row.context)
+        if context.get("sector_symbol") != body.settings.sector:
+            context.pop("sector", None)
+            context.pop("sector_symbol", None)
+        row.context = {**context, "review_settings": body.settings.model_dump(mode="json")}
+        db.flush()
+        return respond(req, view(req, scene, row), p)
+
+    return write(req, db, key, body, 200, BriefView, act, portfolio_id)
+
+
 @router.post(ROOT + "/sources", operation_id="R62")
 def sources(
     req: Request, db: Db, portfolio_id: UUID, decision_id: UUID, key: Key, body: Approval
@@ -232,9 +283,31 @@ def sources(
         old = view(req, s, row)
         if old.signature != body.signature:
             raise Problem(409, "brief_changed")
-        if row and ((row.reports and not old.issue) or (old.pack and not old.pack.flags)):
+        trace = s.trace
+        if (
+            row
+            and not (trace and trace.needs_bars)
+            and ((row.reports and not old.issue) or (old.pack and not old.pack.flags))
+        ):
             return respond(req, old, p)
-        pack = pc.collect(s.symbol, s.cut, s.price, old.pack)
+        first = s.window.sequence[0].at if s.window and s.window.sequence else s.cut
+        days = pc.chart_days(first, s.cut)
+        pack = (
+            pc.collect(s.symbol, s.cut, s.price, old.pack, days=days)
+            if days > 49
+            else pc.collect(s.symbol, s.cut, s.price, old.pack)
+        )
+        if trace and trace.needs_bars:
+            # Refresh only cached, incomplete charts. Do not retry newly unavailable providers.
+            pack = pc.extend_sessions(
+                pack,
+                s.symbol,
+                s.cut,
+                s.price,
+                trace.settings.sector,
+                days=days,
+                refresh_before=first.astimezone(NY).date() if old.pack else None,
+            )
         if not pack.sources:
             raise Problem(503, "sources_unavailable")
         if not row:
@@ -249,7 +322,10 @@ def sources(
             db.add(row)
         if row.reports and "original_context" not in row.reports:
             row.reports = {**row.reports, "original_context": row.context}
-        row.context = pack.model_dump(mode="json")
+        context = pack.model_dump(mode="json")
+        if trace and trace.settings != rt.ReviewSettings():
+            context["review_settings"] = trace.settings.model_dump(mode="json")
+        row.context = context
         db.flush()
         return respond(req, view(req, s, row), p)
 

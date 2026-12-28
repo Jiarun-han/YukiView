@@ -5,12 +5,13 @@ from statistics import median
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.domain.csv_import import NY
 from app.models import Ledger
 from app.models.positions import Revision
+from app.services import review_episodes as ep
 from app.services import review_history as rh
 from app.services import review_reasoning as rr
 
@@ -34,9 +35,11 @@ class HabitCase(BaseModel):
 
 
 class HabitSignal(BaseModel):
+    matched: rh.MatchedCheck | None = None
     comparison: rh.Comparison
     step: int
     occurrences: int
+    steps: list[int] = Field(default_factory=list)
     outside: rh.Comparison
     consistency: Literal["limited", "mixed", "lower", "higher"]
     earlier_gap: float | None = None
@@ -61,6 +64,8 @@ class AddPath(BaseModel):
 
 
 class AccountHabits(BaseModel):
+    interpretation: ep.OrderGrouping | None = None
+    sensitivity: rh.Sensitivity | None = None
     lower_path: AddPath | None = None
     recurring: list[Recurrence]
     smaller_openings: int | None = None
@@ -125,9 +130,11 @@ def matched(
         return None
 
     signal = HabitSignal(
+        matched=rh.match(rows, topic),
         comparison=comparison,
         step=steps[-1],
         occurrences=len(steps),
+        steps=steps,
         outside=other,
         consistency="limited",
         earlier_gap=older,
@@ -203,7 +210,10 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
     signals = [matched(rows, symbol, k, events[k], chain) for k in priorities if k in events]
     # Prefer the most specific recurring pattern. Never rank by worst P&L.
     signals.sort(key=lambda x: (x.comparison.matches.count < 3, x.comparison.matches.symbols < 2))
+    interpretation = ep.interpret(chain, reopened)
     return AccountHabits(
+        interpretation=interpretation,
+        sensitivity=rh.sensitivity(rows) if interpretation.raw_adds else None,
         lower_path=AddPath(
             additions=sum("add" in x.tags for x in rows),
             times_here=len(events["lower"]),
@@ -248,16 +258,54 @@ def inspect(
     return account
 
 
+def attribution(sig: HabitSignal, account: AccountHabits) -> str:
+    """Describe what is robust in the comparisons, without assigning a motive."""
+    topic = sig.comparison.topic
+    info = account.interpretation
+    if info:
+        if (
+            (topic == "repeat_lower" and info.grouped_lower < 2)
+            or (topic in ("lower", "later_lower") and not info.grouped_lower)
+            or (topic == "add" and not info.grouped_adds)
+        ):
+            return "depends_on_grouping"
+    a = sig.comparison.matches
+    if a.count < 3 or a.symbols < 2:
+        return "isolated"
+    if topic in ("quick", "overnight"):
+        return "duration_observed_at_exit"
+    if sig.consistency not in ("lower", "higher"):
+        return "recurring_only"
+    check = sig.matched
+    if not check or not check.supported or check.median_gap_pp is None:
+        return "insufficient_pairs"
+    direction = 1 if sig.consistency == "higher" else -1
+    if direction * check.median_gap_pp <= 0:
+        return "pairing_changes_direction"
+    if topic == "repeat_lower" and account.sensitivity:
+        other = account.sensitivity.grouped_matched
+        if (
+            not other.supported
+            or other.median_gap_pp is None
+            or direction * other.median_gap_pp <= 0
+        ):
+            return "grouping_not_confirmed"
+    return "consistent_association"
+
+
 def for_model(account: AccountHabits) -> dict[str, Any]:
-    # Only the strongest match and a second distinct trigger. No symbols or examples.
+    # Preserve every trigger including competing explanations on the same step.
+    # Do not expose tickers, private plans or individual example rows.
     patterns: list[dict[str, Any]] = []
     for sig in account.signals:
-        if patterns and sig.step == patterns[0]["step"]:
-            continue
         c = sig.comparison
         item = {
             "step": sig.step,
+            "steps": sig.steps or [sig.step],
+            "evidence": attribution(sig, account),
             "behavior": DESCRIPTIONS[c.topic],
+            "occurrences": sig.occurrences,
+            "paired": sig.matched.model_dump(exclude_none=True) if sig.matched else None,
             **rr.groups(c.model_dump()),
             "split_check": sig.consistency,
             "other_stocks": {
@@ -274,10 +322,19 @@ def for_model(account: AccountHabits) -> dict[str, Any]:
                 rr.rate(sig.rebound_after),
             ]
         patterns.append(item)
-        if len(patterns) >= 2:
-            break
     path = account.lower_path
+    context: dict[str, Any] = {}
+    if account.interpretation:
+        context["interpretation"] = account.interpretation.model_dump()
+    sensitivity = account.sensitivity
+    if sensitivity:
+        context["under_grouping"] = {
+            "classification_changes": sensitivity.changed,
+            "repeat_lower": rr.groups(sensitivity.grouped.model_dump()),
+            "paired": sensitivity.grouped_matched.model_dump(exclude_none=True),
+        }
     return {
+        **context,
         **(
             {
                 "lower_path": {

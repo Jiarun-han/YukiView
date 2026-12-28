@@ -1,0 +1,233 @@
+.dp,
+.dp-pairs {
+  border: 1px solid #dfe5f1;
+  border-radius: 16px;
+  margin: 16px 0;
+  padding: clamp(14px, 2vw, 24px);
+  background: #fff;
+  line-height: 1.55;
+  color: #283952;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dp .dp-body p,
+.dp p,
+.dp-pairs p,
+.dp-match {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 9px 0;
+}
+.dp small,
+.dp-pairs small,
+.dp-match {
+  font-size: 13px;
+  font-weight: 400;
+  color: #536783;
+  line-height: 1.55;
+}
+.dp-heading,
+.dp-select,
+.dp-signals,
+.dp-compare {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.dp-heading {
+  justify-content: space-between;
+}
+.dp-heading strong {
+  font-size: 17px;
+  color: #162840;
+}
+.dp-select {
+  margin: 14px 0;
+  gap: 7px;
+}
+.dp-select button,
+.dp-settings button {
+  font: inherit;
+  font-weight: 550;
+  min-height: 36px;
+  height: auto;
+  padding: 6px 11px;
+  border: 1px solid #d8e1f4;
+  border-radius: 9px;
+  color: #344665;
+  background: white;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.dp-select button[aria-pressed="true"],
+.dp-settings button {
+  background: #3048c7;
+  border-color: #3048c7;
+  color: white;
+}
+.dp-body {
+  border-radius: 11px;
+  background: #f6f8fc;
+  padding: 14px;
+}
+.dp-grid,
+.dp-settings form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px 14px;
+  margin: 14px 0;
+}
+.dp-grid div,
+.dp-settings label {
+  display: grid;
+  gap: 4px;
+  align-content: end;
+  min-width: 0;
+  font-size: 13px;
+}
+.dp-grid b {
+  font-size: 16px;
+  color: #182a47;
+  font-variant-numeric: tabular-nums;
+}
+.dp-settings input,
+.dp select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #cfd9ec;
+  background: white;
+  font: inherit;
+  color: #223552;
+}
+.dp-settings small,
+.dp-settings button {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+.dp summary,
+.dp-pairs summary {
+  font-size: 14px;
+  color: #344fa3;
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.dp-settings,
+.dp-sources,
+.dp-signals {
+  margin-top: 12px;
+}
+.dp-signals span {
+  font-size: 13px;
+  font-weight: 550;
+  color: #195e6a;
+  background: #e2f2ef;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.dp-sources ul {
+  padding-inline-start: 18px;
+}
+.dp-sources li {
+  margin: 6px 0;
+}
+.dp-sources a {
+  color: #344fa3;
+  text-decoration: underline;
+}
+.dp-old {
+  color: #697693;
+}
+.dp-alert {
+  color: #7b4511;
+  background: #fff6e5;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.dp-pairs {
+  padding: 12px 15px;
+  border-radius: 10px;
+}
+.dp-compare {
+  border-top: 1px solid #e6eaf2;
+  padding: 10px 0;
+}
+.dp-compare .dp-match {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .dp-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dp .dp-select button {
+    font-size: 13px;
+  }
+  .dp-select {
+    align-items: stretch;
+  }
+  .dp .dp-body {
+    padding: 12px;
+  }
+  .dp-settings form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dp-context,
+.dp-reply {
+  min-width: 0;
+  scroll-margin-top: 82px;
+}
+.dp-jump {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #516380;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.dp .dp-select button {
+  transition: none;
+}
+.dp .dp-select button[aria-pressed="true"]:not(:disabled) {
+  background: #3048c7;
+  color: white;
+  border-color: #3048c7;
+}
+.dp .dp-select button[aria-pressed="false"]:hover:not(:disabled) {
+  background: #eff3ff;
+  color: #203a9a;
+}
+.dp .dp-settings button[type="reset"] {
+  background: white;
+  color: #243750;
+}
+.ah .dp-pairs {
+  border: 1px solid #dfe5f1;
+  padding: 12px 15px;
+  margin-top: 12px;
+}
+.dp-pairs .dp-compare span {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.dp-pairs .dp-compare strong {
+  min-width: 80px;
+}
+.dp-pairs .dp-compare {
+  gap: 8px 26px;
+}
+.dp .dp-body .dp-coverage {
+  color: #536783;
+  font-size: 13px;
+}

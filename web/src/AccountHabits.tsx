@@ -1,3 +1,4 @@
+import { PairCheck, GroupCheck } from "./DecisionPath";
 import { useState } from "react";
 import { ArrowUpRight, Layers3 } from "lucide-react";
 import { type Schema, type Portfolio, route, asDate } from "./api";
@@ -273,7 +274,24 @@ export function AccountHabits({
                 s.comparison.topic,
               ) && <AddContext path={d.lower_path} />}
             <Mechanics s={s} />
-            <p>{outcome(s)}</p>
+            {s.comparison.topic === "repeat_lower" &&
+            d.interpretation?.status === "sensitive" ? (
+              <p>
+                {t(
+                  "这项习惯随分批方式变化，应先确认这些委托是否来自同一个计划。",
+                  "This match depends on grouping. Check whether the buys were part of a single plan.",
+                )}
+              </p>
+            ) : (
+              <p>{outcome(s)}</p>
+            )}
+            {s.comparison.topic !== "repeat_lower" && (
+              <PairCheck data={s.matched} />
+            )}
+            {d.sensitivity &&
+              ["lower", "repeat_lower", "later_lower"].includes(
+                s.comparison.topic,
+              ) && <GroupCheck data={d.sensitivity} />}
             <div className="ah-pair">
               {renderGroup(s.comparison.matches, names[0])}
               {renderGroup(s.comparison.others, names[1])}

@@ -406,3 +406,94 @@ it("shows readable uncited text once, including context, without approval or a p
   expect(draft).not.toHaveBeenCalled();
   expect(calls).toEqual(["brief"]);
 });
+
+it("edits a prior step locally, prevents a stale run, and keeps steps separate", async () => {
+  const calls: string[] = [];
+  const time = "2025-03-19T13:00:00Z";
+  const steps = [
+    { step: 1, role: "entry", opening_relative: "100%" },
+    { step: 2, role: "possible_split", opening_relative: "125%" },
+  ];
+  const sequence = [
+    { quantity: "4", fill: "23", ordinal: 1, kind: "start", at: time },
+    { quantity: "1", fill: "23", ordinal: 2, kind: "add", at: time },
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, options: RequestInit) => {
+      const endpoint = url.split("/").pop()!;
+      calls.push(endpoint);
+      const body =
+        options.method === "POST" ? JSON.parse(String(options.body)) : null;
+      if (body)
+        expect(body).toEqual({
+          signature: "first",
+          settings: {
+            style: "swing",
+            sector: null,
+            entries: [
+              { step: 2, intent: "split", weight_pct: 9, limit_pct: 8 },
+            ],
+          },
+        });
+      const trace = {
+        settings: body?.settings ?? { style: "unknown", entries: [] },
+        steps,
+      };
+      const data = {
+        scene: {
+          kind: "add",
+          cut: time,
+          trace,
+          window: { complete: true, sequence },
+        },
+        signature: body ? "second" : "first",
+        configured: true,
+      };
+      return new Response(
+        JSON.stringify({
+          data,
+          meta: { request_id: "request", portfolio_id: "p" },
+        }),
+        { status: 200 },
+      );
+    }),
+  );
+  render(
+    <DecisionBrief
+      id="d"
+      p={{ id: "p", data_version: 1 } as Portfolio}
+      draft={vi.fn()}
+    />,
+  );
+  fireEvent.click(await screen.findByText(/Add intent, exposure/));
+  const toggle = screen.getByRole("button", {
+    name: /Step 1/,
+  }) as HTMLButtonElement;
+  fireEvent.change(screen.getByLabelText("Style"), {
+    target: { value: "swing" },
+  });
+  expect(toggle.disabled).toBe(true);
+  expect(
+    (screen.getByText(/Get historical sources/) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByText("Discard edits"));
+  expect(toggle.disabled).toBe(false);
+  fireEvent.change(screen.getByLabelText("Style"), {
+    target: { value: "swing" },
+  });
+  fireEvent.change(screen.getByLabelText(/Step 2 intent/), {
+    target: { value: "split" },
+  });
+  fireEvent.change(screen.getByLabelText(/After fill/), {
+    target: { value: "9" },
+  });
+  fireEvent.change(screen.getByLabelText(/Planned limit/), {
+    target: { value: "8" },
+  });
+  fireEvent.click(screen.getByText(/Save locally/));
+  await screen.findByText(/Saved locally/);
+  fireEvent.click(toggle);
+  expect(screen.queryByText("Part of a planned entry")).toBeNull();
+  expect(calls).toEqual(["brief", "settings"]);
+});

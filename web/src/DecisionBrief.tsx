@@ -1,3 +1,4 @@
+import { DecisionPath } from "./DecisionPath";
 import { AccountHabits } from "./AccountHabits";
 import {
   CheckedReply,
@@ -350,6 +351,10 @@ export function DecisionBrief({
   const [current, update] = useState<View | null>(null),
     [settings, open] = useState(false),
     [changed, ready] = useState<boolean | null>(null);
+  const contextRef = useRef<HTMLDivElement>(null),
+    replyRef = useRef<HTMLDivElement>(null);
+  const [pathDirty, editPath] = useState(false);
+  const [savedContext, showSaved] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [changing, wait] = useState(false),
     [issue, setIssue] = useState("");
@@ -396,7 +401,7 @@ export function DecisionBrief({
   const problem = v.issue || (warnings.length ? "conflict" : "");
   const text = !problem ? memo?.[language] : undefined;
   const configured = changed ?? v.configured;
-  const busy = w.busy || changing;
+  const busy = w.busy || changing || pathDirty;
   const blocked = !!order && !win?.complete;
   const canRun =
     !blocked &&
@@ -432,8 +437,54 @@ export function DecisionBrief({
               "Sources checked · No AI review yet",
             )
           : t("这笔交易还没有 AI 复盘", "No AI review for this trade yet");
+  const localContext = (
+    <div ref={contextRef} className="dp-context">
+      {scene.trace && (
+        <DecisionPath
+          feedback={savedContext}
+          dirty={pathDirty}
+          edit={(flag) => {
+            editPath(flag);
+            showSaved("");
+          }}
+          view={v}
+          trace={scene.trace}
+          save={saveSettings}
+          busy={w.busy || changing}
+          locked={!!p.archived_at}
+          cancel={() => setConfirm(false)}
+        />
+      )}
+      {win?.account && (
+        <AccountHabits
+          key={v.signature}
+          p={p}
+          profile={win.account}
+          legacy={checked && !v.used_account_history}
+        />
+      )}
+    </div>
+  );
+  function saveSettings(settings: Schema["ReviewSettings"]) {
+    if (!v || w.busy || changing) return;
+    setConfirm(false);
+    setIssue("");
+    void w.send<View>(
+      url + "/settings",
+      { signature: v.signature, settings },
+      (r) => {
+        update(r);
+        setConfirm(false);
+        editPath(false);
+        showSaved(
+          t("已保存在本机。没有调用模型。", "Saved locally. No model call."),
+        );
+      },
+    );
+  }
   function run(path: "sources" | "analyze", retry = false) {
     if (!v || busy) return;
+    showSaved("");
     setConfirm(false);
     setIssue("");
     void w.send<View>(
@@ -507,14 +558,21 @@ export function DecisionBrief({
           </div>
         )}
       </div>
-      {win?.account && (
-        <AccountHabits
-          key={v.signature}
-          p={p}
-          profile={win.account}
-          legacy={checked && !v.used_account_history}
-        />
+      {checked && scene.trace && (
+        <div className="dp-jump">
+          <span>
+            {t("已保存原答 · 未重新生成", "Saved reply · No new generation")}
+          </span>
+          <button
+            type="button"
+            className="textlink"
+            onClick={() => replyRef.current?.scrollIntoView({ block: "start" })}
+          >
+            {t("跳到模型原文与核查", "Go to reply and checks")} ↓
+          </button>
+        </div>
       )}
+      {!text && localContext}
       {text ? (
         <>
           <Assessment
@@ -629,7 +687,20 @@ export function DecisionBrief({
             </div>
           )}
           {checked ? (
-            <CheckedReply view={v} habits={habits} />
+            <div className="dp-reply" ref={replyRef}>
+              {scene.trace && (
+                <button
+                  type="button"
+                  className="textlink"
+                  onClick={() =>
+                    contextRef.current?.scrollIntoView({ block: "start" })
+                  }
+                >
+                  {t("回到当时行情与个人习惯", "Back to context and habits")} ↑
+                </button>
+              )}
+              <CheckedReply view={v} habits={habits} />
+            </div>
           ) : (
             <>
               <PositionContext v={v} />
@@ -720,8 +791,8 @@ export function DecisionBrief({
                         </strong>
                         <p>
                           {t(
-                            "发送交易间隔、相对仓位与盈亏贡献占比、开仓前全账户分组统计、近期同股统计和当时的公开资料摘要。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
-                            "Sends order intervals, relative exposure, contribution shares, pre-entry account comparisons, recent same-stock statistics and public excerpts that may identify the issuer. No account, journal, fill prices or share counts. Thinking off.",
+                            "发送交易间隔、相对仓位与盈亏贡献占比、开仓前全账户分组统计、近期同股统计和当时的公开资料摘要。如有补充，也会发送交易意图选项、计划、百分比和行业参考。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
+                            "Sends order intervals, relative exposure, contribution shares, pre-entry account comparisons, recent same-stock statistics and public excerpts that may identify the issuer. Includes any supplied intent, style, percentages and sector selection. No account ID, journal, fill prices or share counts. Thinking off.",
                           )}
                         </p>
                         <div className="mb-actions">
@@ -749,11 +820,12 @@ export function DecisionBrief({
                         </div>
                       </div>
                     ))}
-                  {!confirm && !!pack.flags?.length && (
-                    <button disabled={busy} onClick={() => run("sources")}>
-                      {t("补查资料 · 免费", "Retry missing sources · Free")}
-                    </button>
-                  )}
+                  {!confirm &&
+                    (!!pack.flags?.length || scene.trace?.needs_bars) && (
+                      <button disabled={busy} onClick={() => run("sources")}>
+                        {t("补查资料 · 免费", "Retry missing sources · Free")}
+                      </button>
+                    )}
                   {!confirm && configured && (
                     <button
                       className="textlink"
@@ -830,6 +902,22 @@ export function DecisionBrief({
                   "Public lookups use the ticker and date range.",
                 )}
           </p>
+        </>
+      )}
+      {text && (
+        <>
+          {localContext}
+          {scene.trace?.needs_bars && !p.archived_at && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run("sources")}
+            >
+              {t("补查历史行情 · 免费", "Fetch missing daily prices · Free")}
+            </button>
+          )}
+          <ErrorNote error={w.error} />
+          {issue && <p role="status">{issue}</p>}
         </>
       )}
       {pack && <Sources view={v} />}

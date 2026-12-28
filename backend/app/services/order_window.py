@@ -21,6 +21,7 @@ from app.services.valuation import dollars
 
 
 class OrderWindow(BaseModel):
+    prior_note_steps: list[int] = Field(default_factory=list)
     account: account_habits.AccountHabits | None = None
     sequence: list[rr.Step] = Field(default_factory=list)
     comparison: rh.Comparison | None = None
@@ -128,6 +129,28 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
     out = OrderWindow()
     if not valid(r) or not r.first_at:
         return out
+    from app.services.memory import notes
+
+    def planned(steps: list[Revision]) -> list[int]:
+        assert r.first_at
+        versions = notes(db, ledger, d.symbol, r.first_at, history=True)
+        result = []
+        for i, step in enumerate(steps, 1):
+            seen = set()
+            for item in versions:
+                if not step.first_at or item.recorded_at >= step.first_at or item.note_key in seen:
+                    continue
+                seen.add(item.note_key)
+                if (
+                    item.kind == "thesis"
+                    and not item.closed_at
+                    and item.cycle_id in (None, r.cycle_id)
+                    and item.decision_id in (None, step.decision_id)
+                ):
+                    result.append(i)
+                    break
+        return result
+
     out.quantity_before = str(r.before_quantity)
     out.quantity_after = str(r.after_quantity)
     out.sold_or_bought = str(r.filled_quantity)
@@ -223,6 +246,7 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
         # A confirmed flat opening needs no earlier basis. Never infer one for a sale.
         out.complete = bool(r.before_quantity == 0)
         if out.complete:
+            out.prior_note_steps = planned([r])
             out.sequence = rr.timeline([r])
             out.account = account_habits.inspect(
                 db, ledger, d.symbol, [r], out.pattern == "reentry"
@@ -242,6 +266,7 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
             or earlier.after_quantity != later.before_quantity
         ):
             return out
+    out.prior_note_steps = planned(chain)
     out.sequence = rr.timeline(chain)
     first = chain[0]
     assert first.first_at

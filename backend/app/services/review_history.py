@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.domain.csv_import import NY
 from app.models import Ledger
 from app.models.positions import Decision, Revision
+from app.services import review_episodes as ep
 
 Topic = Literal[
     "lower", "reopen", "quick", "trim", "overnight", "add", "repeat_lower", "later_lower"
@@ -42,6 +43,8 @@ class Trigger(BaseModel):
 class Example(BaseModel):
     # Used only for an ordinal entry-size comparison. Never serialized.
     _opening: Decimal | None = PrivateAttr(default=None)
+    _baseline: ep.Baseline | None = PrivateAttr(default=None)
+    _grouped: ep.Baseline | None = PrivateAttr(default=None)
     triggers: dict[Topic, Trigger] = Field(default_factory=dict)
     reentry_known: bool = True
     decision: UUID
@@ -61,13 +64,30 @@ class Group(BaseModel):
     contrary_pct: float | None = None
 
 
+class MatchedCheck(BaseModel):
+    pairs: int
+    symbols: int
+    eligible: int
+    supported: bool
+    median_gap_pp: float | None = None
+
+
 class Comparison(BaseModel):
     topic: Topic
     matches: Group
     others: Group
 
 
+class Sensitivity(BaseModel):
+    raw: Comparison
+    grouped: Comparison
+    changed: int
+    matched: MatchedCheck
+    grouped_matched: MatchedCheck
+
+
 class Focus(BaseModel):
+    sensitivity: Sensitivity | None = None
     closed_count: int | None = None
     symbols: int = 0
     through: AwareDatetime
@@ -204,6 +224,8 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
             )
         )
         result[-1]._opening = first.avg_price * first.filled_quantity
+        result[-1]._baseline = ep.baseline(ep.legs(chain, False))
+        result[-1]._grouped = ep.baseline(ep.legs(chain, True))
     return list(reversed(result))
 
 
@@ -240,6 +262,88 @@ def split(rows: list[Example], topic: Topic) -> tuple[list[Example], list[Exampl
 def compare(rows: list[Example], topic: Topic) -> Comparison:
     matches, others = split(rows, topic)
     return Comparison(topic=topic, matches=group(matches), others=group(others))
+
+
+def classify(x: Example, topic: Topic, grouped: bool) -> bool | None:
+    b = x._grouped if grouped else x._baseline
+    if b and topic in ("add", "lower", "repeat_lower", "later_lower"):
+        if topic == "add":
+            return b.has_add
+        if topic == "lower":
+            return b.lowers > 0 if b.has_add else None
+        if not b.lowers:
+            return None
+        return b.lowers >= 2 if topic == "repeat_lower" else b.later
+    yes, no = split([x], topic)
+    return True if yes else False if no else None
+
+
+def match(rows: list[Example], topic: Topic, grouped: bool = False) -> MatchedCheck:
+    """Pre-outcome matching without replacement, not a causal estimate.
+    Same instrument, earlier entries within 180d of each other and opening
+    outlays within 2x. A repeated add has an additional first-add landmark.
+    """
+    sides: dict[tuple[str, bool], list[tuple[Example, ep.Baseline]]] = defaultdict(list)
+    for x in rows:
+        key = classify(x, topic, grouped)
+        baseline = x._grouped if grouped else x._baseline
+        if key is not None and baseline:
+            sides[(x.symbol, key)].append((x, baseline))
+    eligible = sum(len(v) for v in sides.values())
+    gaps: list[float] = []
+    symbols = set()
+    for (symbol, side), group_rows in list(sides.items()):
+        if not side:
+            continue
+        peers = sorted(sides.get((symbol, False), []), key=lambda p: (p[1].entry, p[0].decision))
+        for x, a in sorted(group_rows, key=lambda p: (p[1].entry, p[0].decision)):
+            candidates = []
+            for j, (_, b) in enumerate(peers):
+                days = abs((a.entry - b.entry).total_seconds()) / 86400
+                ratio = max(a.notional, b.notional) / min(a.notional, b.notional)
+                if days > 180 or ratio > 2:
+                    continue
+                if topic == "repeat_lower":
+                    if (
+                        a.first_lower_day != b.first_lower_day
+                        or a.first_lower_gap is None
+                        or b.first_lower_gap is None
+                        or abs(a.first_lower_gap - b.first_lower_gap) > 3
+                    ):
+                        continue
+                candidates.append((days / 180 + float(ratio - 1), j))
+            if not candidates:
+                continue
+            y, _ = peers.pop(min(candidates)[1])
+            gaps.append(x.change - y.change)
+            symbols.add(symbol)
+    supported = len(gaps) >= 5 and len(symbols) >= 2
+    return MatchedCheck(
+        pairs=len(gaps),
+        symbols=len(symbols),
+        eligible=eligible,
+        supported=supported,
+        median_gap_pp=round(median(gaps), 4) if supported else None,
+    )
+
+
+def sensitivity(rows: list[Example]) -> Sensitivity:
+    topic: Topic = "repeat_lower"
+    a: list[Example] = []
+    b: list[Example] = []
+    changed = 0
+    for x in rows:
+        alt = classify(x, topic, True)
+        changed += int(alt != classify(x, topic, False))
+        if alt is not None:
+            (a if alt else b).append(x)
+    return Sensitivity(
+        raw=compare(rows, topic),
+        grouped=Comparison(topic=topic, matches=group(a), others=group(b)),
+        changed=changed,
+        matched=match(rows, topic),
+        grouped_matched=match(rows, topic, True),
+    )
 
 
 @dataclass(frozen=True)
@@ -314,6 +418,7 @@ def focus(db: Session, ledger: Ledger, cut: datetime) -> Focus:
             if opposite:
                 selected.add(opposite.decision)
     return Focus(
+        sensitivity=sensitivity(examples),
         through=cut,
         orders=n,
         symbols=len({r.symbol for r in examples}),

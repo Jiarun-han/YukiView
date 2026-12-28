@@ -200,12 +200,11 @@ def for_model(steps: list[Step], matched: list[int] | None = None) -> dict[str, 
             reverse=True,
         )
         key_steps.update(s.ordinal for s in ordered[:2])
-    key_steps.update((matched or [])[:2])
+    key_steps.update(matched or [])
     if steps and steps[-1].frame:
         for block in steps[-1].frame.compare:
             for index in (block.first, block.last):
-                if len(key_steps) < 12:
-                    key_steps.add(index)
+                key_steps.add(index)
     if len(steps) <= 12:
         key_steps = {s.ordinal for s in steps}
     entries = []
@@ -264,6 +263,8 @@ class Finding(BaseModel):
 class TestCondition(BaseModel):
     """Provider-declared reference for its proposed next observable price signal."""
 
+    event: Literal["none", "earnings", "disclosure", "other"] = "none"
+    after_reset: bool = False
     reference: Literal["entry", "last_buy", "prior_close", "average", "non_price"]
     relation: Literal["above", "below", "none"]
     move: Literal["stay_flat", "reenter", "hold_remaining", "reduce", "exit", "add"] | None = None
@@ -331,7 +332,18 @@ def rates(value: Any) -> set[D]:
     result: set[D] = set()
     if isinstance(value, dict):
         for key, child in value.items():
-            if key in {"typical_pct", "contrary_pct"} and (n := metric(child)) is not None:
+            if (
+                key
+                in {
+                    "typical_pct",
+                    "contrary_pct",
+                    "price_spread_pct",
+                    "weight_pct",
+                    "limit_pct",
+                    "max_distance_pct",
+                }
+                and (n := metric(child)) is not None
+            ):
                 result.add(n)
             else:
                 result.update(rates(child))
@@ -385,6 +397,8 @@ def assess(
     if account:
         if account.get("lower_path"):
             usable.extend(medians(account["lower_path"]["at_least_two_vs_exactly_one_lower_add"]))
+        if account.get("under_grouping"):
+            usable.extend(medians(account["under_grouping"]["repeat_lower"]))
         for comparison in account["matches_here"]:
             usable.extend(medians(comparison))
             for name in ("matching_median", "control_median"):
@@ -406,6 +420,7 @@ def assess(
     seq = payload.get("order_sequence", {}).get("steps", [])
     opening = payload.get("market_facts", {}).get("open_vs_prior_close")
     # Only current, independently checkable events should change the plan.
+    extra = any(decision_checks.compound(a.get("reconsider", "")) for a in (zh, en))
     if condition:
         direction = states.get(condition.reference, "unknown")
         if condition.reference == "non_price":
@@ -413,7 +428,14 @@ def assess(
                 note("reconsider", "unverified_trigger")
         elif direction == "unknown" or condition.relation == "none":
             note("reconsider", "unverified_trigger")
-        elif direction == condition.relation:
+        elif extra and condition.event == "none" and not condition.after_reset:
+            note("reconsider", "compound_missing", condition.reference, direction)
+        elif (
+            direction == condition.relation
+            and not extra
+            and condition.event == "none"
+            and not condition.after_reset
+        ):
             note("reconsider", "condition_met", condition.reference, direction)
         frame = payload.get("decision_frame")
         if frame and condition.move and condition.move not in frame["possible_next_moves"]:
@@ -501,10 +523,14 @@ def assess(
                     re.I,
                 ):
                     note(field, "allocation")
-                if not prior_benchmark and re.search(
-                    r"(?:上个交易日|前一交易日|昨日).{0,14}(?:强于|弱于|跑输|跑赢)大盘|(?:previous|prior) session.{0,28}(?:outperformed|underperformed) (?:the )?(?:market|benchmark)",
-                    clause,
-                    re.I,
+                if (
+                    not payload.get("decision_path")
+                    and not prior_benchmark
+                    and re.search(
+                        r"(?:上个交易日|前一交易日|昨日).{0,14}(?:强于|弱于|跑输|跑赢)大盘|(?:previous|prior) session.{0,28}(?:outperformed|underperformed) (?:the )?(?:market|benchmark)",
+                        clause,
+                        re.I,
+                    )
                 ):
                     note(field, "benchmark")
                 if (
@@ -533,7 +559,7 @@ def assess(
                         if re.search(r"平开|flat", op[1], re.I)
                         else "below"
                     )
-                    if side != opening:
+                    if side != opening and not payload.get("decision_path"):
                         note(field, "opening", side, opening)
                 if re.search(
                     r"(?:本次|这次|当时|当前|此次|成交时|盘中|当日|今日)(?:的)?(?:成交价?|股价|个股|表现)?(?:已|仍|然|明显|显著|都|就|还|比|远|更|在|了|持续|处于|的|是|曾|盘中|市场|相对){0,6}(?:跑输|跑赢|弱于|强于|落后于|领先于)(?:同期)?(?:大盘|指数|市场|基准)|(?:this fill|the fill|at (?:the )?execution|at (?:the )?fill|intraday)[^.;]{0,40}(?:weaker|stronger|outperform|underperform)[^.;]{0,15}(?:market|SPY|benchmark)",
@@ -562,6 +588,14 @@ def assess(
             # A lesson for a separate, future position does not use this fill's state.
             if field == "lesson" and re.search(
                 r"下次|下回|下一轮|next time|next trade", text, re.I
+            ):
+                continue
+            if field == "alternative" and decision_checks.earlier_choice(
+                text, payload.get("order_sequence", {}).get("selected_step", 0)
+            ):
+                continue
+            if field == "reconsider" and (
+                extra or (condition and (condition.after_reset or condition.event != "none"))
             ):
                 continue
             refs = [

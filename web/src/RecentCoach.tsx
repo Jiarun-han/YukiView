@@ -1,3 +1,4 @@
+import { GroupCheck } from "./DecisionPath";
 import { useRef, useState } from "react";
 import { ArrowUpRight, Sparkles, ChevronRight } from "lucide-react";
 import {
@@ -445,6 +446,9 @@ function Focus({
                   </button>
                 ))}
               </div>
+              {kind === "repeat_lower" && d.sensitivity && (
+                <GroupCheck data={d.sensitivity} />
+              )}
               <div className="cf-columns">
                 <div>
                   <GroupBar label={name} g={active.matches} max={max} />

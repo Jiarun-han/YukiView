@@ -209,6 +209,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/decisions/{decision_id}/brief/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Settings */
+        post: operations["R67"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{portfolio_id}/decisions/{decision_id}/brief/sources": {
         parameters: {
             query?: never;
@@ -1042,6 +1059,7 @@ export interface components {
             before: string;
             /** Closed */
             closed: number;
+            interpretation?: components["schemas"]["OrderGrouping"] | null;
             lower_path?: components["schemas"]["AddPath"] | null;
             /** Orders */
             orders: number;
@@ -1049,6 +1067,7 @@ export interface components {
             recurring: components["schemas"]["Recurrence"][];
             /** Related Note At */
             related_note_at?: string | null;
+            sensitivity?: components["schemas"]["Sensitivity"] | null;
             /** Signals */
             signals: components["schemas"]["HabitSignal"][];
             /** Smaller Openings */
@@ -1345,6 +1364,11 @@ export interface components {
              * @default false
              */
             used_account_history: boolean;
+            /**
+             * Used Decision Path
+             * @default false
+             */
+            used_decision_path: boolean;
         };
         /** Build */
         Build: {
@@ -1374,6 +1398,17 @@ export interface components {
             status: string;
             /** Version */
             version: number;
+        };
+        /** Bundle */
+        Bundle: {
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
+            /** Price Spread Pct */
+            price_spread_pct: number;
+            /** Span Seconds */
+            span_seconds: number;
         };
         /** Card */
         Card: {
@@ -1516,6 +1551,7 @@ export interface components {
             /** Preview Json */
             preview_json: string;
             report: components["schemas"]["CoachAnswer"] | null;
+            sensitivity?: components["schemas"]["Sensitivity"] | null;
             /** Signature */
             signature: string;
             /** Symbol */
@@ -1857,6 +1893,9 @@ export interface components {
             checked: string;
             /** Flags */
             flags?: string[];
+            sector?: components["schemas"]["Source"] | null;
+            /** Sector Symbol */
+            sector_symbol?: string | null;
             /** Sources */
             sources?: components["schemas"]["Source"][];
         };
@@ -2159,6 +2198,7 @@ export interface components {
             earlier_gap?: number | null;
             example_loss?: components["schemas"]["HabitCase"] | null;
             example_win?: components["schemas"]["HabitCase"] | null;
+            matched?: components["schemas"]["MatchedCheck"] | null;
             /** Occurrences */
             occurrences: number;
             outside: components["schemas"]["Comparison"];
@@ -2172,6 +2212,8 @@ export interface components {
             size_change?: number | null;
             /** Step */
             step: number;
+            /** Steps */
+            steps?: number[];
         };
         /** Holding */
         Holding: {
@@ -2513,6 +2555,19 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** MatchedCheck */
+        MatchedCheck: {
+            /** Eligible */
+            eligible: number;
+            /** Median Gap Pp */
+            median_gap_pp?: number | null;
+            /** Pairs */
+            pairs: number;
+            /** Supported */
+            supported: boolean;
+            /** Symbols */
+            symbols: number;
+        };
         /** Memo */
         Memo: {
             /** Action */
@@ -2587,6 +2642,53 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
+        };
+        /** Moment */
+        Moment: {
+            /**
+             * Budget
+             * @default unknown
+             * @enum {string}
+             */
+            budget: "unknown" | "exceeded" | "within";
+            /** Earnings In */
+            earnings_in?: number | null;
+            /** Market */
+            market?: string | null;
+            /**
+             * Note Before
+             * @default false
+             */
+            note_before: boolean;
+            /** Open Gap */
+            open_gap?: string | null;
+            /** Opening Relative */
+            opening_relative: string;
+            /** Prior Day */
+            prior_day?: string | null;
+            /** Public Days */
+            public_days?: {
+                [key: string]: number;
+            };
+            /** Rebound After */
+            rebound_after?: string | null;
+            /** Rebound Before */
+            rebound_before?: string | null;
+            /** Relative Change */
+            relative_change?: string | null;
+            /** Role */
+            role: string;
+            /** Sector */
+            sector?: string | null;
+            /** Sources */
+            sources?: number[];
+            stated?: components["schemas"]["Recollection"] | null;
+            /** Step */
+            step: number;
+            /** Stock */
+            stock?: string | null;
+            /** Vs Previous Close */
+            vs_previous_close?: string | null;
         };
         /** NewDocument */
         NewDocument: {
@@ -2740,6 +2842,41 @@ export interface components {
             /** Statement */
             statement: boolean;
         };
+        /** OrderGrouping */
+        OrderGrouping: {
+            /** Bundles */
+            bundles: components["schemas"]["Bundle"][];
+            /** Grouped Adds */
+            grouped_adds: number;
+            /** Grouped Lower */
+            grouped_lower: number;
+            /**
+             * Horizon
+             * @enum {string}
+             */
+            horizon: "same_day_closed" | "cross_day_closed" | "same_day_open" | "cross_day_open";
+            /**
+             * Max Distance Pct
+             * @default 0.5
+             */
+            max_distance_pct: number;
+            /** Raw Adds */
+            raw_adds: number;
+            /** Raw Lower */
+            raw_lower: number;
+            /** Reentered */
+            reentered: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "sensitive" | "same_count" | "no_cluster";
+            /**
+             * Window Seconds
+             * @default 300
+             */
+            window_seconds: number;
+        };
         /** OrderWindow */
         OrderWindow: {
             account?: components["schemas"]["AccountHabits"] | null;
@@ -2823,6 +2960,8 @@ export interface components {
              * @default 0
              */
             prior_count: number;
+            /** Prior Note Steps */
+            prior_note_steps?: number[];
             /** Prior Price */
             prior_price?: string | null;
             /** Quantity After */
@@ -3270,6 +3409,21 @@ export interface components {
             trade_date: string;
             /** View */
             view: string;
+        };
+        /** Recollection */
+        Recollection: {
+            /**
+             * Intent
+             * @default unknown
+             * @enum {string}
+             */
+            intent: "split" | "new_risk" | "rebalance" | "reduce_risk" | "take_profit" | "exit_plan" | "close_loss" | "new_position" | "unknown";
+            /** Limit Pct */
+            limit_pct?: number | null;
+            /** Step */
+            step: number;
+            /** Weight Pct */
+            weight_pct?: number | null;
         };
         /** Recurrence */
         Recurrence: {
@@ -3814,6 +3968,19 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** ReviewSettings */
+        ReviewSettings: {
+            /** Entries */
+            entries?: components["schemas"]["Recollection"][];
+            /** Sector */
+            sector?: ("XLK" | "XLV" | "XLF" | "XLY" | "XLP" | "XLI" | "XLB" | "XLE" | "XLU" | "XLRE" | "XLC" | "SMH" | "SOXX" | "XBI" | "KRE") | null;
+            /**
+             * Style
+             * @default unknown
+             * @enum {string}
+             */
+            style: "unknown" | "intraday" | "swing" | "long_term";
+        };
         /** ReviewText */
         ReviewText: {
             analysis?: components["schemas"]["OrderAnalysis"] | null;
@@ -4073,6 +4240,7 @@ export interface components {
             }[];
             /** Symbol */
             symbol: string;
+            trace?: components["schemas"]["Trace"] | null;
             window?: components["schemas"]["OrderWindow"] | null;
         };
         /** Screening */
@@ -4129,10 +4297,41 @@ export interface components {
              */
             when: string;
         };
+        /** Sensitivity */
+        Sensitivity: {
+            /** Changed */
+            changed: number;
+            grouped: components["schemas"]["Comparison"];
+            grouped_matched: components["schemas"]["MatchedCheck"];
+            matched: components["schemas"]["MatchedCheck"];
+            raw: components["schemas"]["Comparison"];
+        };
+        /** SessionBar */
+        SessionBar: {
+            /** Close */
+            close?: string | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Move */
+            move?: string | null;
+            /** Open At */
+            open_at?: string | null;
+            /** Opening Gap */
+            opening_gap?: string | null;
+        };
         /** SessionCredential */
         SessionCredential: {
             /** Key */
             key: string | null;
+        };
+        /** SettingsInput */
+        SettingsInput: {
+            settings: components["schemas"]["ReviewSettings"];
+            /** Signature */
+            signature: string;
         };
         /** Source */
         Source: {
@@ -4140,6 +4339,8 @@ export interface components {
             event?: string | null;
             /** Extract */
             extract: string;
+            /** For Day */
+            for_day?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -4156,6 +4357,8 @@ export interface components {
              * Format: date-time
              */
             published: string;
+            /** Sessions */
+            sessions?: components["schemas"]["SessionBar"][];
             /** Title */
             title: string;
             /** Url */
@@ -4266,6 +4469,17 @@ export interface components {
          * @description Provider-declared reference for its proposed next observable price signal.
          */
         TestCondition: {
+            /**
+             * After Reset
+             * @default false
+             */
+            after_reset: boolean;
+            /**
+             * Event
+             * @default none
+             * @enum {string}
+             */
+            event: "none" | "earnings" | "disclosure" | "other";
             /** Move */
             move?: ("stay_flat" | "reenter" | "hold_remaining" | "reduce" | "exit" | "add") | null;
             /**
@@ -4395,6 +4609,18 @@ export interface components {
             name: string;
             /** Version */
             version: string;
+        };
+        /** Trace */
+        Trace: {
+            /** Needs Bars */
+            needs_bars: boolean;
+            /** Partial */
+            partial: boolean;
+            settings: components["schemas"]["ReviewSettings"];
+            /** Steps */
+            steps: components["schemas"]["Moment"][];
+            /** Unavailable */
+            unavailable: string[];
         };
         /** TraceEvent */
         TraceEvent: {
@@ -5865,6 +6091,116 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_BriefView_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    R67: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                portfolio_id: string;
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsInput"];
             };
         };
         responses: {

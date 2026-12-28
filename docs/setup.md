@@ -77,6 +77,18 @@ Lower adds are buys below the preceding buy. Comparing repeated lower adds with 
 
 **Analyze habits** requests one concrete change or practice to retain, supporting and conflicting evidence, and an action before the next order. The model selects a topic from all eligible comparisons. Only anonymous group counts and relative outcomes leave the app. Confirmation covers both languages. A saved match is reused while its record is available. If no comparable group exists the button stays disabled or hidden. **Full ledger** explicitly opens the more expensive account calculation and historical scenarios. It does not generate a model response on its own.
 
+### Step-by-step trade context
+
+Open a trade and choose a step under **What was known then**. Prices use the last completed session before that step. The fill and the regular open are compared with the relevant previous close. SPY and an optional sector ETF must match the stock's session. A dash means unavailable. There is no synchronized intraday index feed. A missing publication does not establish that nothing happened.
+
+**Add intent, exposure limit and sector context** optionally records the plan, purpose of a step, position weight after it and the intended limit. Save or discard before switching steps. These are retrospective, review-specific details. Both weight and limit are needed to check the budget. A sector quote requires an explicit source refresh. Selected categories and percentages appear in the model preview and are sent only on confirmation. Journal contents, quantities and cash amounts remain local.
+
+A second calculation groups adjacent buys on the same day within five minutes and 0.5% of the first buy, using a share-weighted price. Original orders remain intact. Historical comparisons use rounds completed before entry. The coach uses its own selected cutoff. All matching behaviors are retained and can overlap.
+
+For two or more lower adds vs exactly one, each pair uses the same stock, entry dates within 180 days and initial amounts within a factor of two. Both first lower adds must be on the entry day or both later, with declines within three percentage points. Matching does not reuse controls or select by outcome. The app shows a median paired gross return difference only with five or more pairs across at least two stocks. This sample floor cannot establish causation.
+
+Old replies are checked against the exact input originally sent. Viewing, editing, switching languages and opening the coach do not request a model response.
+
 ### Public source configuration
 
 - Daily USD prices and volumes come from Yahoo Finance chart history. The benchmark uses the same completed session. A large mismatch can suppress the execution comparison. These public endpoints can change or be rate limited.

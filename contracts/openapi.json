@@ -12,6 +12,16 @@
             "title": "Closed",
             "type": "integer"
           },
+          "interpretation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderGrouping"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lower_path": {
             "anyOf": [
               {
@@ -44,6 +54,16 @@
               }
             ],
             "title": "Related Note At"
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sensitivity"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "signals": {
             "items": {
@@ -803,6 +823,11 @@
             "default": false,
             "title": "Used Account History",
             "type": "boolean"
+          },
+          "used_decision_path": {
+            "default": false,
+            "title": "Used Decision Path",
+            "type": "boolean"
           }
         },
         "required": [
@@ -912,6 +937,34 @@
           "checksum"
         ],
         "title": "Build",
+        "type": "object"
+      },
+      "Bundle": {
+        "properties": {
+          "first": {
+            "title": "First",
+            "type": "integer"
+          },
+          "last": {
+            "title": "Last",
+            "type": "integer"
+          },
+          "price_spread_pct": {
+            "title": "Price Spread Pct",
+            "type": "number"
+          },
+          "span_seconds": {
+            "title": "Span Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first",
+          "last",
+          "span_seconds",
+          "price_spread_pct"
+        ],
+        "title": "Bundle",
         "type": "object"
       },
       "Card": {
@@ -1344,6 +1397,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/CoachAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sensitivity"
               },
               {
                 "type": "null"
@@ -2262,6 +2325,27 @@
             "title": "Flags",
             "type": "array"
           },
+          "sector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sector_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector Symbol"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/Source"
@@ -3055,6 +3139,16 @@
               }
             ]
           },
+          "matched": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchedCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "occurrences": {
             "title": "Occurrences",
             "type": "integer"
@@ -3109,6 +3203,13 @@
           "step": {
             "title": "Step",
             "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "array"
           }
         },
         "required": [
@@ -4138,6 +4239,45 @@
         "title": "MarkOut",
         "type": "object"
       },
+      "MatchedCheck": {
+        "properties": {
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "median_gap_pp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Gap Pp"
+          },
+          "pairs": {
+            "title": "Pairs",
+            "type": "integer"
+          },
+          "supported": {
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "symbols": {
+            "title": "Symbols",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pairs",
+          "symbols",
+          "eligible",
+          "supported"
+        ],
+        "title": "MatchedCheck",
+        "type": "object"
+      },
       "Memo": {
         "properties": {
           "action": {
@@ -4366,6 +4506,179 @@
           "request_id"
         ],
         "title": "Meta",
+        "type": "object"
+      },
+      "Moment": {
+        "properties": {
+          "budget": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "exceeded",
+              "within"
+            ],
+            "title": "Budget",
+            "type": "string"
+          },
+          "earnings_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earnings In"
+          },
+          "market": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market"
+          },
+          "note_before": {
+            "default": false,
+            "title": "Note Before",
+            "type": "boolean"
+          },
+          "open_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Gap"
+          },
+          "opening_relative": {
+            "title": "Opening Relative",
+            "type": "string"
+          },
+          "prior_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Day"
+          },
+          "public_days": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Public Days",
+            "type": "object"
+          },
+          "rebound_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebound After"
+          },
+          "rebound_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebound Before"
+          },
+          "relative_change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Change"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "sources": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "stated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recollection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock"
+          },
+          "vs_previous_close": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Previous Close"
+          }
+        },
+        "required": [
+          "step",
+          "role",
+          "opening_relative"
+        ],
+        "title": "Moment",
         "type": "object"
       },
       "NewDocument": {
@@ -4897,6 +5210,78 @@
         "title": "OrderAnalysis",
         "type": "object"
       },
+      "OrderGrouping": {
+        "properties": {
+          "bundles": {
+            "items": {
+              "$ref": "#/components/schemas/Bundle"
+            },
+            "title": "Bundles",
+            "type": "array"
+          },
+          "grouped_adds": {
+            "title": "Grouped Adds",
+            "type": "integer"
+          },
+          "grouped_lower": {
+            "title": "Grouped Lower",
+            "type": "integer"
+          },
+          "horizon": {
+            "enum": [
+              "same_day_closed",
+              "cross_day_closed",
+              "same_day_open",
+              "cross_day_open"
+            ],
+            "title": "Horizon",
+            "type": "string"
+          },
+          "max_distance_pct": {
+            "default": 0.5,
+            "title": "Max Distance Pct",
+            "type": "number"
+          },
+          "raw_adds": {
+            "title": "Raw Adds",
+            "type": "integer"
+          },
+          "raw_lower": {
+            "title": "Raw Lower",
+            "type": "integer"
+          },
+          "reentered": {
+            "title": "Reentered",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "sensitive",
+              "same_count",
+              "no_cluster"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "window_seconds": {
+            "default": 300,
+            "title": "Window Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "raw_lower",
+          "grouped_lower",
+          "raw_adds",
+          "grouped_adds",
+          "bundles",
+          "status",
+          "horizon",
+          "reentered"
+        ],
+        "title": "OrderGrouping",
+        "type": "object"
+      },
       "OrderWindow": {
         "properties": {
           "account": {
@@ -5108,6 +5493,13 @@
             "default": 0,
             "title": "Prior Count",
             "type": "integer"
+          },
+          "prior_note_steps": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Prior Note Steps",
+            "type": "array"
           },
           "prior_price": {
             "anyOf": [
@@ -6468,6 +6860,63 @@
           "created_at"
         ],
         "title": "RecentReview",
+        "type": "object"
+      },
+      "Recollection": {
+        "additionalProperties": false,
+        "properties": {
+          "intent": {
+            "default": "unknown",
+            "enum": [
+              "split",
+              "new_risk",
+              "rebalance",
+              "reduce_risk",
+              "take_profit",
+              "exit_plan",
+              "close_loss",
+              "new_position",
+              "unknown"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "limit_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Pct"
+          },
+          "step": {
+            "minimum": 1.0,
+            "title": "Step",
+            "type": "integer"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "title": "Recollection",
         "type": "object"
       },
       "Recurrence": {
@@ -8046,6 +8495,60 @@
         "title": "ReviewPick",
         "type": "object"
       },
+      "ReviewSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/Recollection"
+            },
+            "maxItems": 100,
+            "title": "Entries",
+            "type": "array"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "enum": [
+                  "XLK",
+                  "XLV",
+                  "XLF",
+                  "XLY",
+                  "XLP",
+                  "XLI",
+                  "XLB",
+                  "XLE",
+                  "XLU",
+                  "XLRE",
+                  "XLC",
+                  "SMH",
+                  "SOXX",
+                  "XBI",
+                  "KRE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "style": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "intraday",
+              "swing",
+              "long_term"
+            ],
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "title": "ReviewSettings",
+        "type": "object"
+      },
       "ReviewText": {
         "properties": {
           "analysis": {
@@ -8698,6 +9201,16 @@
             "title": "Symbol",
             "type": "string"
           },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "window": {
             "anyOf": [
               {
@@ -8884,6 +9397,94 @@
         "title": "ScreeningRow",
         "type": "object"
       },
+      "Sensitivity": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "grouped": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "grouped_matched": {
+            "$ref": "#/components/schemas/MatchedCheck"
+          },
+          "matched": {
+            "$ref": "#/components/schemas/MatchedCheck"
+          },
+          "raw": {
+            "$ref": "#/components/schemas/Comparison"
+          }
+        },
+        "required": [
+          "raw",
+          "grouped",
+          "changed",
+          "matched",
+          "grouped_matched"
+        ],
+        "title": "Sensitivity",
+        "type": "object"
+      },
+      "SessionBar": {
+        "properties": {
+          "close": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
+          "open_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open At"
+          },
+          "opening_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Gap"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "SessionBar",
+        "type": "object"
+      },
       "SessionCredential": {
         "additionalProperties": false,
         "properties": {
@@ -8907,6 +9508,24 @@
         "title": "SessionCredential",
         "type": "object"
       },
+      "SettingsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/ReviewSettings"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature",
+          "settings"
+        ],
+        "title": "SettingsInput",
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "event": {
@@ -8924,6 +9543,18 @@
           "extract": {
             "title": "Extract",
             "type": "string"
+          },
+          "for_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Day"
           },
           "kind": {
             "enum": [
@@ -8967,6 +9598,13 @@
             "format": "date-time",
             "title": "Published",
             "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionBar"
+            },
+            "title": "Sessions",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -9321,6 +9959,22 @@
       "TestCondition": {
         "description": "Provider-declared reference for its proposed next observable price signal.",
         "properties": {
+          "after_reset": {
+            "default": false,
+            "title": "After Reset",
+            "type": "boolean"
+          },
+          "event": {
+            "default": "none",
+            "enum": [
+              "none",
+              "earnings",
+              "disclosure",
+              "other"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
           "move": {
             "anyOf": [
               {
@@ -9649,6 +10303,44 @@
           "ms"
         ],
         "title": "ToolCall",
+        "type": "object"
+      },
+      "Trace": {
+        "properties": {
+          "needs_bars": {
+            "title": "Needs Bars",
+            "type": "boolean"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ReviewSettings"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Moment"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "unavailable": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "settings",
+          "partial",
+          "needs_bars",
+          "unavailable"
+        ],
+        "title": "Trace",
         "type": "object"
       },
       "TraceEvent": {
@@ -11961,6 +12653,156 @@
           }
         },
         "summary": "Analyze Brief"
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/decisions/{decision_id}/brief/settings": {
+      "post": {
+        "operationId": "R67",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_BriefView_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Save Settings"
       }
     },
     "/api/v1/portfolios/{portfolio_id}/decisions/{decision_id}/brief/sources": {

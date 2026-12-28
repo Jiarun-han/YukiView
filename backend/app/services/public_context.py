@@ -27,7 +27,17 @@ from app.services import issuer_archive
 Kind = Literal["market", "earnings", "news", "calendar", "benchmark"]
 
 
+class SessionBar(BaseModel):
+    day: date
+    close: D | None = None
+    move: str | None = None
+    opening_gap: str | None = None
+    open_at: AwareDatetime | None = None
+
+
 class Source(BaseModel):
+    sessions: list[SessionBar] = Field(default_factory=list)
+    for_day: date | None = None
     kind: Kind
     provider: str
     published: AwareDatetime
@@ -40,6 +50,8 @@ class Source(BaseModel):
 
 
 class Evidence(BaseModel):
+    sector: Source | None = None
+    sector_symbol: str | None = None
     sources: list[Source] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list)
     checked: AwareDatetime
@@ -98,10 +110,16 @@ def summary(text: str) -> str:
     )[0].strip()
 
 
-def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
+def chart_days(first: datetime, cut: datetime) -> int:
+    """Coarse ranges only. The first fill timestamp is never a quote query parameter."""
+    want = (cut.astimezone(NY).date() - first.astimezone(NY).date()).days + 14
+    return next((n for n in (49, 98, 196, 392, 784) if n >= want), 1568)
+
+
+def market(symbol: str, cut: datetime, fill: D | None, *, days: int = 49) -> list[Source]:
     """Use only previous finished sessions. Never substitute the day's eventual closing bar."""
     day = cut.astimezone(NY).date()
-    start = int(datetime.combine(day - timedelta(days=49), datetime.min.time(), NY).timestamp())
+    start = int(datetime.combine(day - timedelta(days=days), datetime.min.time(), NY).timestamp())
     # A daily bar may be returned in full. Only its earlier regular opening
     # print is eligible on the selected day. Do not query the fill time.
     end = int(
@@ -116,6 +134,7 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
         raise ValueError("Wrong security")
     q = chart["indicators"]["quote"][0]
     closes = {}
+    opening_by_day: dict[date, tuple[datetime, D]] = {}
     open_at = None
     opening = None
     for i, stamp in enumerate(chart["timestamp"]):
@@ -140,6 +159,12 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
         close = D(str(q["close"][i]))
         if close > 0:
             closes[bar] = (close, int(q["volume"][i] or 0))
+            when = datetime.fromtimestamp(stamp, NY)
+            values = q.get("open") or []
+            if i < len(values) and values[i] and (when.hour, when.minute) == (9, 30):
+                printed = D(str(values[i]))
+                if printed.is_finite() and printed > 0:
+                    opening_by_day[bar] = (when, printed)
     dates = sorted(closes)
     if len(dates) < 2 or (day - dates[-1]).days > 6:
         return []
@@ -156,9 +181,24 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
         if opening and not split and abs(opening / close - 1) <= D("0.4")
         else None
     )
+    sessions = []
+    for ix, d in enumerate(dates):
+        when_open, print_open = opening_by_day.get(d, (None, None))
+        ref = closes[dates[ix - 1]][0] if ix else None
+        sessions.append(
+            SessionBar(
+                day=d,
+                close=None if split else closes[d][0],
+                move=change(closes[d][0], ref) if ref else None,
+                open_at=when_open if not split else None,
+                opening_gap=change(print_open, ref)
+                if print_open and ref and not split and abs(print_open / ref - 1) <= D("0.4")
+                else None,
+            )
+        )
     desc = f"Prior session {change(close, prev)}."
     if fill is None:
-        desc = "Broad US market (SPY). " + desc
+        desc = ("Broad US market (SPY). " if symbol == "SPY" else "Sector proxy. ") + desc
     elif not split and abs(fill / close - 1) <= D("0.4"):
         desc += f" Execution vs prior close {change(fill, close)}."
     else:
@@ -172,6 +212,8 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
     return [
         Source(
             kind="benchmark" if fill is None else "market",
+            sessions=sessions,
+            for_day=day,
             opening_at=open_at if gap else None,
             opening_gap=gap,
             provider="Yahoo Finance",
@@ -470,16 +512,22 @@ def headlines(symbol: str, cut: datetime) -> list[Source]:
     return sorted(result, key=lambda r: r.published, reverse=True)[:2]
 
 
-def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = None) -> Evidence:
+def collect(
+    symbol: str, cut: datetime, fill: D, existing: Evidence | None = None, *, days: int = 49
+) -> Evidence:
     if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,13}", symbol) or cut.tzinfo is None:
         raise ValueError("invalid scope")
 
     def safe(name: str) -> list[Source]:
         try:
             if name == "market":
-                return market(symbol, cut, fill)
+                return (
+                    market(symbol, cut, fill, days=days) if days > 49 else market(symbol, cut, fill)
+                )
             if name == "benchmark":
-                return market("SPY", cut, None)
+                return (
+                    market("SPY", cut, None, days=days) if days > 49 else market("SPY", cut, None)
+                )
             if name == "issuer":
                 host = issuer_host(symbol)
                 return issuer(host[0], cut, host[1]) if host else []
@@ -558,5 +606,61 @@ def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = Non
     if equity:
         sources = [s for s in sources if s.kind != "benchmark" or s.published == equity.published]
     return Evidence(
-        sources=sources, flags=[k for k in kinds if needed(k)], checked=datetime.now(UTC)
+        sources=sources,
+        flags=[k for k in kinds if needed(k)],
+        checked=datetime.now(UTC),
+        sector=existing.sector if existing else None,
+        sector_symbol=existing.sector_symbol if existing else None,
     )
+
+
+def extend_sessions(
+    pack: Evidence,
+    symbol: str,
+    cut: datetime,
+    fill: D,
+    sector: str | None,
+    *,
+    days: int = 49,
+    refresh_before: date | None = None,
+) -> Evidence:
+    """Only on an explicit source request. Use the same daily chart for all earlier actions."""
+
+    def chart(ticker: str, price: D | None) -> Source | None:
+        try:
+            values = (
+                market(ticker, cut, price, days=days) if days > 49 else market(ticker, cut, price)
+            )
+        except (OSError, ValueError, TypeError, KeyError, IndexError, ArithmeticError):
+            return None
+        return next((x for x in values if x.published < cut and x.sessions), None)
+
+    for i, source in enumerate(pack.sources):
+        if (
+            source.kind not in ("market", "benchmark")
+            or (
+                source.sessions
+                and (refresh_before is None or min(x.day for x in source.sessions) < refresh_before)
+            )
+            or source.provider != "Yahoo Finance"
+        ):
+            continue
+        # Older cached summaries did not keep the adjacent bar dates.
+        if source.kind == "market":
+            extra = chart(symbol, fill)
+        else:
+            extra = chart("SPY", None)
+        if extra and extra.published == source.published:
+            pack.sources[i] = extra
+    if not sector or sector != pack.sector_symbol:
+        pack.sector = None
+        pack.sector_symbol = None
+    if sector and (
+        pack.sector is None
+        or (refresh_before and not any(x.day < refresh_before for x in pack.sector.sessions))
+    ):
+        updated = chart(sector, None)
+        if updated:
+            pack.sector = updated
+            pack.sector_symbol = sector
+    return pack
