@@ -1114,6 +1114,11 @@ export interface components {
             lesson: string;
             /** Mistake */
             mistake: string;
+            /**
+             * Reconsider
+             * @default
+             */
+            reconsider: string;
             /** Strength */
             strength: string;
             /** Verdict */
@@ -1274,16 +1279,27 @@ export interface components {
             can_recheck: boolean;
             /** Configured */
             configured: boolean;
+            /** Findings */
+            findings?: components["schemas"]["Finding"][];
             /** Issue */
             issue?: string | null;
             memo: components["schemas"]["Memo"] | null;
             pack: components["schemas"]["Evidence"] | null;
+            /** Partial */
+            partial?: {
+                [key: string]: components["schemas"]["Assessment"];
+            };
             /** Persistent */
             persistent: boolean;
             /** Preview Json */
             preview_json: string | null;
             /** Previous Preview Json */
             previous_preview_json?: string | null;
+            /**
+             * Recovered
+             * @default false
+             */
+            recovered: boolean;
             scene: components["schemas"]["Scene"];
             /** Signature */
             signature: string;
@@ -1925,6 +1941,23 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Finding */
+        Finding: {
+            /** Code */
+            code: string;
+            /** Field */
+            field: string;
+            /**
+             * Language
+             * @default both
+             * @enum {string}
+             */
+            language: "zh" | "en" | "both";
+            /** Observed */
+            observed?: string | null;
+            /** Verified */
+            verified?: string | null;
+        };
         /** FocusView */
         FocusView: {
             /** Day */
@@ -2367,12 +2400,15 @@ export interface components {
             cautions?: string[];
             /** Cited */
             cited: number[];
+            condition?: components["schemas"]["TestCondition"] | null;
             /**
              * Created
              * Format: date-time
              */
             created: string;
             en: components["schemas"]["Assessment"];
+            /** Focus Step */
+            focus_step?: number | null;
             /** Input Tokens */
             input_tokens?: number | null;
             /** Model */
@@ -2690,6 +2726,8 @@ export interface components {
              * @default false
              */
             restored: boolean;
+            /** Sequence */
+            sequence?: components["schemas"]["Step"][];
             /**
              * Sold Or Bought
              * @default
@@ -3955,6 +3993,10 @@ export interface components {
              * @enum {string}
              */
             kind: "market" | "earnings" | "news" | "calendar" | "benchmark";
+            /** Opening At */
+            opening_at?: string | null;
+            /** Opening Gap */
+            opening_gap?: string | null;
             /** Provider */
             provider: string;
             /**
@@ -4021,6 +4063,66 @@ export interface components {
             win_mean: string | null;
             /** Wins */
             wins: number;
+        };
+        /** Step */
+        Step: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Exposure After */
+            exposure_after: string;
+            /** Fill */
+            fill: string;
+            /** Gap Seconds */
+            gap_seconds?: number | null;
+            /** Gross Pnl */
+            gross_pnl?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "start" | "add" | "trim" | "close";
+            /**
+             * New Session
+             * @default false
+             */
+            new_session: boolean;
+            /** Ordinal */
+            ordinal: number;
+            /** Quantity */
+            quantity: string;
+            /** Sale Gross */
+            sale_gross?: string | null;
+            /** Share Of Side */
+            share_of_side?: string | null;
+            /** Side */
+            side?: ("gain" | "loss" | "flat") | null;
+            /** Sold Weight */
+            sold_weight?: string | null;
+            /** Vs Entry */
+            vs_entry: string;
+            /** Vs Last Buy */
+            vs_last_buy?: string | null;
+            /** Vs Previous */
+            vs_previous?: string | null;
+        };
+        /**
+         * TestCondition
+         * @description Provider-declared reference for its proposed next observable price signal.
+         */
+        TestCondition: {
+            /**
+             * Reference
+             * @enum {string}
+             */
+            reference: "entry" | "last_buy" | "prior_close" | "average" | "non_price";
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "above" | "below" | "none";
         };
         /** Thesis */
         Thesis: {

@@ -1,0 +1,578 @@
+import {
+  BadgeAlert,
+  ChartNoAxesCombined,
+  Clock3,
+  ScanLine,
+} from "lucide-react";
+import { type Schema, asDate, money, shares } from "./api";
+import { language, say as t } from "./language";
+import "./reviewContext.css";
+
+type View = Schema["BriefView"];
+type Step = Schema["Step"];
+type Field = keyof Schema["Assessment"];
+type Finding = Schema["Finding"];
+
+const names = {
+  start: t("首次买入", "Entry"),
+  add: t("加仓", "Add"),
+  trim: t("减仓", "Trim"),
+  close: t("清仓", "Exit"),
+};
+const fields: [Field, string][] = [
+  ["strength", t("这一步的价值", "What worked")],
+  ["mistake", t("最值得改的决定", "Decision to reconsider")],
+  ["why", t("当时的行情与公司信息", "Market and company context")],
+  ["habit", t("习惯是否改变判断", "How the comparison affects the decision")],
+  ["counter", t("最强反证", "Strongest counterargument")],
+  ["alternative", t("当时的处理方案", "Alternative at the time")],
+  ["reconsider", t("什么信号会改变判断", "When to change course")],
+  ["lesson", t("下次怎么做", "Next decision")],
+];
+const refs: Record<string, string> = {
+  entry: t("首买价", "initial entry"),
+  last_buy: t("上次买价", "previous buy"),
+  average: t("平均成本", "average cost"),
+  prior_close: t("前收", "prior close"),
+};
+
+function seconds(n: number) {
+  if (n < 120) return t(n + " 秒", n + " sec");
+  if (n < 3600)
+    return t(
+      Math.floor(n / 60) + " 分 " + (n % 60) + " 秒",
+      Math.floor(n / 60) + " min " + (n % 60) + " sec",
+    );
+  return t(
+    Math.floor(n / 3600) + " 小时 " + Math.floor((n % 3600) / 60) + " 分",
+    Math.floor(n / 3600) + " h " + Math.floor((n % 3600) / 60) + " min",
+  );
+}
+function qty(n: string) {
+  return shares(n.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
+}
+function label(step: Step, seq: Step[]) {
+  if (step.kind !== "add") return names[step.kind];
+  const n = seq.filter(
+    (s) => s.kind === "add" && s.ordinal <= step.ordinal,
+  ).length;
+  return t("第 " + n + " 次加仓", "Add " + n);
+}
+function remark(x: Finding, w: View["scene"]["window"]) {
+  const ref = refs[x.observed ?? ""] ?? t("参考价", "reference");
+  switch (x.code) {
+    case "median":
+      return x.verified
+        ? t(
+            "原答写成 " +
+              x.observed +
+              "，可核实的组内毛回报中位数为 " +
+              x.verified +
+              "。这是百分数，无需再乘 100。",
+            "The reply says " +
+              x.observed +
+              ". The verified median gross return is " +
+              x.verified +
+              ". These are percentages already.",
+          )
+        : t("这组没有可用的中位数。", "The median cannot be verified.");
+    case "opening":
+      return x.verified
+        ? t(
+            "已核实的开盘方向与原答不符。",
+            "The verified opening direction differs from this claim.",
+          )
+        : t(
+            "当时提供给模型的资料没有开盘价。成交价与前收的差距不能证明高开或低开。",
+            "The original input had no opening quote. A fill relative to the prior close cannot establish the opening gap.",
+          );
+    case "intraday":
+      return t(
+        "大盘数据只到前一交易日。成交时没有同步的指数报价，无法比较那一刻谁更强。",
+        "Only the previous session has a benchmark. No simultaneous index quote supports a comparison at the fill.",
+      );
+    case "intent":
+      return t(
+        "成交记录没有写明下单计划。缺少记录不能证明这一步没有理由。",
+        "The orders do not establish intent. A missing note cannot prove there was no rationale.",
+      );
+    case "no_control":
+      return (
+        (w?.comparison
+          ? t(
+              "同类 " +
+                w.comparison.matches.count +
+                " 轮，对照 " +
+                w.comparison.others.count +
+                " 轮。",
+              "Matching rounds " +
+                w.comparison.matches.count +
+                ", comparison rounds " +
+                w.comparison.others.count +
+                ". ",
+            )
+          : "") +
+        t(
+          "缺少同类或对照组。过去的个例不足以支持或否定这次操作。",
+          "One group is empty. A past example cannot establish which approach was better.",
+        )
+      );
+    case "circular":
+      return t(
+        "这个条件描述的是操作完成后的结果，不能用它决定何时行动。",
+        "This condition describes the result of acting. It cannot tell you when to act.",
+      );
+    case "condition_met": {
+      const prices: Record<string, string | undefined | null> = {
+        entry: w?.entry_price,
+        last_buy:
+          w?.sequence
+            ?.slice(0, -1)
+            .reverse()
+            .find((s) => s.kind === "start" || s.kind === "add")?.fill ??
+          w?.earlier_buy,
+        average: w?.cost,
+      };
+      const price = prices[x.observed ?? ""];
+      const shown = price ? " " + money(Number(price)) : "";
+      const fill = w?.sequence?.at(-1)?.fill;
+      const at = fill ? " " + money(Number(fill)) + " " : " ";
+      return t(
+        "本次成交价" +
+          at +
+          "已" +
+          (x.verified === "above" ? "高于" : "低于") +
+          ref +
+          shown +
+          "。这个价格条件当时已经满足，不能单独用来判断下一次机会。",
+        "This fill" +
+          at +
+          "was already " +
+          x.verified +
+          " the " +
+          ref +
+          shown +
+          ". That price level alone was not a new signal.",
+      );
+    }
+    case "unverified_trigger":
+      return t(
+        "资料中没有可核对的参照，无法判定这个条件何时满足。",
+        "The proposed trigger has no verifiable reference.",
+      );
+    case "unknown_step":
+      return t(
+        "原答指向了资料中没有的操作。",
+        "The referenced step is missing.",
+      );
+    case "percentage":
+      return t(
+        "证据中没有支持 " + x.observed + " 的对应数值。",
+        "No matching figure supports " + x.observed + ".",
+      );
+    case "benchmark":
+      return t(
+        "缺少同一交易时段的大盘对照。",
+        "No benchmark for that session is available.",
+      );
+    case "event_risk":
+      return t(
+        "只有把仓位留到公告时，才会承担该次公告的跳空风险。短暂保留和持有至财报是两个选择。",
+        "Exposure to an earnings gap requires holding through the release. A shorter hold could end before then.",
+      );
+    case "allocation":
+      return t(
+        "持股数回到原水平，只能确认撤回了新增敞口，无法指定卖出了哪一批股票。",
+        "The share count was restored. The record cannot identify the particular lot sold.",
+      );
+    case "timing":
+      return t(
+        "原回答把交易之后才知道的结果当成了当时的依据。",
+        "This reasoning uses information that came later.",
+      );
+    default:
+      return t(
+        "这项判断与资料不符。",
+        "The evidence does not support this claim.",
+      );
+  }
+}
+
+function Steps({ items, seq }: { items: Step[]; seq: Step[] }) {
+  const maximum = Math.max(
+    ...items.map((x) => Math.abs(Number(x.gross_pnl))),
+    0.00001,
+  );
+  return (
+    <div className="rv-breakdown">
+      {items.map((x) => (
+        <div className="rv-contrib" key={x.ordinal}>
+          <span>
+            {label(x, seq)}{" "}
+            <small>
+              {t("原买 ", "Bought ")}
+              {qty(x.quantity)} {t("股", "sh.")} · {money(Number(x.fill))}
+            </small>
+          </span>
+          <span className="yr-meter" aria-hidden="true">
+            <i
+              style={{
+                width: (100 * Math.abs(Number(x.gross_pnl))) / maximum + "%",
+                background: x.side === "loss" ? "var(--red)" : "var(--green)",
+              }}
+            />
+          </span>
+          <strong
+            className={
+              x.side === "loss" ? "red" : x.side === "gain" ? "green" : ""
+            }
+          >
+            {money(Number(x.gross_pnl))}
+          </strong>
+          <span>{x.share_of_side ?? "—"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DecisionEvidence({ view: v }: { view: View }) {
+  const w = v.scene.window;
+  const seq = w?.sequence ?? [];
+  const last = seq.at(-1);
+  if (!w || !last || seq.length < 2) return null;
+  const buys = seq.filter((x) => x.gross_pnl != null);
+  const twoSides =
+    buys.some((x) => x.side === "gain") && buys.some((x) => x.side === "loss");
+  const leading = buys.reduce<Step | undefined>(
+    (best, x) =>
+      !best || Math.abs(Number(x.gross_pnl)) > Math.abs(Number(best.gross_pnl))
+        ? x
+        : best,
+    undefined,
+  );
+  const adjacent = seq
+    .filter(
+      (s, i) =>
+        i > 0 &&
+        s.kind === "add" &&
+        ["start", "add"].includes(seq[i - 1].kind) &&
+        s.gap_seconds != null &&
+        !s.new_session,
+    )
+    .sort((a, b) => (a.gap_seconds ?? 0) - (b.gap_seconds ?? 0))[0];
+  const focus = seq.find((x) => x.ordinal === v.memo?.focus_step);
+  const showCosts = buys.length > 1;
+  const rounding =
+    last.sale_gross != null &&
+    Math.round(100 * Number(last.sale_gross)) !==
+      buys.reduce(
+        (sum, row) => sum + Math.round(100 * Number(row.gross_pnl)),
+        0,
+      );
+  const compared = buys.at(-1);
+  const dominant =
+    leading &&
+    leading.share_of_side &&
+    !twoSides &&
+    compared &&
+    compared !== leading &&
+    compared.share_of_side &&
+    compared.side === leading.side;
+  const sign =
+    leading?.side === "gain"
+      ? t("毛盈利", "gross gains")
+      : t("毛亏损", "gross losses");
+  const mixed = seq.slice(0, -1).some((x) => x.kind === "trim");
+  return (
+    <section className="rv-evidence">
+      <div className="rv-ev-head">
+        <span>
+          <ChartNoAxesCombined size={15} />
+          {t("成交核算", "Execution evidence")}
+        </span>
+        {showCosts && last.sale_gross != null && (
+          <span>
+            {t("本次费用前合计", "Gross total")}{" "}
+            <b>{money(Number(last.sale_gross))}</b>
+          </span>
+        )}
+        {focus && (
+          <b>
+            {t("模型关注", "Model focus")} · {label(focus, seq)} ·{" "}
+            {asDate(focus.at, true)} ET
+          </b>
+        )}
+      </div>
+      {showCosts && leading && (
+        <>
+          <h3>
+            {dominant
+              ? t(
+                  label(leading, seq) +
+                    "贡献了本次" +
+                    sign +
+                    "的 " +
+                    leading.share_of_side +
+                    "，" +
+                    label(compared, seq) +
+                    "占 " +
+                    compared.share_of_side,
+                  label(leading, seq) +
+                    " accounted for " +
+                    leading.share_of_side +
+                    " of " +
+                    sign +
+                    ", " +
+                    label(compared, seq) +
+                    " for " +
+                    compared.share_of_side,
+                )
+              : last.kind === "trim"
+                ? t("这次减仓的毛盈亏来自哪里", "Gross P&L on this trim")
+                : t("这次清仓的毛盈亏来自哪里", "Gross P&L on this exit")}
+          </h3>
+          <Steps
+            items={
+              buys.length <= 5
+                ? buys
+                : buys
+                    .slice()
+                    .sort(
+                      (a, b) =>
+                        Math.abs(Number(b.gross_pnl)) -
+                        Math.abs(Number(a.gross_pnl)),
+                    )
+                    .slice(0, 4)
+            }
+            seq={seq}
+          />
+          {buys.length > 5 && (
+            <details>
+              <summary>
+                {t("全部买入", "All purchases")} · {buys.length}
+              </summary>
+              <Steps items={buys} seq={seq} />
+            </details>
+          )}
+          <small>
+            {mixed || last.kind === "trim"
+              ? t(
+                  "按减仓前各次买入的剩余股数比例分摊，仅算这次卖出。",
+                  "Allocated across remaining purchases before this sale. ",
+                )
+              : t(
+                  "按各次买入价与本次卖出价计算。",
+                  "Calculated at each purchase price and this exit. ",
+                )}
+            {rounding &&
+              t(
+                "分项各自取整到美分，合计按未舍入金额计算。",
+                "Each line is rounded to cents. The total uses unrounded amounts. ",
+              )}
+            {twoSides
+              ? t(
+                  "盈利与亏损分别计算占比。",
+                  "Gains and losses have separate denominators. ",
+                )
+              : t("占比按毛盈亏计算。", "Shares of gross P&L. ")}
+            {t(
+              "未计费用，贡献大小不代表决策对错。",
+              "Before fees. Contribution alone does not grade the decision.",
+            )}
+          </small>
+        </>
+      )}
+      {!showCosts && last.kind === "add" && (
+        <p>
+          {t(
+            "这次加仓后，持股数相当于首笔的 ",
+            "After this add, exposure relative to the entry was ",
+          )}
+          {last.exposure_after}
+          {last.vs_last_buy &&
+            t(
+              "，买价较上次买入变化 " + last.vs_last_buy + "。",
+              ", with a fill " + last.vs_last_buy + " versus the previous buy.",
+            )}
+        </p>
+      )}
+      {last.kind === "trim" && (
+        <p>
+          {t("本次卖出后仍持有 ", "After the trim, ")}
+          {qty(w.quantity_after ?? "")}{" "}
+          {t(
+            "股。之后股价每变动 1 美元，剩余持仓市值会变动 ",
+            "shares remain. A $1 move changes the position value by ",
+          )}
+          {money(Number(w.quantity_after))}
+          {t(
+            "。本次卖出的盈亏不能代表整轮结果。",
+            ". Realized P&L on this trim is only part of the round.",
+          )}
+        </p>
+      )}
+      {adjacent && (
+        <p className="rv-gap">
+          <Clock3 size={15} />
+          <span>
+            {label(seq[adjacent.ordinal - 2], seq)}
+            {t("与", " and ")}
+            {label(adjacent, seq)}
+            {t("间隔 ", " were ")}
+            <b>{seconds(adjacent.gap_seconds!)}</b>
+            {t(
+              "。仅凭间隔，无法区分分批执行同一计划和临时增加风险。",
+              " apart. Timing alone does not distinguish a split order from a new risk decision.",
+            )}
+          </span>
+        </p>
+      )}
+      {!showCosts &&
+        !adjacent &&
+        last.kind === "close" &&
+        last.gap_seconds != null && (
+          <p>
+            {t("距离上一笔操作 ", "Since the previous order ")}
+            {seconds(last.gap_seconds)} ·{" "}
+            {t("本轮剩余持仓为零。", "No exposure remains in this round.")}
+          </p>
+        )}
+    </section>
+  );
+}
+
+export function CheckedReply({
+  view: v,
+  habits,
+}: {
+  view: View;
+  habits: React.ReactNode;
+}) {
+  const memo = v.memo;
+  const sameLanguage = memo?.[language] ?? v.partial?.[language];
+  const story = sameLanguage ?? v.partial?.[language === "en" ? "zh" : "en"];
+  if (!story) return null;
+  const notes = v.findings ?? [];
+  const originalLanguage = sameLanguage
+    ? language
+    : language === "en"
+      ? "zh"
+      : "en";
+  const applies = (x: Finding) =>
+    !x.language || x.language === "both" || x.language === originalLanguage;
+  const shortcuts = fields.filter(
+    ([key]) => !!story[key] && notes.some((n) => n.field === key),
+  );
+  const noteBlock = (name: Field) =>
+    notes
+      .filter((x) => x.field === name)
+      .map((n) => (
+        <div
+          key={[n.code, n.observed, n.verified, n.language].join("-")}
+          className="rv-correction"
+          data-check={n.code}
+        >
+          <BadgeAlert size={16} />
+          <span>
+            {!applies(n) && (
+              <b>
+                {n.language === "zh"
+                  ? t("中文原文 · ", "Chinese version · ")
+                  : t("英文原文 · ", "English version · ")}
+              </b>
+            )}
+            {remark(n, v.scene.window)}
+          </span>
+        </div>
+      ));
+  // Lead with an actionable contradiction when one exists. The original
+  // passage stays attached to its check and is rendered exactly once.
+  const priority = [
+    "condition_met",
+    "unverified_trigger",
+    "circular",
+    "event_risk",
+    "timing",
+  ]
+    .map(
+      (code) =>
+        notes.find(
+          (x) =>
+            x.code === code &&
+            applies(x) &&
+            shortcuts.some(([key]) => x.field === key),
+        )?.field,
+    )
+    .find(Boolean);
+  const renderField = ([key, title]: [Field, string]) =>
+    story[key] && (
+      <section tabIndex={-1} className="rv-section" key={key} data-field={key}>
+        <h3>{title}</h3>
+        <div>
+          {noteBlock(key)}
+          <blockquote lang={originalLanguage}>
+            <small>
+              {notes.some((x) => x.field === key && applies(x))
+                ? t("待核查原句", "Disputed text")
+                : t("模型原文", "Model output")}
+            </small>
+            {story[key]}
+          </blockquote>
+        </div>
+      </section>
+    );
+  return (
+    <div className="rv-checked mb-flagged" lang={language}>
+      <div className="rv-audit-label">
+        <ScanLine size={16} />{" "}
+        {t("DeepSeek 原回答", "Original DeepSeek review")} ·{" "}
+        {memo
+          ? asDate(memo.created, true) + " ET"
+          : sameLanguage
+            ? t("未通过完整性检查", "Incomplete review")
+            : t(
+                "仅英文原文可读",
+                "Only the Chinese version could be read",
+              )}{" "}
+        <span role="status">
+          {v.issue === "outdated"
+            ? t("旧版 · 未重新生成", "Earlier version")
+            : t("复盘未通过核查", "Review did not pass checks")}
+        </span>
+      </div>
+      <div className="rv-opinion">
+        <h3>{t("模型当时的判断", "The model’s verdict")}</h3>
+        <blockquote lang={originalLanguage}>{story.verdict}</blockquote>
+        {noteBlock("verdict")}
+      </div>
+      {shortcuts.length > 0 && (
+        <nav aria-label={t("核查重点", "Review checks")} className="yr-jump">
+          <small>{t("需要核实", "Check")}</small>
+          {shortcuts.map(([key, title]) => (
+            <button
+              type="button"
+              className="textlink"
+              key={key}
+              onClick={(event) => {
+                const target = event.currentTarget
+                  .closest(".rv-checked")
+                  ?.querySelector<HTMLElement>('[data-field="' + key + '"]');
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
+      )}
+      {fields.filter(([key]) => key === priority).map(renderField)}
+      <DecisionEvidence view={v} />
+      {habits}
+      <div className="rv-sections">
+        {fields.filter(([key]) => key !== priority).map(renderField)}
+      </div>
+    </div>
+  );
+}

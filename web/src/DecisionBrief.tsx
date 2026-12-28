@@ -1,3 +1,4 @@
+import { CheckedReply, DecisionEvidence } from "./ReviewContext";
 import { habit, type WindowStats } from "./orderReview";
 import { useRef, useState } from "react";
 import {
@@ -57,6 +58,14 @@ export function ReviewError({ error }: { error: string }) {
   return <ErrorNote error={error} />;
 }
 const replyProblems: Record<string, string> = {
+  plan: t(
+    "回答缺少可核对的决策步骤或改变判断的条件。",
+    "A decision step or observable condition is missing.",
+  ),
+  quality: t(
+    "原文已保留。下方逐项标出与证据冲突的地方，未将它作为已通过的建议。",
+    "The original review is preserved. Conflicts are marked below. This is not an approved recommendation.",
+  ),
   history: t(
     "个人习惯对照不完整或缺少反证。",
     "The personal comparison or counterevidence is incomplete.",
@@ -168,7 +177,6 @@ function Assessment({
         <h3>{t("我的结论", "My verdict")}</h3>
         <h2>{text.verdict}</h2>
       </div>
-      {extra}
       <div className="mb-sides">
         <div>
           <h3>{t("做对了什么", "What worked")}</h3>
@@ -179,6 +187,17 @@ function Assessment({
           <p>{text.mistake}</p>
         </div>
       </div>
+      <div className="mb-action">
+        <h3>{t("我当时会怎么处理", "What I would have done")}</h3>
+        <p>{text.alternative}</p>
+        {text.reconsider && (
+          <div className="mb-change">
+            <h3>{t("什么信号会改变判断", "When to change course")}</h3>
+            <p>{text.reconsider}</p>
+          </div>
+        )}
+      </div>
+      {extra}
       <div className="mb-why">
         <h3>{t("当时的市场与公司信息", "Market and company context")}</h3>
         <p>{text.why}</p>
@@ -191,10 +210,6 @@ function Assessment({
         <p>{text.habit}</p>
         <h3>{t("为什么没有选另一种做法", "The strongest counterargument")}</h3>
         <p>{text.counter}</p>
-      </div>
-      <div className="mb-action">
-        <h3>{t("我当时会怎么处理", "What I would have done")}</h3>
-        <p>{text.alternative}</p>
       </div>
       <div className="mb-rule">
         <h3>{t("下次遇到这种情况", "Next time")}</h3>
@@ -272,8 +287,8 @@ function Sources({ view }: { view: View }) {
       </summary>
       <p>
         {t(
-          "只取成交前已经结束的交易日和当时已发布的资料。公开历史页面可能事后修订。来源摘录保留原文。",
-          "Only earlier completed sessions and sources published before the fill. Historical pages may have been revised. Excerpts keep their original language.",
+          "仅使用此前已结束交易日的行情、可核实的当日开盘及当时已公开的资料。不会使用当日收盘。公开历史页面可能事后修订。",
+          "Only earlier completed sessions, a verified opening print before the trade if available, and earlier disclosures. Never the same-day close. Historical pages can be revised.",
         )}
       </p>
       {(view.pack.sources ?? []).map((s, i) => {
@@ -289,6 +304,15 @@ function Sources({ view }: { view: View }) {
               )}
               {cited?.includes(i + 1) && <span>{t("已引用", "Cited")}</span>}
             </div>
+            {s.kind === "market" &&
+              s.opening_gap &&
+              s.opening_at &&
+              Date.parse(s.opening_at) < Date.parse(view.scene.cut) && (
+                <p>
+                  {t("当日开盘相对前收", "Opening gap vs prior close")}{" "}
+                  {s.opening_gap} · {asDate(s.opening_at, true)} ET
+                </p>
+              )}
             <a
               href={s.url}
               target="_blank"
@@ -372,6 +396,7 @@ export function DecisionBrief({
     !blocked &&
     !!pack?.sources?.some((s) => s.kind === "earnings" || s.kind === "market");
   const older = problem === "outdated";
+  const checked = (!!memo || !!v.partial?.zh || !!v.partial?.en) && !!problem;
   const habits =
     win && order ? <Habits p={p} symbol={order.symbol} w={win} /> : null;
   const header = older
@@ -463,7 +488,15 @@ export function DecisionBrief({
       </div>
       {text ? (
         <>
-          <Assessment text={text} extra={habits} />
+          <Assessment
+            text={text}
+            extra={
+              <>
+                {habits}
+                <DecisionEvidence view={v} />
+              </>
+            }
+          />
           <div className="mb-cap">
             <small>
               <Check size={14} />
@@ -486,8 +519,11 @@ export function DecisionBrief({
                       text.habit,
                       text.counter,
                       text.alternative,
+                      text.reconsider,
                       text.lesson,
-                    ].join("\n\n"),
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n"),
                   )
                 }
               >
@@ -498,65 +534,78 @@ export function DecisionBrief({
         </>
       ) : (
         <>
-          <div
-            className={
-              "mb-state" + (problem && !older ? " needs-attention" : "")
-            }
-            role={problem && !older ? "alert" : "status"}
-          >
-            <h2>
-              {busy && w.busy
-                ? t("正在处理这笔交易…", "Processing this trade…")
-                : header}
-            </h2>
-            {problem && <p>{replyProblems[problem]}</p>}
-            {warnings.map((code) => (
-              <p key={code}>
-                {code === "add_direction"
-                  ? t(
-                      "模型误判了加仓方向。前后两次买价为 ",
-                      "The add direction conflicts with these two buys: ",
-                    ) +
-                    (win?.earlier_buy && win.recent_buy
-                      ? money(Number(win.earlier_buy)) +
-                        " → " +
-                        money(Number(win.recent_buy))
-                      : "—")
-                  : code === "unknown_risk_budget"
+          {(!checked ||
+            !memo ||
+            problem === "conflict" ||
+            blocked ||
+            w.busy) && (
+            <div
+              className={
+                "mb-state" + (problem && !older ? " needs-attention" : "")
+              }
+              role={problem && !older ? "alert" : "status"}
+            >
+              <h2>
+                {busy && w.busy
+                  ? t("正在处理这笔交易…", "Processing this trade…")
+                  : header}
+              </h2>
+              {problem && <p>{replyProblems[problem]}</p>}
+              {warnings.map((code) => (
+                <p key={code}>
+                  {code === "add_direction"
                     ? t(
-                        "回答断言应该留底仓，但没有风险预算和持仓计划支持。",
-                        "The recommendation to retain shares lacks a documented risk budget or holding plan.",
-                      )
-                    : t(
-                        "模型把没有记录的动机当成了事实。",
-                        "The answer assumed a motive the trades cannot establish.",
-                      )}
-              </p>
-            ))}
-            {blocked ? (
-              <p>
-                {t(
-                  "仓位起点或成交顺序尚未核实。为避免错误归因，已暂停付费生成。",
-                  "The opening balance or sequence is incomplete. Paid generation is disabled.",
-                )}
-              </p>
-            ) : (
-              !problem && (
-                <p>
-                  {pack
-                    ? t(
-                        "已核对可用资料。确认生成后，DeepSeek 会结合下单前的证据和历史行为评价这次操作。",
-                        "DeepSeek can now assess this trade against the available evidence and your prior behavior.",
-                      )
-                    : t(
-                        "先免费查询当时的行情、财报和公告。只有确认生成时才调用 DeepSeek。",
-                        "Look up earlier market data, filings and news first. DeepSeek runs only on confirmation.",
-                      )}
+                        "模型误判了加仓方向。前后两次买价为 ",
+                        "The add direction conflicts with these two buys: ",
+                      ) +
+                      (win?.earlier_buy && win.recent_buy
+                        ? money(Number(win.earlier_buy)) +
+                          " → " +
+                          money(Number(win.recent_buy))
+                        : "—")
+                    : code === "unknown_risk_budget"
+                      ? t(
+                          "回答断言应该留底仓，但没有风险预算和持仓计划支持。",
+                          "The recommendation to retain shares lacks a documented risk budget or holding plan.",
+                        )
+                      : t(
+                          "模型把没有记录的动机当成了事实。",
+                          "The answer assumed a motive the trades cannot establish.",
+                        )}
                 </p>
-              )
-            )}
-          </div>
-          {habits}
+              ))}
+              {blocked ? (
+                <p>
+                  {t(
+                    "仓位起点或成交顺序尚未核实。为避免错误归因，已暂停付费生成。",
+                    "The opening balance or sequence is incomplete. Paid generation is disabled.",
+                  )}
+                </p>
+              ) : (
+                !problem && (
+                  <p>
+                    {pack
+                      ? t(
+                          "已核对可用资料。确认生成后，DeepSeek 会结合下单前的证据和历史行为评价这次操作。",
+                          "DeepSeek can now assess this trade against the available evidence and your prior behavior.",
+                        )
+                      : t(
+                          "先免费查询当时的行情、财报和公告。只有确认生成时才调用 DeepSeek。",
+                          "Look up earlier market data, filings and news first. DeepSeek runs only on confirmation.",
+                        )}
+                  </p>
+                )
+              )}
+            </div>
+          )}
+          {checked ? (
+            <CheckedReply view={v} habits={habits} />
+          ) : (
+            <>
+              <DecisionEvidence view={v} />
+              {habits}
+            </>
+          )}
           {pack && (
             <div className="mb-found">
               {Object.entries(icons).map(([k, Icon]) => {
@@ -640,8 +689,8 @@ export function DecisionBrief({
                         </strong>
                         <p>
                           {t(
-                            "发送相对仓位变化、个人习惯统计和当时的公开资料摘要。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
-                            "Sends relative exposure, habit statistics and public excerpts that may identify the issuer. No account, journal, fill prices or share counts. Thinking off.",
+                            "发送交易间隔、相对仓位与盈亏贡献占比、习惯统计和当时的公开资料摘要。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
+                            "Sends order intervals, relative exposure, contribution shares, habit statistics and public excerpts that may identify the issuer. No account, journal, fill prices or share counts. Thinking off.",
                           )}
                         </p>
                         <div className="mb-actions">
@@ -739,22 +788,6 @@ export function DecisionBrief({
               {t("重查保存状态 · 免费", "Check saved status · Free")}
             </button>
           )}
-          {memo && problem && (
-            <details className="mb-flagged">
-              <summary>
-                {older
-                  ? t("查看旧版报告和当时输入", "View earlier report and input")
-                  : t(
-                      "查看未通过的回答及原始输入",
-                      "Inspect failed answer and input",
-                    )}
-              </summary>
-              <blockquote>
-                {Object.values(memo[language]).filter(Boolean).join("\n\n")}
-              </blockquote>
-              {v.previous_preview_json && <pre>{v.previous_preview_json}</pre>}
-            </details>
-          )}
           <p className="mb-muted">
             {pack
               ? t(
@@ -769,12 +802,25 @@ export function DecisionBrief({
         </>
       )}
       {pack && <Sources view={v} />}
+      {checked && v.previous_preview_json && (
+        <details className="mb-payload mb-original">
+          <summary>
+            {t("查看当时发送给模型的资料", "View the original model input")}
+          </summary>
+          <pre>{v.previous_preview_json}</pre>
+        </details>
+      )}
       {v.preview_json && (
         <details className="mb-payload">
           <summary>
             {text
               ? t("模型输入与用量", "Model input and usage")
-              : t("预览模型输入", "Preview model input")}
+              : checked
+                ? t(
+                    "查看新版拟发送资料与上次用量",
+                    "Next request preview and previous usage",
+                  )
+                : t("预览模型输入", "Preview model input")}
           </summary>
           {!!v.attempts && (
             <p>

@@ -200,10 +200,25 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
             habit="No comparable history to support entry.",
             counter="The bounce is encouraging but does not confirm demand.",
         )
-        assert "personal_history" in json.loads(q["messages"][1]["content"])
+        context = json.loads(q["messages"][1]["content"])
+        assert "personal_history" in context and context["order_sequence"]["selected_step"] == 1
+        assert context["timing"]["at_fill_benchmark"] == "unavailable"
+        assert not any(
+            key in context["order_sequence"]["steps"][0]
+            for key in ["at", "fill", "quantity", "gross_pnl"]
+        )
+        zh.update(reconsider="若公司在后续财报披露新增订单，重新考虑入场。")
+        en.update(reconsider="Revisit entry on new orders in the next disclosure.")
         msg = {
             "content": json.dumps(
-                {"zh": zh, "en": en, "action": "defer", "cited": [99 if bad_reference else 1]}
+                {
+                    "zh": zh,
+                    "en": en,
+                    "action": "defer",
+                    "focus_step": 1,
+                    "condition": {"reference": "non_price", "relation": "none"},
+                    "cited": [99 if bad_reference else 1],
+                }
             )
         }
         return json.dumps({"choices": [{"finish_reason": "stop", "message": msg}]}).encode()

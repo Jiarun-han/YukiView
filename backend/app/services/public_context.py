@@ -35,6 +35,8 @@ class Source(BaseModel):
     extract: str
     url: str
     event: date | None = None
+    opening_at: AwareDatetime | None = None
+    opening_gap: str | None = None
 
 
 class Evidence(BaseModel):
@@ -100,7 +102,13 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
     """Use only previous finished sessions. Never substitute the day's eventual closing bar."""
     day = cut.astimezone(NY).date()
     start = int(datetime.combine(day - timedelta(days=49), datetime.min.time(), NY).timestamp())
-    end = int(datetime.combine(day, datetime.min.time(), NY).timestamp())
+    # A daily bar may be returned in full. Only its earlier regular opening
+    # print is eligible on the selected day. Do not query the fill time.
+    end = int(
+        datetime.combine(
+            day + timedelta(days=int(fill is not None)), datetime.min.time(), NY
+        ).timestamp()
+    )
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={start}&period2={end}&interval=1d&events=splits"
     chart = get(url)["chart"]["result"][0]
     meta = chart["meta"]
@@ -108,9 +116,26 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
         raise ValueError("Wrong security")
     q = chart["indicators"]["quote"][0]
     closes = {}
+    open_at = None
+    opening = None
     for i, stamp in enumerate(chart["timestamp"]):
         bar = datetime.fromtimestamp(stamp, NY).date()
-        if bar >= day or q["close"][i] is None:
+        if bar >= day:
+            when = datetime.fromtimestamp(stamp, NY)
+            opens = q.get("open") or []
+            if (
+                fill is not None
+                and bar == day
+                and when < cut
+                and (when.hour, when.minute) == (9, 30)
+                and i < len(opens)
+                and opens[i] is not None
+            ):
+                candidate = D(str(opens[i]))
+                if candidate.is_finite() and candidate > 0:
+                    open_at, opening = when, candidate
+            continue
+        if q["close"][i] is None:
             continue
         close = D(str(q["close"][i]))
         if close > 0:
@@ -125,10 +150,16 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
     def change(to: D, ref: D) -> str:
         return f"{(to / ref - 1) * 100:+.2f}%"
 
+    split = bool((chart.get("events") or {}).get("splits"))
+    gap = (
+        change(opening, close)
+        if opening and not split and abs(opening / close - 1) <= D("0.4")
+        else None
+    )
     desc = f"Prior session {change(close, prev)}."
     if fill is None:
         desc = "Broad US market (SPY). " + desc
-    elif abs(fill / close - 1) <= D("0.4"):
+    elif not split and abs(fill / close - 1) <= D("0.4"):
         desc += f" Execution vs prior close {change(fill, close)}."
     else:
         # Adjusted historical prices can be incomparable with the original statement.
@@ -141,6 +172,8 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
     return [
         Source(
             kind="benchmark" if fill is None else "market",
+            opening_at=open_at if gap else None,
+            opening_gap=gap,
             provider="Yahoo Finance",
             published=datetime(last.year, last.month, last.day, 16, tzinfo=NY),
             title=f"{symbol} · {prev:.2f} → {close:.2f} USD",

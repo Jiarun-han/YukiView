@@ -98,7 +98,7 @@ def test_only_completed_cycles_with_a_real_control():
     assert rh.group([*examples, examples[0]]).contrary_pct == -11.1111
 
 
-@pytest.mark.parametrize("reply", ["good", "timeout", "empty", "unsupported"])
+@pytest.mark.parametrize("reply", ["good", "timeout", "empty", "unsupported", "scale"])
 def test_coach_charge_scope_and_reuse(api, monkeypatch, reply):
     pid = api.create()
     uri = "/api/v1/portfolios/" + str(pid) + "/coach/focus"
@@ -139,6 +139,8 @@ def test_coach_charge_scope_and_reuse(api, monkeypatch, reply):
                 "action": "Define the invalidation signal before entry.",
             },
         }
+        if reply == "scale":
+            body["en"]["evidence"] = "The typical gain was 300% in the other group."
         text = json.dumps(body) if reply != "empty" else ""
         return json.dumps(
             {

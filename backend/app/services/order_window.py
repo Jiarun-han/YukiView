@@ -6,7 +6,7 @@ from decimal import Decimal as D
 from fractions import Fraction
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
@@ -15,10 +15,12 @@ from app.models import Ledger
 from app.models.imports import Fill, RawRow
 from app.models.positions import Decision, Part, Revision
 from app.services import review_history as rh
+from app.services import review_reasoning as rr
 from app.services.valuation import dollars
 
 
 class OrderWindow(BaseModel):
+    sequence: list[rr.Step] = Field(default_factory=list)
     comparison: rh.Comparison | None = None
     prior_closed: int = 0
     prior_count: int = 0
@@ -218,6 +220,8 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
     if not r.cycle_id:
         # A confirmed flat opening needs no earlier basis. Never infer one for a sale.
         out.complete = bool(r.before_quantity == 0)
+        if out.complete:
+            out.sequence = rr.timeline([r])
         return out
     cycle = [x for x in window if x.cycle_id == r.cycle_id]
     if cycle and cycle[-1].before_quantity != 0 and len(window) == 25:
@@ -233,6 +237,7 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
             or earlier.after_quantity != later.before_quantity
         ):
             return out
+    out.sequence = rr.timeline(chain)
     first = chain[0]
     assert first.first_at
     out.complete = True

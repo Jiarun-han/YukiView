@@ -145,49 +145,46 @@
       "Assessment": {
         "properties": {
           "alternative": {
-            "maxLength": 530,
             "minLength": 4,
             "title": "Alternative",
             "type": "string"
           },
           "counter": {
             "default": "",
-            "maxLength": 620,
             "title": "Counter",
             "type": "string"
           },
           "habit": {
             "default": "",
-            "maxLength": 620,
             "title": "Habit",
             "type": "string"
           },
           "lesson": {
-            "maxLength": 310,
             "minLength": 3,
             "title": "Lesson",
             "type": "string"
           },
           "mistake": {
-            "maxLength": 360,
             "minLength": 4,
             "title": "Mistake",
             "type": "string"
           },
+          "reconsider": {
+            "default": "",
+            "title": "Reconsider",
+            "type": "string"
+          },
           "strength": {
-            "maxLength": 360,
             "minLength": 4,
             "title": "Strength",
             "type": "string"
           },
           "verdict": {
-            "maxLength": 200,
             "minLength": 2,
             "title": "Verdict",
             "type": "string"
           },
           "why": {
-            "maxLength": 1350,
             "minLength": 6,
             "title": "Why",
             "type": "string"
@@ -585,6 +582,13 @@
             "title": "Configured",
             "type": "boolean"
           },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
           "issue": {
             "anyOf": [
               {
@@ -616,6 +620,13 @@
               }
             ]
           },
+          "partial": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Assessment"
+            },
+            "title": "Partial",
+            "type": "object"
+          },
           "persistent": {
             "title": "Persistent",
             "type": "boolean"
@@ -641,6 +652,11 @@
               }
             ],
             "title": "Previous Preview Json"
+          },
+          "recovered": {
+            "default": false,
+            "title": "Recovered",
+            "type": "boolean"
           },
           "scene": {
             "$ref": "#/components/schemas/Scene"
@@ -2456,6 +2472,56 @@
         "title": "FilingResult",
         "type": "object"
       },
+      "Finding": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "language": {
+            "default": "both",
+            "enum": [
+              "zh",
+              "en",
+              "both"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified"
+          }
+        },
+        "required": [
+          "field",
+          "code"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
       "FocusView": {
         "additionalProperties": false,
         "properties": {
@@ -3350,25 +3416,21 @@
       "Lesson": {
         "properties": {
           "action": {
-            "maxLength": 450,
             "minLength": 10,
             "title": "Action",
             "type": "string"
           },
           "decision": {
-            "maxLength": 300,
             "minLength": 8,
             "title": "Decision",
             "type": "string"
           },
           "evidence": {
-            "maxLength": 600,
             "minLength": 10,
             "title": "Evidence",
             "type": "string"
           },
           "exception": {
-            "maxLength": 440,
             "minLength": 8,
             "title": "Exception",
             "type": "string"
@@ -3714,6 +3776,16 @@
             "title": "Cited",
             "type": "array"
           },
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created": {
             "format": "date-time",
             "title": "Created",
@@ -3721,6 +3793,17 @@
           },
           "en": {
             "$ref": "#/components/schemas/Assessment"
+          },
+          "focus_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Step"
           },
           "input_tokens": {
             "anyOf": [
@@ -4696,6 +4779,13 @@
             "default": false,
             "title": "Restored",
             "type": "boolean"
+          },
+          "sequence": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Sequence",
+            "type": "array"
           },
           "sold_or_bought": {
             "default": "",
@@ -8357,6 +8447,29 @@
             "title": "Kind",
             "type": "string"
           },
+          "opening_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening At"
+          },
+          "opening_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Gap"
+          },
           "provider": {
             "title": "Provider",
             "type": "string"
@@ -8556,6 +8669,185 @@
           "trimmed"
         ],
         "title": "Stats",
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "exposure_after": {
+            "title": "Exposure After",
+            "type": "string"
+          },
+          "fill": {
+            "title": "Fill",
+            "type": "string"
+          },
+          "gap_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Seconds"
+          },
+          "gross_pnl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Pnl"
+          },
+          "kind": {
+            "enum": [
+              "start",
+              "add",
+              "trim",
+              "close"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "new_session": {
+            "default": false,
+            "title": "New Session",
+            "type": "boolean"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "sale_gross": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Gross"
+          },
+          "share_of_side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Of Side"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gain",
+                  "loss",
+                  "flat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "sold_weight": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold Weight"
+          },
+          "vs_entry": {
+            "title": "Vs Entry",
+            "type": "string"
+          },
+          "vs_last_buy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Last Buy"
+          },
+          "vs_previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Previous"
+          }
+        },
+        "required": [
+          "ordinal",
+          "kind",
+          "at",
+          "quantity",
+          "fill",
+          "vs_entry",
+          "exposure_after"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "TestCondition": {
+        "description": "Provider-declared reference for its proposed next observable price signal.",
+        "properties": {
+          "reference": {
+            "enum": [
+              "entry",
+              "last_buy",
+              "prior_close",
+              "average",
+              "non_price"
+            ],
+            "title": "Reference",
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "above",
+              "below",
+              "none"
+            ],
+            "title": "Relation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "relation"
+        ],
+        "title": "TestCondition",
         "type": "object"
       },
       "Thesis": {

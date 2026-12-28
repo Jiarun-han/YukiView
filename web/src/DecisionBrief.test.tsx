@@ -14,7 +14,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mockFlow(mode: "ready" | "missing" | "saved" | "news" | "flagged") {
+function mockFlow(
+  mode:
+    "ready" | "missing" | "saved" | "news" | "flagged" | "checked" | "partial",
+) {
   const calls: string[] = [];
   const time = "2025-03-19T13:00:00Z";
   const assessment = {
@@ -25,6 +28,7 @@ function mockFlow(mode: "ready" | "missing" | "saved" | "news" | "flagged") {
     habit: "There are no comparable earlier orders.",
     counter: "The rebound did not establish customer demand.",
     alternative: "Keep the existing position.",
+    reconsider: "Reconsider the exit after a signed order appears in a filing.",
     lesson: "Separate product launches from revenue.",
   };
   const memo = {
@@ -49,6 +53,21 @@ function mockFlow(mode: "ready" | "missing" | "saved" | "news" | "flagged") {
     flags: ["calendar", "earnings"],
   };
   const view = {
+    ...(mode === "checked" || mode === "partial"
+      ? {
+          issue: mode === "checked" ? "quality" : "language",
+          partial: mode === "partial" ? { en: assessment } : {},
+          previous_preview_json: '{"old":true}',
+          findings: [
+            {
+              field: "habit",
+              code: "median",
+              verified: "+1.25%",
+              observed: "125%",
+            },
+          ],
+        }
+      : {}),
     configured: mode !== "missing",
     persistent: false,
     signature: "s",
@@ -57,20 +76,58 @@ function mockFlow(mode: "ready" | "missing" | "saved" | "news" | "flagged") {
       kind: "add",
       cut: time,
       window:
-        mode === "flagged"
+        mode === "checked"
           ? {
-              pattern: "add_lower",
               complete: true,
-              prior_price: "18",
-              additions_seen: 3,
-              lower_adds: 2,
-              prior_count: 7,
+              pattern: "exit_after_add",
+              quantity_after: "0",
+              sequence: [
+                {
+                  ordinal: 1,
+                  kind: "start",
+                  at: time,
+                  fill: "15",
+                  quantity: "2",
+                  side: "loss",
+                  gross_pnl: "-8",
+                  share_of_side: "80.00%",
+                },
+                {
+                  ordinal: 2,
+                  kind: "add",
+                  at: time,
+                  fill: "13",
+                  quantity: "1",
+                  gap_seconds: 52,
+                  side: "loss",
+                  gross_pnl: "-2",
+                  share_of_side: "20.00%",
+                },
+                {
+                  ordinal: 3,
+                  kind: "close",
+                  sale_gross: "-9.99",
+                  at: time,
+                  fill: "11",
+                  quantity: "3",
+                  gap_seconds: 78,
+                },
+              ],
             }
-          : undefined,
+          : mode === "flagged"
+            ? {
+                pattern: "add_lower",
+                complete: true,
+                prior_price: "18",
+                additions_seen: 3,
+                lower_adds: 2,
+                prior_count: 7,
+              }
+            : undefined,
     },
     pack: mode === "ready" ? null : pack,
     memo:
-      mode === "saved"
+      mode === "saved" || mode === "checked"
         ? memo
         : mode === "flagged"
           ? { ...memo, cautions: ["add_direction"] }
@@ -221,4 +278,37 @@ it("retains a bounded review without labelling an unverified sale a full exit", 
   expect(document.querySelector(".mb-answer")).toBeNull();
   expect(document.querySelector(".mb-gain")).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the original and inline evidence together without promoting the failed result", async () => {
+  const { calls, draft, assessment } = mockFlow("checked");
+  await screen.findByText(assessment.verdict);
+  expect(screen.getByText(/verified median/).textContent).toContain("+1.25%");
+  expect(document.querySelector(".rv-sections")?.textContent).toContain(
+    assessment.alternative,
+  );
+  expect(document.querySelector(".rv-gap")?.textContent).toContain("52 sec");
+  expect(document.querySelectorAll(".yr-meter i")).toHaveLength(2);
+  expect(document.querySelector(".rv-evidence")?.textContent).toContain(
+    "The total uses unrounded amounts.",
+  );
+  expect(
+    document.querySelectorAll<HTMLElement>(".yr-meter i")[1].style.width,
+  ).toBe("25%");
+  fireEvent.click(screen.getByText(/View the original model input/));
+  expect(document.querySelector(".mb-original pre")?.textContent).toContain(
+    "old",
+  );
+  expect(screen.queryByText(/Use in journal draft/)).toBeNull();
+  expect(draft).not.toHaveBeenCalled();
+  expect(calls).toEqual(["brief"]);
+});
+
+it("keeps an independently readable version of an incomplete report as a diagnostic only", async () => {
+  const { calls, assessment } = mockFlow("partial");
+  await screen.findByText(assessment.verdict);
+  expect(screen.getByText(/One language version was missing/)).toBeTruthy();
+  expect(document.querySelector(".mb-answer")).toBeNull();
+  expect(screen.queryByText(/Use in journal draft/)).toBeNull();
+  expect(calls).toEqual(["brief"]);
 });

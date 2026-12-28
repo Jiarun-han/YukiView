@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.domain.csv_import import digest
@@ -17,6 +17,7 @@ from app.schemas import Input, Response
 from app.services import decision_memo as dm
 from app.services import deepseek, order_window, vault
 from app.services import public_context as pc
+from app.services import review_reasoning as rr
 from app.services.history import scope
 from app.services.memory import order
 from app.services.transactions import respond, write
@@ -41,6 +42,9 @@ class BriefView(BaseModel):
     can_recheck: bool = False
     previous_preview_json: str | None = None
     attempts: int = 0
+    findings: list[rr.Finding] = Field(default_factory=list)
+    recovered: bool = False
+    partial: dict[str, dm.Assessment] = Field(default_factory=dict)
 
 
 class Approval(Input):
@@ -81,12 +85,57 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         pack.flags.append("benchmark")
     preview = dm.preview(scene, pack) if pack else None
     original = saved.get("snapshot")
+    recovered = False
+    findings: list[rr.Finding] = []
+    # Read-only recovery always uses the precise payload that was sent. Never
+    # re-label an old answer as produced with the newly available timeline.
+    if (
+        not memo
+        and isinstance(original, dict)
+        and saved.get("saved")
+        and saved.get("at")
+        and issue in {"sections", "price", "plan", "malformed", "language"}
+    ):
+        try:
+            memo = dm.parse_saved(saved["saved"], original, datetime.fromisoformat(saved["at"]))
+        except dm.ReplyProblem as error:
+            issue = error.reason
+        except (ValueError, TypeError):
+            issue = "malformed"
+        else:
+            memo.model = saved.get("provider_model") or "DeepSeek"
+            issue = None
+            recovered = True
+    partial = {}
+    if (
+        not memo
+        and issue in {"sections", "language", "plan", "history", "vague"}
+        and saved.get("saved")
+        and isinstance(original, dict)
+    ):
+        partial = dm.readable_parts(saved["saved"], original)
+        if partial:
+            findings = rr.assess(
+                partial["zh"].model_dump() if "zh" in partial else {},
+                partial["en"].model_dump() if "en" in partial else {},
+                original,
+            )
     if memo and scene.window:
+        if isinstance(original, dict) and "personal_history" in original:
+            findings = rr.assess(
+                memo.zh.model_dump(),
+                memo.en.model_dump(),
+                original,
+                memo.condition,
+                memo.focus_step,
+            )
         memo.cautions = order_window.cautions(
             scene.window, memo.zh.model_dump(), memo.en.model_dump()
         )
         if memo.cautions:
             issue = "conflict"
+        elif findings:
+            issue = "quality"
         elif (
             memo.version != dm.REPORT_VERSION
             or memo.model != deepseek.MODEL
@@ -97,6 +146,9 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
             issue = "outdated"
     return BriefView(
         scene=scene,
+        findings=findings,
+        recovered=recovered,
+        partial=partial,
         pack=pack,
         memo=memo,
         configured=bool(req.app.state.deepseek_key),
@@ -205,6 +257,9 @@ def analyze_brief(
         snapshot = dm.preview(s, item.pack)
         meta = {
             "snapshot": snapshot,
+            "provider_model": previous.get("provider_model", deepseek.MODEL)
+            if recheck
+            else deepseek.MODEL,
             "at": previous["at"] if recheck else now.isoformat(),
             "attempt_id": previous["attempt_id"] if recheck else str(req.state.rid),
             "prompt": previous.get("prompt") if recheck else digest(dm.PROMPT),
@@ -229,6 +284,8 @@ def analyze_brief(
             row.reports = {**meta, "issue": "uncertain"}
         else:
             row.reports = {**meta, **memo.model_dump(mode="json")}
+            if recheck and previous.get("saved"):
+                row.reports["saved"] = previous["saved"]
         db.flush()
         return respond(req, view(req, s, row), p)
 
