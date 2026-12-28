@@ -1,4 +1,8 @@
-import { CheckedReply, DecisionEvidence } from "./ReviewContext";
+import {
+  CheckedReply,
+  DecisionEvidence,
+  PositionContext,
+} from "./ReviewContext";
 import { habit, type WindowStats } from "./orderReview";
 import { useRef, useState } from "react";
 import {
@@ -58,6 +62,10 @@ export function ReviewError({ error }: { error: string }) {
   return <ErrorNote error={error} />;
 }
 const replyProblems: Record<string, string> = {
+  uncited: t(
+    "原答没有标注来源编号，正文可读，但不能作为已核实的建议。",
+    "The reply has no source IDs. Its text is available for inspection only.",
+  ),
   plan: t(
     "回答缺少可核对的决策步骤或改变判断的条件。",
     "A decision step or observable condition is missing.",
@@ -492,6 +500,7 @@ export function DecisionBrief({
             text={text}
             extra={
               <>
+                <PositionContext v={v} />
                 {habits}
                 <DecisionEvidence view={v} />
               </>
@@ -535,7 +544,7 @@ export function DecisionBrief({
       ) : (
         <>
           {(!checked ||
-            !memo ||
+            (!memo && problem !== "uncited") ||
             problem === "conflict" ||
             blocked ||
             w.busy) && (
@@ -602,8 +611,9 @@ export function DecisionBrief({
             <CheckedReply view={v} habits={habits} />
           ) : (
             <>
-              <DecisionEvidence view={v} />
+              <PositionContext v={v} />
               {habits}
+              <DecisionEvidence view={v} />
             </>
           )}
           {pack && (
@@ -831,10 +841,11 @@ export function DecisionBrief({
               · {v.attempts}
             </p>
           )}
-          {memo && (
+          {(memo || v.reply_at) && (
             <p>
-              {memo.model} · {memo.input_tokens ?? "—"} /{" "}
-              {memo.output_tokens ?? "—"}{" "}
+              {memo?.model ?? "DeepSeek"} ·{" "}
+              {memo?.input_tokens ?? v.reply_input ?? "—"} /{" "}
+              {memo?.output_tokens ?? v.reply_output ?? "—"}{" "}
               {t("输入 / 输出 tokens", "input / output tokens")}
             </p>
           )}

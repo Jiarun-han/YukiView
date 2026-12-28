@@ -16,7 +16,14 @@ afterEach(() => {
 
 function mockFlow(
   mode:
-    "ready" | "missing" | "saved" | "news" | "flagged" | "checked" | "partial",
+    | "ready"
+    | "missing"
+    | "saved"
+    | "news"
+    | "flagged"
+    | "checked"
+    | "partial"
+    | "uncited",
 ) {
   const calls: string[] = [];
   const time = "2025-03-19T13:00:00Z";
@@ -68,62 +75,120 @@ function mockFlow(
           ],
         }
       : {}),
+    ...(mode === "uncited"
+      ? {
+          issue: "uncited",
+          reply_at: time,
+          reply_input: 101,
+          reply_output: 51,
+          partial: { en: assessment, zh: assessment },
+          previous_preview_json: '{"actual":true}',
+          findings: [
+            { code: "sold_exposure", field: "reconsider", language: "both" },
+            {
+              code: "residual_missing",
+              field: "alternative",
+              language: "both",
+            },
+          ],
+        }
+      : {}),
     configured: mode !== "missing",
     persistent: false,
     signature: "s",
     preview_json: "{}",
     scene: {
-      kind: "add",
+      kind: mode === "uncited" ? "trim" : mode === "checked" ? "close" : "add",
       cut: time,
       window:
-        mode === "checked"
+        mode === "uncited"
           ? {
               complete: true,
-              pattern: "exit_after_add",
-              quantity_after: "0",
+              quantity_after: "6",
               sequence: [
                 {
                   ordinal: 1,
                   kind: "start",
+                  quantity: "6",
                   at: time,
-                  fill: "15",
-                  quantity: "2",
-                  side: "loss",
-                  gross_pnl: "-8",
-                  share_of_side: "80.00%",
+                  fill: "6",
                 },
-                {
-                  ordinal: 2,
-                  kind: "add",
-                  at: time,
-                  fill: "13",
-                  quantity: "1",
-                  gap_seconds: 52,
-                  side: "loss",
-                  gross_pnl: "-2",
-                  share_of_side: "20.00%",
-                },
+                { ordinal: 2, kind: "add", quantity: "2", at: time, fill: "5" },
                 {
                   ordinal: 3,
-                  kind: "close",
-                  sale_gross: "-9.99",
+                  kind: "trim",
+                  quantity: "2",
                   at: time,
-                  fill: "11",
-                  quantity: "3",
-                  gap_seconds: 78,
+                  fill: "8",
+                  frame: {
+                    retained_of_pre_sale: "75.00%",
+                    compare: [],
+                    latest_buy: 2,
+                  },
                 },
               ],
             }
-          : mode === "flagged"
+          : mode === "checked"
             ? {
-                pattern: "add_lower",
                 complete: true,
-                prior_price: "18",
-                additions_seen: 3,
-                lower_adds: 2,
-                prior_count: 7,
+                pattern: "exit_after_add",
+                quantity_after: "0",
+                sequence: [
+                  {
+                    ordinal: 1,
+                    kind: "start",
+                    at: time,
+                    fill: "15",
+                    quantity: "2",
+                    side: "loss",
+                    gross_pnl: "-8",
+                    share_of_side: "80.00%",
+                  },
+                  {
+                    ordinal: 2,
+                    kind: "add",
+                    at: time,
+                    fill: "13",
+                    quantity: "1",
+                    gap_seconds: 52,
+                    side: "loss",
+                    gross_pnl: "-2",
+                    share_of_side: "20.00%",
+                  },
+                  {
+                    ordinal: 3,
+                    kind: "close",
+                    frame: {
+                      leading_side: "loss",
+                      compare: [
+                        {
+                          first: 1,
+                          last: 2,
+                          loss_share: "100.00%",
+                          first_to_last_seconds: 52,
+                          weight_at_sale: "100.00%",
+                        },
+                      ],
+                      latest_buy: 2,
+                    },
+                    sale_gross: "-9.99",
+                    at: time,
+                    fill: "11",
+                    quantity: "3",
+                    gap_seconds: 78,
+                  },
+                ],
               }
-            : undefined,
+            : mode === "flagged"
+              ? {
+                  pattern: "add_lower",
+                  complete: true,
+                  prior_price: "18",
+                  additions_seen: 3,
+                  lower_adds: 2,
+                  prior_count: 7,
+                }
+              : undefined,
     },
     pack: mode === "ready" ? null : pack,
     memo:
@@ -288,6 +353,9 @@ it("keeps the original and inline evidence together without promoting the failed
     assessment.alternative,
   );
   expect(document.querySelector(".rv-gap")?.textContent).toContain("52 sec");
+  expect(document.querySelector(".yr-key")?.textContent).toContain(
+    "100.00% of gross losses",
+  );
   expect(document.querySelectorAll(".yr-meter i")).toHaveLength(2);
   expect(document.querySelector(".rv-evidence")?.textContent).toContain(
     "The total uses unrounded amounts.",
@@ -310,5 +378,31 @@ it("keeps an independently readable version of an incomplete report as a diagnos
   expect(screen.getByText(/One language version was missing/)).toBeTruthy();
   expect(document.querySelector(".mb-answer")).toBeNull();
   expect(screen.queryByText(/Use in journal draft/)).toBeNull();
+  expect(calls).toEqual(["brief"]);
+});
+
+it("shows readable uncited text once, including context, without approval or a paid fallback", async () => {
+  const { calls, draft, assessment } = mockFlow("uncited");
+  await screen.findByText(assessment.verdict);
+  expect(screen.getByText("Missing source references")).toBeTruthy();
+  expect(document.querySelector(".yr-key")?.textContent).toContain(
+    "6 shares remain",
+  );
+  expect(document.querySelector(".yr-key")?.textContent).toContain("75.00%");
+  expect(document.querySelectorAll(".yr-steps li")).toHaveLength(3);
+  expect(
+    document.querySelector(".yr-steps [aria-current]")?.textContent,
+  ).toContain("Trim");
+  expect(document.querySelectorAll(".rv-checked blockquote")).toHaveLength(9);
+  expect(
+    document.querySelector(".rv-section")?.getAttribute("data-field"),
+  ).toBe("reconsider");
+  expect(document.querySelector(".mb-state")).toBeNull();
+  expect(document.querySelector(".mb-answer")).toBeNull();
+  expect(screen.queryByText(/Use in journal draft/)).toBeNull();
+  expect(
+    document.querySelector(".mb-payload:not(.mb-original)")?.textContent,
+  ).toContain("101 / 51");
+  expect(draft).not.toHaveBeenCalled();
   expect(calls).toEqual(["brief"]);
 });

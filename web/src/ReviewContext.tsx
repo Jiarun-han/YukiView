@@ -61,6 +61,87 @@ function label(step: Step, seq: Step[]) {
 function remark(x: Finding, w: View["scene"]["window"]) {
   const ref = refs[x.observed ?? ""] ?? t("参考价", "reference");
   switch (x.code) {
+    case "driver_omitted":
+      return t(
+        "原答选择了另一笔，但没有对照贡献了 " +
+          x.verified +
+          " 毛" +
+          (x.observed === "loss" ? "亏损" : "盈利") +
+          "的主要买入组，优先顺序缺少依据。",
+        "The selected step was outside the group contributing " +
+          x.verified +
+          " of gross " +
+          (x.observed === "loss" ? "losses" : "gains") +
+          ". The reply did not quantify that comparison.",
+      );
+    case "residual_missing":
+      return t(
+        "原答回到了先前的加仓。到了这次减仓时，还需要单独解释保留剩余仓位的依据。",
+        "This revisits the earlier add. The choice to keep the residual position at the trim still needs a reason.",
+      );
+    case "sold_exposure":
+      return t(
+        "这部分仓位已经卖出。之后只能决定怎样处理剩余持仓，或是否重新买入。原答把后来的信号用在了已结束的决定上。",
+        "The added exposure was already removed. A later signal could guide a new purchase or a change to the shares still held.",
+      );
+    case "flat_position":
+      return t(
+        "清仓后已经没有可卖的股票。后续只涉及保持空仓或重新建仓。",
+        "The sale left no shares. Only remaining flat or a new entry is possible.",
+      );
+    case "invalid_move":
+      return x.verified === "flat"
+        ? t(
+            "原答计划还要操作已经清空的仓位。",
+            "The proposed action requires a position that has already been closed.",
+          )
+        : t(
+            "原答的下一步假定已经空仓，实际仍有持仓。",
+            "The next action assumes an empty position, but shares remain.",
+          );
+    case "range_unknown":
+      return t(
+        "没有当时的日内价格区间。仅凭成交价低于成本或前收，无法确定在日内高点或低点附近。",
+        "The intraday range is missing. Cost and the prior close cannot locate the fill near a session high or low.",
+      );
+    case "source_age":
+      return t(
+        "这段把公司消息写成 " +
+          x.observed +
+          " 天前。输入中的公司消息距成交 " +
+          x.verified +
+          " 天，须与财报时间分开。",
+        "The reply dates company news to " +
+          x.observed +
+          " days earlier. The news in the input was " +
+          x.verified +
+          " days old. Earnings have a separate date.",
+      );
+    case "focus_conflict":
+      return t(
+        "正文说最该复盘第 " +
+          x.verified +
+          " 步，但模型另标了第 " +
+          x.observed +
+          " 步。下方保留原话。",
+        "The prose points to step " +
+          x.verified +
+          ", while the model marked step " +
+          x.observed +
+          ". Both are preserved.",
+      );
+    case "focus_unexplained":
+      return t(
+        "模型标记了第 " + x.observed + " 步，但无法从这段文字核实对应的决定。",
+        "The model marked step " +
+          x.observed +
+          ", but the decision cannot be matched to the text.",
+      );
+    case "sequence_omitted":
+      return t(
+        "连续买入可能是同一计划的分批执行，也可能是临时增加风险。原答没有比较这两种解释。",
+        "The answer did not compare staged execution of one plan with separate decisions to take on more risk.",
+      );
     case "median":
       return x.verified
         ? t(
@@ -236,6 +317,172 @@ function Steps({ items, seq }: { items: Step[]; seq: Step[] }) {
   );
 }
 
+function StepMap({ v }: { v: View }) {
+  const seq = v.scene.window?.sequence ?? [];
+  if (seq.length < 2) return null;
+  const items = (
+    <ol
+      className="yr-steps"
+      aria-label={t("本轮交易步骤", "Steps in this position")}
+    >
+      {seq.map((step, i) => (
+        <li
+          key={step.ordinal}
+          aria-current={i === seq.length - 1 ? "step" : undefined}
+        >
+          <b>{step.ordinal}</b>
+          <span>
+            {step.new_session && <small>{t("跨日", "New day")} · </small>}
+            {names[step.kind]} {qty(step.quantity)} {t("股", "sh.")}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+  if (seq.length <= 5) return items;
+  return (
+    <details className="yr-history">
+      <summary>
+        {t("查看本轮的 ", "View all ")}
+        {seq.length}
+        {t(" 步操作", " steps through this trade")}
+      </summary>
+      {items}
+    </details>
+  );
+}
+
+export function PositionContext({ v }: { v: View }) {
+  return (
+    <>
+      <StepMap v={v} />
+      <PositionSummary v={v} />
+    </>
+  );
+}
+
+function PositionSummary({ v }: { v: View }) {
+  const w = v.scene.window;
+  const seq = w?.sequence ?? [];
+  const last = seq.at(-1),
+    frame = last?.frame;
+  if (!w || !frame || !last) return null;
+  const group = frame.compare.find((g) => g.last > g.first);
+  const recent = seq.find((q) => q.ordinal === frame.latest_buy);
+  const side =
+    frame.leading_side === "gain" && group?.gain_share
+      ? "gain"
+      : group?.loss_share
+        ? "loss"
+        : group?.gain_share
+          ? "gain"
+          : null;
+  const part = side === "gain" ? group?.gain_share : group?.loss_share;
+  const later =
+    group &&
+    recent &&
+    recent.ordinal > group.last &&
+    recent.side === side &&
+    recent.share_of_side
+      ? recent
+      : null;
+  const count = group ? group.last - group.first + 1 : 0;
+  const groupName = group
+    ? t(
+        "第 " + group.first + " 至 " + group.last + " 步",
+        "Steps " + group.first + "–" + group.last,
+      )
+    : "";
+  const after = w.quantity_after == null ? null : qty(w.quantity_after);
+  const retained = frame.retained_of_pre_sale;
+  if (last.kind === "trim" && after && retained)
+    return (
+      <div className="yr-key" data-context="trim">
+        <small>{t("持仓核对", "Remaining exposure")}</small>
+        <strong>
+          {t(
+            "减仓后还剩 " + after + " 股，保留了卖出前的 " + retained,
+            after +
+              " shares remain · " +
+              retained +
+              " of the pre-sale position",
+          )}
+        </strong>
+        <span>
+          {t(
+            "本次卖出的盈亏只覆盖已卖出的部分。剩下的 " +
+              after +
+              " 股仍然承担价格波动。",
+            "The realized return covers the sale only. The remaining " +
+              after +
+              " shares still move with the market.",
+          )}
+        </span>
+      </div>
+    );
+  if (group && part && last.kind === "close")
+    return (
+      <div className="yr-key" data-context="sequence">
+        <small>{t("合并看连续买入", "Consecutive purchases")}</small>
+        <strong>
+          {t(
+            groupName +
+              "合计占本次毛" +
+              (side === "loss" ? "亏损" : "盈利") +
+              "的 " +
+              part +
+              (later
+                ? "，第 " + later.ordinal + " 步占 " + later.share_of_side
+                : ""),
+            groupName +
+              " accounted for " +
+              part +
+              " of gross " +
+              (side === "loss" ? "losses" : "gains") +
+              (later
+                ? ", step " + later.ordinal + " for " + later.share_of_side
+                : ""),
+          )}
+        </strong>
+        <span>
+          {t(
+            "这 " +
+              count +
+              " 笔买入的首尾成交相隔 " +
+              seconds(group.first_to_last_seconds) +
+              "，占这次卖出数量的 " +
+              group.weight_at_sale +
+              "。合并计算只用于比较影响，不代表一定属于同一笔计划。",
+            "These " +
+              count +
+              " purchases began " +
+              seconds(group.first_to_last_seconds) +
+              " apart from first to last and account for " +
+              group.weight_at_sale +
+              " of the shares sold. Grouping does not establish intent.",
+          )}
+        </span>
+      </div>
+    );
+  if (last.kind === "add")
+    return (
+      <div className="yr-key" data-context="add">
+        <small>{t("新增风险", "Change in exposure")}</small>
+        <strong>
+          {t("相对首次建仓的股数", "Shares relative to the original entry")}　
+          {frame.before_vs_entry} → {frame.after_vs_entry}
+        </strong>
+        <span>
+          {t(
+            "成本变化和新增持仓需要分开评价。这里不使用后续卖出的结果。",
+            "The cost change and the increase in exposure are distinct. Later sales are excluded.",
+          )}
+        </span>
+      </div>
+    );
+  return null;
+}
+
 export function DecisionEvidence({ view: v }: { view: View }) {
   const w = v.scene.window;
   const seq = w?.sequence ?? [];
@@ -261,7 +508,9 @@ export function DecisionEvidence({ view: v }: { view: View }) {
         !s.new_session,
     )
     .sort((a, b) => (a.gap_seconds ?? 0) - (b.gap_seconds ?? 0))[0];
-  const focus = seq.find((x) => x.ordinal === v.memo?.focus_step);
+  const focus = v.issue
+    ? null
+    : seq.find((x) => x.ordinal === v.memo?.focus_step);
   const showCosts = buys.length > 1;
   const rounding =
     last.sale_gross != null &&
@@ -451,6 +700,7 @@ export function CheckedReply({
 }) {
   const memo = v.memo;
   const sameLanguage = memo?.[language] ?? v.partial?.[language];
+  const at = memo?.created ?? v.reply_at;
   const story = sameLanguage ?? v.partial?.[language === "en" ? "zh" : "en"];
   if (!story) return null;
   const notes = v.findings ?? [];
@@ -489,6 +739,13 @@ export function CheckedReply({
   // Lead with an actionable contradiction when one exists. The original
   // passage stays attached to its check and is rendered exactly once.
   const priority = [
+    "sold_exposure",
+    "flat_position",
+    "invalid_move",
+    "focus_conflict",
+    "driver_omitted",
+    "residual_missing",
+    "sequence_omitted",
     "condition_met",
     "unverified_trigger",
     "circular",
@@ -527,8 +784,8 @@ export function CheckedReply({
       <div className="rv-audit-label">
         <ScanLine size={16} />{" "}
         {t("DeepSeek 原回答", "Original DeepSeek review")} ·{" "}
-        {memo
-          ? asDate(memo.created, true) + " ET"
+        {at && sameLanguage
+          ? asDate(at, true) + " ET"
           : sameLanguage
             ? t("未通过完整性检查", "Incomplete review")
             : t(
@@ -538,7 +795,9 @@ export function CheckedReply({
         <span role="status">
           {v.issue === "outdated"
             ? t("旧版 · 未重新生成", "Earlier version")
-            : t("复盘未通过核查", "Review did not pass checks")}
+            : v.issue === "uncited"
+              ? t("原答未附来源编号", "Missing source references")
+              : t("原答有待核实", "Needs verification")}
         </span>
       </div>
       <div className="rv-opinion">
@@ -546,6 +805,7 @@ export function CheckedReply({
         <blockquote lang={originalLanguage}>{story.verdict}</blockquote>
         {noteBlock("verdict")}
       </div>
+      <PositionContext v={v} />
       {shortcuts.length > 0 && (
         <nav aria-label={t("核查重点", "Review checks")} className="yr-jump">
           <small>{t("需要核实", "Check")}</small>
@@ -567,12 +827,31 @@ export function CheckedReply({
           ))}
         </nav>
       )}
-      {fields.filter(([key]) => key === priority).map(renderField)}
-      <DecisionEvidence view={v} />
+      {priority && (
+        <div className="rv-sections">
+          {fields.filter(([key]) => key === priority).map(renderField)}
+        </div>
+      )}
       {habits}
       <div className="rv-sections">
-        {fields.filter(([key]) => key !== priority).map(renderField)}
+        {fields
+          .filter(
+            ([key]) =>
+              key !== priority &&
+              ["mistake", "alternative", "reconsider", "lesson"].includes(key),
+          )
+          .map(renderField)}
       </div>
+      <div className="rv-sections">
+        {fields
+          .filter(
+            ([key]) =>
+              key !== priority &&
+              !["mistake", "alternative", "reconsider", "lesson"].includes(key),
+          )
+          .map(renderField)}
+      </div>
+      <DecisionEvidence view={v} />
     </div>
   );
 }

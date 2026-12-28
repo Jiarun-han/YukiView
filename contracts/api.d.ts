@@ -1300,6 +1300,12 @@ export interface components {
              * @default false
              */
             recovered: boolean;
+            /** Reply At */
+            reply_at?: string | null;
+            /** Reply Input */
+            reply_input?: number | null;
+            /** Reply Output */
+            reply_output?: number | null;
             scene: components["schemas"]["Scene"];
             /** Signature */
             signature: string;
@@ -1639,6 +1645,30 @@ export interface components {
             suites: components["schemas"]["Collection"][];
             /** Tickets */
             tickets: components["schemas"]["Ticket"][];
+        };
+        /** DecisionFrame */
+        DecisionFrame: {
+            /** After Vs Entry */
+            after_vs_entry: string;
+            /** Before Vs Entry */
+            before_vs_entry: string;
+            /** Compare */
+            compare: components["schemas"]["PurchaseBlock"][];
+            /** Latest Buy */
+            latest_buy: number;
+            /** Leading Side */
+            leading_side?: ("gain" | "loss") | null;
+            /**
+             * Position After
+             * @enum {string}
+             */
+            position_after: "flat" | "open";
+            /** Possible Next Moves */
+            possible_next_moves: string[];
+            /** Retained Of Pre Sale */
+            retained_of_pre_sale?: string | null;
+            /** Selected */
+            selected: number;
         };
         /** Detail */
         Detail: {
@@ -3057,6 +3087,24 @@ export interface components {
             /** Spent */
             spent: string;
         };
+        /**
+         * PurchaseBlock
+         * @description Neighboring purchases on one New York date, without presuming a single motive.
+         */
+        PurchaseBlock: {
+            /** First */
+            first: number;
+            /** First To Last Seconds */
+            first_to_last_seconds: number;
+            /** Gain Share */
+            gain_share?: string | null;
+            /** Last */
+            last: number;
+            /** Loss Share */
+            loss_share?: string | null;
+            /** Weight At Sale */
+            weight_at_sale?: string | null;
+        };
         /** Queue */
         Queue: {
             /** Card Count */
@@ -4075,6 +4123,7 @@ export interface components {
             exposure_after: string;
             /** Fill */
             fill: string;
+            frame?: components["schemas"]["DecisionFrame"] | null;
             /** Gap Seconds */
             gap_seconds?: number | null;
             /** Gross Pnl */
@@ -4113,6 +4162,8 @@ export interface components {
          * @description Provider-declared reference for its proposed next observable price signal.
          */
         TestCondition: {
+            /** Move */
+            move?: ("stay_flat" | "reenter" | "hold_remaining" | "reduce" | "exit" | "add") | null;
             /**
              * Reference
              * @enum {string}

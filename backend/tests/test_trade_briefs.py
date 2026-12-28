@@ -216,7 +216,7 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
                     "en": en,
                     "action": "defer",
                     "focus_step": 1,
-                    "condition": {"reference": "non_price", "relation": "none"},
+                    "condition": {"reference": "non_price", "relation": "none", "move": "add"},
                     "cited": [99 if bad_reference else 1],
                 }
             )

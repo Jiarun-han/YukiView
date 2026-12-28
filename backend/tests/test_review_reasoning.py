@@ -7,6 +7,8 @@ from decimal import Decimal as D
 from types import SimpleNamespace as NS
 from uuid import uuid4
 
+import pytest
+
 from app.api.trade_briefs import view
 from app.models.positions import Revision
 from app.services import decision_memo as dm
@@ -347,3 +349,193 @@ def test_sale_total_uses_exact_fractions_before_display_rounding():
     assert steps[-1].sale_gross == "0.01"
     assert [s.gross_pnl for s in steps[:2]] == ["0.01", "0.01"]
     assert "sale_gross" not in str(rr.for_model(steps))
+
+
+def _message():
+    msg = old_answer()
+    msg["zh"].update(
+        mistake="最该复盘第2步。若是分批执行应核对原计划，若是临时追加则缺少订单增长依据。",
+        why="产品公告不等于新增订单，缺少需求增长的证据。",
+        alternative="我会卖掉新增敞口，剩余部分仍能参与需求恢复。",
+        reconsider="若下一份公告确认新增订单增长，我会重新评估是否加回。",
+    )
+    msg["en"].update(
+        mistake="Revisit step 2. A staged entry could follow the original plan. A new decision needed better order visibility.",
+        alternative="Trim the increase and keep the remaining exposure to participate in demand growth.",
+        reconsider="If new orders are disclosed I would reassess adding exposure.",
+    )
+    msg.update(
+        focus_step=2, condition={"reference": "non_price", "relation": "none", "move": "add"}
+    )
+    return msg
+
+
+def _saved(msg):
+    return json.dumps({"content": json.dumps(msg), "input": 77, "output": 93})
+
+
+def _inspect_original(msg, issue="plan", legacy=True):
+    scene, pack = example_scene()
+    payload = dm.preview(scene, pack)
+    if legacy:
+        payload.pop("decision_frame")
+    row = NS(
+        context=pack.model_dump(mode="json"),
+        reports={"saved": _saved(msg), "snapshot": payload, "issue": issue, "at": T.isoformat()},
+    )
+    before = deepcopy(row)
+    req = NS(app=NS(state=NS(deepseek_key="", settings=NS(env="test"))))
+    result = view(req, scene, row)
+    assert row == before
+    return result
+
+
+def test_uncited_original_is_readable_with_warning_and_not_a_memo(monkeypatch):
+    def offline(*args, **kw):
+        raise AssertionError("an archive read must not contact a provider")
+
+    monkeypatch.setattr(dm.deepseek, "transport", offline)
+    monkeypatch.setattr(pc, "get", offline)
+    msg = _message()
+    for lang in ("zh", "en"):
+        msg[lang]["condition"] = msg["condition"]
+    only_prose = {"zh": msg["zh"], "en": msg["en"]}
+    v = _inspect_original(only_prose, "citations")
+    assert v.issue == "uncited" and v.recovered and v.memo is None and not v.can_recheck
+    assert v.partial["zh"].verdict == msg["zh"]["verdict"]
+    assert v.partial["en"].lesson == msg["en"]["lesson"]
+    assert v.reply_input == 77 and v.reply_output == 93 and v.reply_at == T
+    assert "saved" not in v.model_dump()
+    only_prose["cited"] = [823]
+    invalid = _inspect_original(only_prose, "citations")
+    assert invalid.issue == "citations" and not invalid.partial and not invalid.memo
+    only_prose.pop("cited")
+    only_prose["en"]["lesson"] = "https://example.org"
+    only_prose["zh"]["lesson"] = "立刻买入。"
+    unsafe = _inspect_original(only_prose, "citations")
+    assert not unsafe.partial and not unsafe.memo
+
+
+def test_paired_nested_metadata_recovers_without_inference_or_overwriting_conflicts():
+    msg = _message()
+    condition = msg.pop("condition")
+    for lang in ("en", "zh"):
+        msg[lang]["condition"] = condition.copy()
+    msg["focus_step"] = 1
+    v = _inspect_original(msg)
+    assert v.recovered and v.memo.condition.move == "add"
+    assert v.issue == "quality"
+    conflict = next(n for n in v.findings if n.code == "focus_conflict")
+    assert (conflict.language, conflict.observed, conflict.verified) == ("both", "1", "2")
+    msg["focus_step"] = 2
+    assert not _inspect_original(msg).findings
+    msg["en"]["condition"]["move"] = "reduce"
+    conflict_view = _inspect_original(msg)
+    assert conflict_view.issue == "disagree" and not conflict_view.memo
+    msg["zh"].pop("condition")
+    one_side = _inspect_original(msg)
+    assert one_side.issue == "plan" and not one_side.memo
+
+
+def test_focus_evidence_changes_when_prices_or_session_change():
+    first = [(0, 3, 30), (250, 1, 29), (86400, 1, 21), (87000, -5, 20)]
+    steps = rr.timeline(chain(first))
+    frame = steps[-1].frame
+    assert frame.position_after == "flat" and frame.possible_next_moves == ["stay_flat", "reenter"]
+    assert frame.leading_side == "loss"
+    assert [(b.first, b.last, b.first_to_last_seconds, b.loss_share) for b in frame.compare] == [
+        (1, 2, 250, "97.50%"),
+        (3, 3, 0, "2.50%"),
+    ]
+    assert frame.compare[0].weight_at_sale == "80.00%"
+    same_quantity_different_prices = first[:2] + [(86400, 1, 114), first[-1]]
+    changed = rr.timeline(chain(same_quantity_different_prices))[-1].frame
+    assert changed.compare[0].first == 3 and changed.compare[0].loss_share == "70.68%"
+    alone = rr.timeline(chain([(0, 2, 10), (86400, 1, 11), (86500, -3, 13)]))[-1].frame
+    assert alone.leading_side == "gain" and all(g.first == g.last for g in alone.compare)
+    assert rr.timeline(chain(first[:1]))[0].frame.before_vs_entry == "0.00%"
+    assert rr.timeline(chain(first[:2]))[-1].frame.after_vs_entry == "133.33%"
+
+
+def test_an_intervening_sale_resets_the_group_and_proportions_are_weighted():
+    steps = rr.timeline(chain([(0, 4, 30), (1, 4, 27), (2, -4, 40), (3, 2, 35), (4, -3, 20)]))
+    f = steps[-1].frame
+    assert f.position_after == "open" and f.retained_of_pre_sale == "50.00%"
+    assert [(b.first, b.last, b.weight_at_sale) for b in f.compare] == [
+        (1, 2, "66.67%"),
+        (4, 4, "33.33%"),
+    ]
+    assert f.compare[0].loss_share == "53.12%"
+    assert f.latest_buy == 4 and "reenter" not in f.possible_next_moves
+    assert all("frame" not in s for s in rr.for_model(steps)["steps"])
+
+
+def test_trigger_applies_after_the_trade_and_uses_available_information_only():
+    scene, pack = example_scene()
+    p = dm.preview(scene, pack)
+    assert [s["new_disclosures"] for s in p["order_sequence"]["steps"]] == [[], [2], [3]]
+    p["verified_trade_facts"]["pattern"] = "quantity_restored_after_add"
+    bad = rr.assess(
+        {
+            "alternative": "原本可以少买一些。",
+            "reconsider": "等签约后，我会继续持有卖出的份额。",
+            "counter": "这次卖出在日内高点附近。",
+        },
+        {},
+        p,
+    )
+    assert {q.code for q in bad} == {"sold_exposure", "range_unknown", "residual_missing"}
+    ok = rr.assess(
+        {
+            "alternative": "减仓后保留剩余部分等待新订单。",
+            "reconsider": "等签约后，我会重新买回卖出的份额。",
+            "counter": "无法确认卖出在日内高点附近。",
+        },
+        {},
+        p,
+    )
+    assert not ok
+    assert rr.assess({}, {"why": "The product news was 37 days old."}, p)[0].code == "source_age"
+    assert not rr.assess({}, {"why": "The product news was 0 days old."}, p)
+    assert (
+        rr.assess(
+            {}, {}, p, rr.TestCondition(reference="non_price", relation="none", move="stay_flat")
+        )[0].code
+        == "invalid_move"
+    )
+
+
+def test_driver_comparison_required_only_outside_dominant_group():
+    seq = rr.timeline(chain([(0, 2, 66), (10, 2, 64), (86400, 1, 60), (86500, -5, 50)]))
+    f = seq[-1].frame.model_dump(exclude_none=True)
+    p = {"decision": "close", "order_sequence": rr.for_model(seq), "decision_frame": f}
+    msg = {"mistake": "最该复盘第3步。之前分批买入可能是同一个计划。"}
+    assert {x.code for x in rr.assess(msg, {}, p, focus=3)} == {"driver_omitted"}
+    msg["mistake"] += (
+        "前两次占毛亏损" + f["compare"][0]["loss_share"] + "，但第三次来自新的披露，应独立判断。"
+    )
+    assert not rr.assess(msg, {}, p, focus=3)
+    assert not rr.assess(
+        {"mistake": "最该复盘第1步，两笔分批买入可能执行同一计划。"}, {}, p, focus=1
+    )
+    assert rr.assess({"reconsider": "明天我会继续减仓。"}, {}, p)[0].code == "flat_position"
+
+
+def test_fresh_contract_allows_only_used_references_and_reachable_next_actions():
+    scene, pack = example_scene()
+    p = dm.preview(scene, pack)
+    msg = _message()
+    msg["cited"] = [1, 2]
+    memo = dm.parse_saved(_saved(msg), p, T)
+    assert memo.cited == [1, 2] and memo.version == dm.REPORT_VERSION
+    assert not rr.assess(
+        memo.zh.model_dump(), memo.en.model_dump(), p, memo.condition, memo.focus_step
+    )
+    with pytest.raises(dm.ReplyProblem) as fail:
+        dm.parse_saved(_saved({**msg, "cited": [2]}), p, T)
+    assert fail.value.reason == "citations"
+    with pytest.raises(dm.ReplyProblem) as fail:
+        dm.parse_saved(
+            _saved({**msg, "condition": {"reference": "entry", "relation": "above"}}), p, T
+        )
+    assert fail.value.reason == "plan"

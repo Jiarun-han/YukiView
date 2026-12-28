@@ -9,7 +9,32 @@ from pydantic import AwareDatetime, BaseModel
 
 from app.domain.csv_import import NY
 from app.models.positions import Revision
+from app.services import decision_checks
 from app.services.valuation import dollars
+
+
+class PurchaseBlock(BaseModel):
+    """Neighboring purchases on one New York date, without presuming a single motive."""
+
+    first: int
+    last: int
+    first_to_last_seconds: int
+    gain_share: str | None = None
+    loss_share: str | None = None
+    weight_at_sale: str | None = None
+
+
+class DecisionFrame(BaseModel):
+    selected: int
+    before_vs_entry: str
+    after_vs_entry: str
+    retained_of_pre_sale: str | None = None
+    position_after: Literal["flat", "open"]
+    possible_next_moves: list[str]
+    # At most one leader per gross side, plus the latest purchase block.
+    compare: list[PurchaseBlock]
+    latest_buy: int
+    leading_side: Literal["gain", "loss"] | None = None
 
 
 class Step(BaseModel):
@@ -29,6 +54,7 @@ class Step(BaseModel):
     sale_gross: str | None = None
     share_of_side: str | None = None
     side: Literal["gain", "loss", "flat"] | None = None
+    frame: DecisionFrame | None = None
 
 
 def delta(new: D, old: D) -> str:
@@ -48,6 +74,7 @@ def timeline(chain: list[Revision]) -> list[Step]:
     last_buy: D | None = None
     open_buys: dict[int, Fraction] = {}
     effects: dict[int, Fraction] = {}
+    portions: dict[int, Fraction] = {}
     for i, leg in enumerate(chain):
         assert leg.before_quantity is not None and leg.after_quantity is not None and leg.first_at
         adding = leg.after_quantity > leg.before_quantity
@@ -80,6 +107,7 @@ def timeline(chain: list[Revision]) -> list[Step]:
             portion = remain * fraction
             open_buys[j] -= portion
             if i == len(chain) - 1:
+                portions[j] = portion
                 steps[j].sold_weight = percent(portion / Fraction(leg.filled_quantity))
                 effects[j] = portion * Fraction(leg.avg_price - chain[j].avg_price)
     gains = sum((n for n in effects.values() if n > 0), Fraction())
@@ -94,7 +122,72 @@ def timeline(chain: list[Revision]) -> list[Step]:
         steps[j].side = "gain" if value > 0 else "loss" if value < 0 else "flat"
         if value:
             steps[j].share_of_side = percent(abs(value) / (gains if value > 0 else losses))
+    steps[-1].frame = decision_frame(steps, chain, effects, portions, gains, losses)
     return steps
+
+
+def decision_frame(
+    steps: list[Step],
+    chain: list[Revision],
+    effects: dict[int, Fraction],
+    portions: dict[int, Fraction],
+    gains: Fraction,
+    losses: Fraction,
+) -> DecisionFrame:
+    """Summarise the largest gain/loss contributors and the latest exposure change.
+    A sale or a New York date boundary ends a group. No time threshold implies intent.
+    """
+    sale = chain[-1]
+    assert sale.before_quantity is not None and sale.after_quantity is not None
+    groups: list[list[int]] = []
+    for i, step in enumerate(steps):
+        if step.kind not in {"start", "add"}:
+            continue
+        if (
+            not groups
+            or groups[-1][-1] != i - 1
+            or steps[i - 1].at.astimezone(NY).date() != step.at.astimezone(NY).date()
+        ):
+            groups.append([])
+        groups[-1].append(i)
+    ranked: list[tuple[Fraction, Fraction, PurchaseBlock]] = []
+    for group in groups:
+        first, last = steps[group[0]], steps[group[-1]]
+        positive = sum((effects[i] for i in group if i in effects and effects[i] > 0), Fraction())
+        negative = sum((-effects[i] for i in group if i in effects and effects[i] < 0), Fraction())
+        weight = sum((portions[i] for i in group if i in portions), Fraction())
+        block = PurchaseBlock(
+            first=first.ordinal,
+            last=last.ordinal,
+            first_to_last_seconds=int((last.at - first.at).total_seconds()),
+            gain_share=percent(positive / gains) if positive else None,
+            loss_share=percent(negative / losses) if negative else None,
+            weight_at_sale=percent(weight / Fraction(sale.filled_quantity)) if weight else None,
+        )
+        ranked.append((positive, negative, block))
+    selected = []
+    for col in (1, 0) if losses >= gains else (0, 1):
+        best = max(ranked, key=lambda x: x[1] if col else x[0])
+        if best[col] and best[2] not in selected:
+            selected.append(best[2])
+    if ranked[-1][2] not in selected:
+        selected.append(ranked[-1][2])
+    flat = sale.after_quantity == 0
+    return DecisionFrame(
+        selected=len(steps),
+        before_vs_entry=steps[-2].exposure_after if len(steps) > 1 else "0.00%",
+        after_vs_entry=steps[-1].exposure_after,
+        retained_of_pre_sale=percent(Fraction(sale.after_quantity) / Fraction(sale.before_quantity))
+        if effects
+        else None,
+        position_after="flat" if flat else "open",
+        possible_next_moves=["stay_flat", "reenter"]
+        if flat
+        else ["hold_remaining", "reduce", "exit", "add"],
+        compare=selected,
+        latest_buy=ranked[-1][2].last,
+        leading_side="gain" if gains > losses else "loss" if losses > gains else None,
+    )
 
 
 def for_model(steps: list[Step]) -> dict[str, Any]:
@@ -107,6 +200,11 @@ def for_model(steps: list[Step]) -> dict[str, Any]:
             reverse=True,
         )
         key_steps.update(s.ordinal for s in ordered[:2])
+    if steps and steps[-1].frame:
+        for block in steps[-1].frame.compare:
+            for index in (block.first, block.last):
+                if len(key_steps) < 12:
+                    key_steps.add(index)
     if len(steps) <= 12:
         key_steps = {s.ordinal for s in steps}
     entries = []
@@ -114,7 +212,16 @@ def for_model(steps: list[Step]) -> dict[str, Any]:
         if s.ordinal not in key_steps:
             continue
         item = s.model_dump(
-            exclude={"at", "quantity", "fill", "gross_pnl", "sale_gross", "side", "share_of_side"},
+            exclude={
+                "frame",
+                "at",
+                "quantity",
+                "fill",
+                "gross_pnl",
+                "sale_gross",
+                "side",
+                "share_of_side",
+            },
             exclude_none=True,
         )
         if s.side:
@@ -158,6 +265,7 @@ class TestCondition(BaseModel):
 
     reference: Literal["entry", "last_buy", "prior_close", "average", "non_price"]
     relation: Literal["above", "below", "none"]
+    move: Literal["stay_flat", "reenter", "hold_remaining", "reduce", "exit", "add"] | None = None
 
 
 PERCENT = re.compile(r"(?<![\d.])([+\-−]?\d+(?:\.\d+)?)\s*[%％]")
@@ -295,6 +403,25 @@ def assess(
             note("reconsider", "unverified_trigger")
         elif direction == condition.relation:
             note("reconsider", "condition_met", condition.reference, direction)
+        frame = payload.get("decision_frame")
+        if frame and condition.move and condition.move not in frame["possible_next_moves"]:
+            note("reconsider", "invalid_move", condition.move, frame["position_after"])
+    for chinese, answer in ((True, zh), (False, en)):
+        language = "zh" if chinese else "en"
+        decision_checks.context_checks(answer, payload, focus, note)
+        # When the model chooses a different intervention, require an
+        # explicit comparison to the economically dominant group, in both languages.
+        focus_frame = payload.get("decision_frame", {})
+        side = focus_frame.get("leading_side")
+        if focus and side and answer.get("mistake") and focus_frame.get("compare"):
+            leader = focus_frame["compare"][0]
+            key = side + "_share"
+            rate = metric(leader.get(key))
+            if rate and not leader["first"] <= focus <= leader["last"]:
+                figures = PERCENT.finditer(answer["mistake"])
+                if not any(matches_rate(m[1], {rate}) for m in figures):
+                    note("mistake", "driver_omitted", side, leader[key])
+
     # Market numbers are percentages, never bare ratios. The median requires a separate denominator.
     for field in dict.fromkeys([*zh, *en]):
         for chinese, text in [(True, zh.get(field, "")), (False, en.get(field, ""))]:
@@ -418,6 +545,11 @@ def assess(
                 r"先跌破|再次跌破后|回落后|跌回.+再|after (?:a )?(?:pullback|fall|drop)|already|已经|无需再|不必再|不需要|不能把",
                 text,
                 re.I,
+            ):
+                continue
+            # A lesson for a separate, future position does not use this fill's state.
+            if field == "lesson" and re.search(
+                r"下次|下回|下一轮|next time|next trade", text, re.I
             ):
                 continue
             refs = [

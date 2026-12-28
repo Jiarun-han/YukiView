@@ -44,6 +44,9 @@ class BriefView(BaseModel):
     attempts: int = 0
     findings: list[rr.Finding] = Field(default_factory=list)
     recovered: bool = False
+    reply_at: datetime | None = None
+    reply_input: int | None = None
+    reply_output: int | None = None
     partial: dict[str, dm.Assessment] = Field(default_factory=dict)
 
 
@@ -94,7 +97,7 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         and isinstance(original, dict)
         and saved.get("saved")
         and saved.get("at")
-        and issue in {"sections", "price", "plan", "malformed", "language"}
+        and issue in {"sections", "price", "plan", "malformed", "language", "citations", "uncited"}
     ):
         try:
             memo = dm.parse_saved(saved["saved"], original, datetime.fromisoformat(saved["at"]))
@@ -107,14 +110,25 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
             issue = None
             recovered = True
     partial = {}
+    reply_at = None
+    reply_input = None
+    reply_output = None
     if (
         not memo
-        and issue in {"sections", "language", "plan", "history", "vague"}
+        and issue in {"sections", "language", "plan", "history", "vague", "uncited"}
         and saved.get("saved")
         and isinstance(original, dict)
     ):
         partial = dm.readable_parts(saved["saved"], original)
         if partial:
+            recovered = True
+            usage, _ = dm.read_body(saved["saved"])
+            reply_input = usage.get("input") if type(usage.get("input")) is int else None
+            reply_output = usage.get("output") if type(usage.get("output")) is int else None
+            try:
+                reply_at = datetime.fromisoformat(saved["at"])
+            except (TypeError, ValueError, KeyError):
+                reply_at = None
             findings = rr.assess(
                 partial["zh"].model_dump() if "zh" in partial else {},
                 partial["en"].model_dump() if "en" in partial else {},
@@ -148,13 +162,18 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         scene=scene,
         findings=findings,
         recovered=recovered,
+        reply_at=reply_at,
+        reply_input=reply_input,
+        reply_output=reply_output,
         partial=partial,
         pack=pack,
         memo=memo,
         configured=bool(req.app.state.deepseek_key),
         persistent=vault.location(req.app.state.settings) is not None,
         issue=issue,
-        can_recheck=bool(issue and saved.get("saved") and original == preview and not memo),
+        can_recheck=bool(
+            issue and saved.get("saved") and original == preview and not memo and not partial
+        ),
         signature=digest(
             [
                 scene.identity,

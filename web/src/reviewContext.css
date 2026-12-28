@@ -259,3 +259,98 @@
   outline-offset: 3px;
   border-radius: 6px;
 }
+
+.yr-key {
+  padding: 14px 18px;
+  margin: 14px 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--blue) 5%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--blue) 16%, var(--surface));
+  line-height: 1.55;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.yr-key small {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--blue);
+}
+.yr-key strong {
+  font-size: 16px;
+  color: var(--nav);
+}
+.yr-key span {
+  font-size: 14px;
+  color: var(--body);
+}
+.rv-checked .rv-opinion blockquote {
+  text-wrap: pretty;
+}
+.rv-checked .rv-sections .rv-section {
+  gap: 12px;
+  padding: 14px 0;
+}
+.rv-checked .rv-sections .rv-section .rv-correction {
+  padding: 8px 12px;
+}
+.rv-checked .rv-sections .rv-section .rv-correction ~ blockquote {
+  color: var(--body);
+}
+@media (max-width: 820px) {
+  .yr-key {
+    padding: 12px;
+  }
+  .rv-checked .rv-sections .rv-section {
+    gap: 7px;
+  }
+  .yr-key strong {
+    font-size: 15px;
+  }
+}
+
+.research ol.yr-steps {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  gap: 7px 16px;
+  margin: 12px 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.yr-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.yr-steps b {
+  display: grid;
+  min-width: 20px;
+  min-height: 20px;
+  place-items: center;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+}
+.yr-steps li[aria-current] {
+  color: var(--blue);
+  font-weight: 600;
+}
+.yr-steps li[aria-current] b {
+  background: var(--blue);
+  color: var(--surface);
+  border-color: transparent;
+}
+.yr-steps small {
+  font-size: 12px;
+}
+.yr-history summary {
+  color: var(--blue);
+  font-size: 13px;
+  cursor: pointer;
+}

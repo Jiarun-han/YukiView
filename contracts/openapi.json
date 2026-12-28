@@ -658,6 +658,40 @@
             "title": "Recovered",
             "type": "boolean"
           },
+          "reply_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply At"
+          },
+          "reply_input": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Input"
+          },
+          "reply_output": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Output"
+          },
           "scene": {
             "$ref": "#/components/schemas/Scene"
           },
@@ -1638,6 +1672,85 @@
           "runs"
         ],
         "title": "Dashboard",
+        "type": "object"
+      },
+      "DecisionFrame": {
+        "properties": {
+          "after_vs_entry": {
+            "title": "After Vs Entry",
+            "type": "string"
+          },
+          "before_vs_entry": {
+            "title": "Before Vs Entry",
+            "type": "string"
+          },
+          "compare": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseBlock"
+            },
+            "title": "Compare",
+            "type": "array"
+          },
+          "latest_buy": {
+            "title": "Latest Buy",
+            "type": "integer"
+          },
+          "leading_side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gain",
+                  "loss"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leading Side"
+          },
+          "position_after": {
+            "enum": [
+              "flat",
+              "open"
+            ],
+            "title": "Position After",
+            "type": "string"
+          },
+          "possible_next_moves": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Possible Next Moves",
+            "type": "array"
+          },
+          "retained_of_pre_sale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retained Of Pre Sale"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selected",
+          "before_vs_entry",
+          "after_vs_entry",
+          "position_after",
+          "possible_next_moves",
+          "compare",
+          "latest_buy"
+        ],
+        "title": "DecisionFrame",
         "type": "object"
       },
       "Detail": {
@@ -5835,6 +5948,63 @@
         "title": "Purchase",
         "type": "object"
       },
+      "PurchaseBlock": {
+        "description": "Neighboring purchases on one New York date, without presuming a single motive.",
+        "properties": {
+          "first": {
+            "title": "First",
+            "type": "integer"
+          },
+          "first_to_last_seconds": {
+            "title": "First To Last Seconds",
+            "type": "integer"
+          },
+          "gain_share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Share"
+          },
+          "last": {
+            "title": "Last",
+            "type": "integer"
+          },
+          "loss_share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Share"
+          },
+          "weight_at_sale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight At Sale"
+          }
+        },
+        "required": [
+          "first",
+          "last",
+          "first_to_last_seconds"
+        ],
+        "title": "PurchaseBlock",
+        "type": "object"
+      },
       "Queue": {
         "properties": {
           "card_count": {
@@ -8686,6 +8856,16 @@
             "title": "Fill",
             "type": "string"
           },
+          "frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "gap_seconds": {
             "anyOf": [
               {
@@ -8822,6 +9002,25 @@
       "TestCondition": {
         "description": "Provider-declared reference for its proposed next observable price signal.",
         "properties": {
+          "move": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stay_flat",
+                  "reenter",
+                  "hold_remaining",
+                  "reduce",
+                  "exit",
+                  "add"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
           "reference": {
             "enum": [
               "entry",
