@@ -1043,6 +1043,12 @@ export function History({ p, params }: Screen) {
                         {shares(r.before_quantity)} → {shares(r.after_quantity)}
                       </td>
                       <td>
+                        <a
+                          className="textlink mb-trade-link"
+                          href={route(p.id, "review?decision=" + r.id)}
+                        >
+                          {localize("复盘", "Review")}
+                        </a>
                         <button
                           className="icon"
                           aria-label={

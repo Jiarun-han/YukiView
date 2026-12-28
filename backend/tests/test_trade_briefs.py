@@ -14,6 +14,8 @@ from app.models import Ledger
 from app.models.positions import Decision, Revision
 from app.services import decision_memo as dm
 from app.services import deepseek as ds
+from app.services import issuer_archive as archive
+from app.services import order_window as ow
 from app.services import public_context as pc
 from app.services.history import scope
 
@@ -148,7 +150,8 @@ def example_api(api):
     return f"/api/v1/portfolios/{pid}/decisions/{did}/brief"
 
 
-def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch):
+@pytest.mark.parametrize("bad_reference", [False, True])
+def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, bad_reference):
     base = example_api(api)
     requests = []
 
@@ -190,7 +193,7 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch):
             "alternative": "等需求确认再评估。",
             "lesson": "先验证核心假设。",
         }
-        msg = {"content": json.dumps({"zh": zh, "en": en, "cited": [1]})}
+        msg = {"content": json.dumps({"zh": zh, "en": en, "cited": [99 if bad_reference else 1]})}
         return json.dumps({"choices": [{"finish_reason": "stop", "message": msg}]}).encode()
 
     monkeypatch.setattr(pc, "collect", collect)
@@ -213,6 +216,14 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch):
     for _ in range(2):
         r = post("analyze", b["signature"])
         assert r.status_code == 200, r.text[:160]
+        b = r.json()["data"]
+        if bad_reference:
+            assert b["issue"] == "citations" and b["can_recheck"] and b["memo"] is None
+            assert "Defer the entry" not in r.text and "saved" not in b
+    if bad_reference:
+        assert api.c.get(base).json()["data"]["issue"] == "citations"
+        assert requests == ["public", "model"]
+        return
     assert api.c.get(base).json()["data"]["memo"]["en"]["verdict"] == "Defer the entry"
     recent = api.c.get(base.split("/decisions/")[0] + "/trade-briefs").json()["data"]["items"]
     assert recent[0]["zh"]["verdict"] == "暂缓入场"
@@ -246,6 +257,7 @@ def test_same_session_benchmark_and_retry_do_not_replace_history(monkeypatch):
     monkeypatch.setattr(pc, "market", index)
     monkeypatch.setattr(pc, "issuer_host", lambda s: None)
     monkeypatch.setattr(pc, "filing", lambda *a: [])
+    monkeypatch.setattr(pc, "historical_eps", lambda *a: [])
     monkeypatch.setattr(pc, "headlines", lambda *a: [])
     result = pc.collect("TEST", AT, D(22), pack)
     assert calls == [("SPY", None)]
@@ -313,3 +325,50 @@ def test_verified_price_paragraph_replaces_conflicting_model_claims():
     market.extract = "Prior session -4.00%. Fill comparison omitted (large gap or split)."
     zh, _ = reasoning("情绪回暖，需求未证实。", pack, True)
     assert "前收" not in zh and "需求" in zh
+
+
+def test_archive_has_no_future_or_unknown_intraday_releases():
+    released = (AT - timedelta(days=8)).date()
+    text = "May 12, 2025. Results May 27, 2025. Conference June 10, 2025."
+    assert archive.fiscal_event(text, released, AT.date()) == (AT + timedelta(days=7)).date()
+    assert archive.fiscal_event(text, released, (AT + timedelta(days=10)).date()) is None
+    doc = "(TEST) - Earnings History" + "".join(
+        f"<tr><td>2025-05-{day}</td><td>Q</td><td>est</td><td>{day}</td></tr>"
+        for day in [21, 20, 19, 18]
+    )
+    row = archive.eps_table(doc, "TEST", AT)
+    assert row and row[1] == "19" and row[0] < AT
+    assert not archive.eps_table(doc, "ELSE", AT)
+    assert not pc.relevant_headline("TEST250502C00990000 Quote & History")
+    assert not pc.relevant_headline("Example Stock Price, News & History")
+    assert pc.relevant_headline("Example announces quarterly results")
+
+
+@pytest.mark.parametrize(
+    ("finish", "content", "reason"),
+    [
+        ("length", "fragment", "truncated"),
+        ("stop", "  ", "empty"),
+        ("stop", "not json", "malformed"),
+        ("stop", "{}", "sections"),
+        ("stop", "secret echoed", "unsafe"),
+    ],
+)
+def test_rejected_answer_has_specific_reason_and_no_secret(finish, content, reason):
+    raw = json.dumps(
+        {"choices": [{"finish_reason": finish, "message": {"content": content}}]}
+    ).encode()
+    with pytest.raises(dm.ReplyProblem) as failure:
+        dm.parse_response("secret", raw, {}, AT)
+    assert failure.value.reason == reason
+    assert "secret" not in failure.value.saved
+
+
+def test_direction_and_budget_warnings_are_order_specific():
+    w = ow.OrderWindow(recent_buy="8", earlier_buy="12", quantity_after="2")
+    assert ow.cautions(w, {"verdict": "纠正上次追高加仓"}, {}) == ["add_direction"]
+    assert not ow.cautions(w, {"verdict": "买入价低于上笔"}, {})
+    assert not ow.cautions(w, {}, {"verdict": "The full exit was wrong."})
+    w.quantity_after = "0"
+    assert ow.cautions(w, {}, {"verdict": "The full exit was wrong."}) == ["unknown_risk_budget"]
+    assert ow.cautions(w, {"verdict": "恐慌性抛售"}, {}) == ["motive"]

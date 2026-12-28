@@ -405,8 +405,10 @@ export function App() {
   const active = list.filter((x) => !x.archived_at);
   const p = list.find((x) => x.id === id);
   const manage = kind === "portfolios" || !kind;
+  // The trade list and drill-down need only a page of orders or the selected one.
+  const orderPage = page === "history" || page === "review";
   const sum = useRead<Schema["Overview"]>(
-    p && page !== "review" ? base(p.id) + "/summary" : "",
+    p && !orderPage ? base(p.id) + "/summary" : "",
     p?.id,
     rev,
   );
@@ -573,11 +575,9 @@ export function App() {
           <span className="grow" />
           {p && (
             <WorkspaceSearch
-              key={p.id}
+              key={p.id + (orderPage ? "/orders" : "")}
               id={p.id}
-              positions={
-                page === "review" ? undefined : sum.data?.positions || []
-              }
+              positions={orderPage ? undefined : sum.data?.positions || []}
               tabs={tabs}
             />
           )}

@@ -72,6 +72,15 @@ export function WorkspaceSearch({
       }),
     ),
   ].filter((x) => x.title.toLowerCase().includes(q));
+  // Allow Enter on a complete ticker before the optional positions list resolves.
+  if (!positions && !items.length && /^[a-z][a-z0-9.-]{0,13}$/.test(q)) {
+    items.push({
+      page: "history?symbol=" + encodeURIComponent(q.toUpperCase()),
+      title: q.toUpperCase(),
+      Icon: ChartCandlestick,
+      label: localize("查找成交", "Find trades"),
+    });
+  }
   const navigate = (i: number) => {
     if (!items[i]) return;
     box.current?.close();

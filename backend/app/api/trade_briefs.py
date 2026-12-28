@@ -15,8 +15,8 @@ from app.models import Portfolio
 from app.models.positions import TradeBrief
 from app.schemas import Input, Response
 from app.services import decision_memo as dm
+from app.services import order_window, vault
 from app.services import public_context as pc
-from app.services import vault
 from app.services.history import scope
 from app.services.memory import order
 from app.services.transactions import respond, write
@@ -37,11 +37,14 @@ class BriefView(BaseModel):
     persistent: bool
     signature: str
     preview_json: str | None
+    issue: str | None = None
+    can_recheck: bool = False
 
 
 class Approval(Input):
     signature: str
     consent: Literal[True]
+    retry_paid: bool = False
 
 
 def find(
@@ -50,6 +53,7 @@ def find(
     p, ledger = access(req, db, pid)
     d, r = order(db, ledger, did)
     scene = dm.scene(db, ledger, d, r, req.app.state.clock())
+    scene.window = order_window.inspect(db, ledger, d, r)
     if lock:
         if p.archived_at:
             raise Problem(409, "archived")
@@ -63,11 +67,17 @@ def find(
 
 def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
     pack = pc.Evidence.model_validate(row.context) if row else None
+    saved = row.reports if row else {}
+    issue = saved.get("issue")
     memo = (
         dm.checked(dm.Memo.model_validate(row.reports), pack)
-        if row and row.reports and pack
+        if row and row.reports and pack and not issue
         else None
     )
+    if memo and scene.window:
+        memo.cautions = order_window.cautions(
+            scene.window, memo.zh.model_dump(), memo.en.model_dump()
+        )
     if (
         pack
         and not memo
@@ -76,16 +86,27 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         and not any(s.kind == "benchmark" for s in pack.sources)
     ):
         pack.flags.append("benchmark")
+    preview = saved.get("snapshot") or (
+        dm.preview(scene, pack, history=not bool(memo)) if pack else None
+    )
     return BriefView(
         scene=scene,
         pack=pack,
         memo=memo,
         configured=bool(req.app.state.deepseek_key),
         persistent=vault.location(req.app.state.settings) is not None,
-        signature=digest([scene.identity, row.context if row else None, dm.VERSION]),
-        preview_json=json.dumps(dm.preview(scene, pack), ensure_ascii=False, indent=2)
-        if pack
-        else None,
+        issue=issue,
+        can_recheck=bool(issue and saved.get("saved")),
+        signature=digest(
+            [
+                scene.identity,
+                row.context if row else None,
+                dm.VERSION,
+                preview,
+                saved.get("attempt_id"),
+            ]
+        ),
+        preview_json=json.dumps(preview, ensure_ascii=False, indent=2) if pack else None,
     )
 
 
@@ -144,8 +165,30 @@ def analyze_brief(
         if not item.memo:
             if not any(x.kind in ("market", "earnings") for x in item.pack.sources):
                 raise Problem(409, "insufficient_evidence")
-            memo = dm.analyze(req.app.state.deepseek_key, dm.preview(s, item.pack), now)
-            row.reports = memo.model_dump(mode="json")
+            snapshot = row.reports.get("snapshot") or dm.preview(s, item.pack)
+            previous = row.reports
+            recheck = bool(item.issue and not body.retry_paid)
+            if recheck and not item.can_recheck:
+                return respond(req, item, p)
+            try:
+                if recheck:
+                    memo = dm.parse_saved(
+                        previous["saved"], snapshot, datetime.fromisoformat(previous["at"])
+                    )
+                else:
+                    memo = dm.analyze(req.app.state.deepseek_key, snapshot, now)
+            except dm.ReplyProblem as exc:
+                # A rejected generation may be billable. Keep only the bounded
+                # answer and its snapshot locally, not the credential or headers.
+                row.reports = {
+                    "issue": exc.reason,
+                    "saved": exc.saved,
+                    "snapshot": snapshot,
+                    "at": previous["at"] if recheck else now.isoformat(),
+                    "attempt_id": previous["attempt_id"] if recheck else str(req.state.rid),
+                }
+            else:
+                row.reports = {**memo.model_dump(mode="json"), "snapshot": snapshot}
             db.flush()
         return respond(req, view(req, s, row), p)
 

@@ -1,12 +1,10 @@
-import { DecisionBrief, LatestReviews, ReviewError } from "./DecisionBrief";
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { displayCode } from "./language";
 import { say as localize } from "./language";
 import { Insights } from "./Insights";
 import { say } from "./language";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  Sparkles,
   ArrowUpRight,
   Clock3,
   BookOpen,
@@ -30,8 +28,13 @@ import {
 } from "./api";
 import { SymbolTag, type Screen, ErrorNote, Empty, Pending, Panel } from "./ui";
 import "./review.css";
+import "./brief.css";
 import { tradeName } from "./positionView";
 import { Highlights, Journal, TradeAnalysis } from "./TradeAnalysis";
+const DecisionBrief = lazy(() =>
+  import("./DecisionBrief").then((m) => ({ default: m.DecisionBrief })),
+);
+
 export function Opportunities({ p, params }: Screen) {
   const [status, setStatus] = useState(params.get("status") || "pending"),
     [detail, show] = useState(params.get("item") || ""),
@@ -642,25 +645,17 @@ function localInput(s: string) {
 }
 export function Assistant({ p, params }: Screen) {
   const [stats, setStats] = useState(false);
-  const [browse, setBrowse] = useState<boolean | null>(null);
+
   const [symbol, setSymbol] = useState(params.get("symbol") || "");
-  const [cursor, setCursor] = useState("");
+  const cursor = params.get("cursor") || "";
   const did = params.get("decision");
   const date = params.get("day") || "";
   const day =
     /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
       ? date
       : "";
-  const recent = useRead<Schema["RecentMemos"]>(
-    did || day || params.get("symbol") ? "" : base(p.id) + "/trade-briefs",
-    p.id,
-    p.data_version,
-  );
-  const rows = recent.data?.items;
-  const showList =
-    browse ?? !!(day || params.get("symbol") || rows?.length === 0);
   const list = useRead<Schema["Page_Event_"]>(
-    did || !showList
+    did
       ? ""
       : base(p.id) +
           "/decisions" +
@@ -671,6 +666,7 @@ export function Assistant({ p, params }: Screen) {
             ...(day ? dayWindow(day) : {}),
           }),
     p.id,
+    p.data_version,
   );
   const idx = useRead<Schema["ReviewIndex"]>(
     did || !stats ? "" : base(p.id) + "/review-index" + query({ symbol, day }),
@@ -680,10 +676,10 @@ export function Assistant({ p, params }: Screen) {
   if (did)
     return (
       <Inspect
-        key={did + params.toString()}
+        key={[p.id, p.data_version, did, params.toString()].join("/")}
         p={p}
         id={did}
-        back={route(p.id, "review" + query({ day, symbol }))}
+        back={route(p.id, "review" + query({ day, symbol, cursor }))}
         initial={params.get("run") || ""}
         initialView={params.get("view") || "then"}
       />
@@ -695,155 +691,169 @@ export function Assistant({ p, params }: Screen) {
           <h1>{localize("AI 复盘", "AI review")}</h1>
           <p>
             {localize(
-              "按下单时能看到的信息，判断这一笔值不值得做。",
-              "Assess a trade using only what was known at the time.",
+              "选任意一笔，查看当时的决策、交易习惯和下一步。打开复盘不收费。",
+              "Choose any order for a free decision review and a comparison with earlier trades.",
             )}
           </p>
         </div>
-        <button
-          className="primary"
-          aria-expanded={showList}
-          onClick={() => {
-            setBrowse(!showList);
-            if (!showList)
-              requestAnimationFrame(() =>
-                document
-                  .querySelector(".review-list")
-                  ?.scrollIntoView({ block: "start" }),
-              );
-          }}
-        >
-          {showList
-            ? localize("收起成交列表", "Hide trades")
-            : localize("选择其他交易复盘", "Review another trade")}
-        </button>
+        <a className="button" href={route(p.id, "coach")}>
+          {localize("查看整体交易习惯", "All trading habits")}
+          <ArrowUpRight size={16} />
+        </a>
       </div>
-      {recent.error && (
-        <div className="rv-progress">
-          <ReviewError error={recent.error} />
-          <button onClick={recent.retry}>
-            {localize("重新读取复盘", "Retry")}
-          </button>
-        </div>
-      )}
-      {rows && rows.length > 0 && <LatestReviews p={p} rows={rows} />}
-      {!showList && !rows && !day && !params.get("symbol") && !recent.error && (
-        <Pending retry={recent.retry} />
-      )}
-      {showList && (
-        <>
-          <section className="card block review-list">
-            <div className="bar">
-              <h2>
-                {day || symbol
-                  ? localize("筛选的成交", "Filtered fills")
-                  : localize("全部成交", "All fills")}
-              </h2>
-              {day && (
-                <div className="review-date">
-                  <Clock3 />
-                  {asDate(day)}
-                  {localize(" · 美东", " · ET")}{" "}
-                  <a
-                    className="textlink"
-                    href={route(p.id, "review" + query({ symbol }))}
-                  >
-                    {localize("全部日期", "All dates")}
-                  </a>
-                </div>
-              )}
-              <input
-                aria-label={localize("按标的查找委托", "Find order by symbol")}
-                placeholder={localize("搜索股票代码", "Search ticker")}
-                value={symbol}
-                onChange={(e) => {
-                  setSymbol(e.target.value.toUpperCase());
-                  setCursor("");
-                }}
-              />
+      <section className="card block review-list">
+        <div className="bar">
+          <h2>
+            {day || symbol
+              ? localize("筛选的成交", "Filtered fills")
+              : localize("全部成交", "All fills")}
+          </h2>
+          {day && (
+            <div className="review-date">
+              <Clock3 />
+              {asDate(day)}
+              {localize(" · 美东", " · ET")}{" "}
+              <a
+                className="textlink"
+                href={route(p.id, "review" + query({ symbol }))}
+              >
+                {localize("全部日期", "All dates")}
+              </a>
             </div>
-            {!list.data ? (
-              <Pending error={list.error} retry={list.retry} />
-            ) : !list.data.items.length ? (
-              <Empty>
-                {localize("没有匹配的委托。", "No matching orders.")}
-              </Empty>
-            ) : (
-              list.data.items.map((x) => (
-                <div className="row review-order" key={x.id}>
-                  <SymbolTag symbol={x.symbol} />
-                  <div>
-                    <b className={x.side === "BUY" ? "green" : "red"}>
-                      {displayCode(x.side)}
-                    </b>{" "}
-                    {shares(x.filled_quantity)}{" "}
-                    <span>
-                      {localize("成交价 ", "at ")}
-                      {money(Number(x.avg_price))}
-                    </span>
-                  </div>
-                  <div className="execution-date">
-                    {asDate(x.first_at || x.trade_date, !!x.first_at)}
-                    {idx.data?.realized[x.id] != null ? (
-                      <small
-                        className={
-                          Number(idx.data.realized[x.id]) < 0
-                            ? "red"
-                            : Number(idx.data.realized[x.id]) > 0
-                              ? "green"
-                              : ""
-                        }
-                      >
-                        {localize("本笔", "This fill · ")}
-                        {idx.data.statement
-                          ? localize("净", "net ")
-                          : localize("毛", "gross ")}
-                        {localize("盈亏", "P&L")}{" "}
-                        {money(Number(idx.data.realized[x.id]))}
-                      </small>
-                    ) : (
-                      <small>
-                        {tradeName(x)} ·{" "}
-                        {x.side === "BUY"
-                          ? localize("买入不计盈亏", "No P&L on purchase")
-                          : idx.data
-                            ? localize("盈亏待核对", "P&L pending")
-                            : localize("查看单笔复盘", "View trade review")}
-                      </small>
-                    )}
-                  </div>
-                  <div className="position-delta">
-                    <small>
-                      {localize("成交前后股数", "Shares before / after")}
-                    </small>
-                    {shares(x.before_quantity)} → {shares(x.after_quantity)}
-                  </div>
-                  <a
-                    className="button"
-                    aria-label={localize("复盘委托", "Review order")}
-                    href={route(
-                      p.id,
-                      "review" + query({ decision: x.id, day, symbol }),
-                    )}
-                  >
-                    {localize("复盘这笔 ", "Review this trade ")}
-                    <ArrowUpRight />
-                  </a>
-                </div>
+          )}
+          <input
+            aria-label={localize("按标的查找委托", "Find order by symbol")}
+            placeholder={localize("搜索股票代码", "Search ticker")}
+            value={symbol}
+            onChange={(e) => {
+              const next = e.target.value.trim().toUpperCase();
+              if (cursor) {
+                location.hash = route(
+                  p.id,
+                  "review" + query({ symbol: next, day }),
+                );
+              } else {
+                setSymbol(next);
+                history.replaceState(
+                  history.state,
+                  "",
+                  route(p.id, "review" + query({ symbol: next, day })),
+                );
+              }
+            }}
+          />
+          <input
+            aria-label={localize("选择成交日期", "Trade date")}
+            type="date"
+            value={day}
+            onChange={(e) =>
+              (location.hash = route(
+                p.id,
+                "review" + query({ symbol, day: e.target.value }),
               ))
-            )}
-          </section>
-          {cursor && (
-            <button onClick={() => setCursor("")}>
-              {localize("首页", "First page")}
+            }
+          />
+          {(symbol || day) && (
+            <button
+              className="textlink"
+              onClick={() => {
+                setSymbol("");
+                location.hash = route(p.id, "review");
+              }}
+            >
+              {localize("清除筛选", "Clear filters")}
             </button>
           )}
-          {list.data?.next_cursor && (
-            <button onClick={() => setCursor(list.data?.next_cursor || "")}>
-              {localize("下一页", "Next")}
-            </button>
+        </div>
+        {!list.data ? (
+          <Pending error={list.error} retry={list.retry} />
+        ) : !list.data.items.length ? (
+          <Empty>{localize("没有匹配的委托。", "No matching orders.")}</Empty>
+        ) : (
+          list.data.items.map((x) => (
+            <div className="row review-order review-pick-row" key={x.id}>
+              <SymbolTag symbol={x.symbol} />
+              <div>
+                <b className={x.side === "BUY" ? "green" : "red"}>
+                  {displayCode(x.side)}
+                </b>{" "}
+                {shares(x.filled_quantity)}
+                {localize(
+                  " 股",
+                  Number(x.filled_quantity) === 1 ? " share" : " shares",
+                )}{" "}
+                <span>
+                  {localize("· ", "at ")}
+                  {money(Number(x.avg_price))}
+                </span>
+              </div>
+              <div className="execution-date">
+                {asDate(x.first_at || x.trade_date, !!x.first_at)}
+                {idx.data?.realized[x.id] != null ? (
+                  <small
+                    className={
+                      Number(idx.data.realized[x.id]) < 0
+                        ? "red"
+                        : Number(idx.data.realized[x.id]) > 0
+                          ? "green"
+                          : ""
+                    }
+                  >
+                    {localize("本笔", "This fill · ")}
+                    {idx.data.statement
+                      ? localize("净", "net ")
+                      : localize("毛", "gross ")}
+                    {localize("盈亏", "P&L")}{" "}
+                    {money(Number(idx.data.realized[x.id]))}
+                  </small>
+                ) : (
+                  <small>
+                    {tradeName(x)}
+                    {x.side !== "BUY" &&
+                      idx.data &&
+                      localize(" · 盈亏待核对", " · P&L pending")}
+                  </small>
+                )}
+              </div>
+              <div className="position-delta">
+                <small>
+                  {localize("成交前后股数", "Shares before / after")}
+                </small>
+                {shares(x.before_quantity)} → {shares(x.after_quantity)}
+              </div>
+              <a
+                className="button"
+                aria-label={localize("复盘委托", "Review order")}
+                href={route(
+                  p.id,
+                  "review" + query({ decision: x.id, day, symbol, cursor }),
+                )}
+              >
+                {localize("复盘与习惯 ", "Review & habits ")}
+                <ArrowUpRight />
+              </a>
+            </div>
+          ))
+        )}
+      </section>
+      {cursor && (
+        <a
+          className="button"
+          href={route(p.id, "review" + query({ symbol, day }))}
+        >
+          {localize("首页", "First page")}
+        </a>
+      )}
+      {list.data?.next_cursor && (
+        <a
+          className="button"
+          href={route(
+            p.id,
+            "review" + query({ symbol, day, cursor: list.data.next_cursor }),
           )}
-        </>
+        >
+          {localize("下一页", "Next")}
+        </a>
       )}
       <div className="mb-tools">
         <button
@@ -855,11 +865,6 @@ export function Assistant({ p, params }: Screen) {
             ? localize("收起统计与历史核对", "Hide account analysis")
             : localize("查看账户统计与历史核对", "Show account analysis")}
         </button>
-        <a className="textlink" href={route(p.id, "coach")}>
-          <Sparkles />
-          {localize(" 复盘交易习惯 ", " Review trading habits ")}
-          <ArrowUpRight />
-        </a>
       </div>
       {!!idx.data?.recent?.length && (
         <details>
@@ -1075,7 +1080,7 @@ function Inspect({
       <div className="heading">
         <div>
           <a className="textlink" href={back}>
-            {localize("← 返回 AI 复盘", "← Back to AI review")}
+            {localize("← 全部复盘", "← Back to reviews")}
           </a>
           <h1>
             {o.symbol} <span> / </span> {tradeName(o)}
@@ -1091,18 +1096,35 @@ function Inspect({
             ET
           </p>
         </div>
-        <a className="button" href={route(p.id, "history?decision=" + id)}>
-          {localize("查看成交明细", "View fill details")}
-        </a>
+        <div className="mb-navigation">
+          <a
+            className="button"
+            href={route(p.id, "review" + query({ symbol: o.symbol }))}
+          >
+            {localize("切换同一股票的交易", "Other trades in this stock")}
+          </a>
+          <a className="button" href={route(p.id, "history?decision=" + id)}>
+            {localize("查看成交明细", "View fill details")}
+          </a>
+        </div>
       </div>
-      <DecisionBrief
-        key={id + p.data_version}
-        p={p}
-        id={id}
-        draft={(value) => {
-          draftRef.current?.(value);
-        }}
-      />
+      <Suspense
+        fallback={
+          <div role="status">
+            {localize("正在读取这笔复盘…", "Opening trade review…")}
+          </div>
+        }
+      >
+        <DecisionBrief
+          key={id + p.data_version}
+          p={p}
+          id={id}
+          order={o}
+          draft={(value) => {
+            draftRef.current?.(value);
+          }}
+        />
+      </Suspense>
       {!p.archived_at && (
         <section className="card mb-journal">
           <Journal

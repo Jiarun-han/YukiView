@@ -7,14 +7,14 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { DecisionBrief } from "./DecisionBrief";
-import type { Portfolio } from "./api";
+import type { Portfolio, Schema } from "./api";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-function mockFlow(mode: "ready" | "missing" | "saved" | "news") {
+function mockFlow(mode: "ready" | "missing" | "saved" | "news" | "flagged") {
   const calls: string[] = [];
   const time = "2025-03-19T13:00:00Z";
   const assessment = {
@@ -51,9 +51,28 @@ function mockFlow(mode: "ready" | "missing" | "saved" | "news") {
     persistent: false,
     signature: "s",
     preview_json: "{}",
-    scene: { kind: "add", cut: time },
+    scene: {
+      kind: "add",
+      cut: time,
+      window:
+        mode === "flagged"
+          ? {
+              pattern: "add_lower",
+              complete: true,
+              prior_price: "18",
+              additions_seen: 3,
+              lower_adds: 2,
+              prior_count: 7,
+            }
+          : undefined,
+    },
     pack: mode === "ready" ? null : pack,
-    memo: mode === "saved" ? memo : null,
+    memo:
+      mode === "saved"
+        ? memo
+        : mode === "flagged"
+          ? { ...memo, cautions: ["add_direction"] }
+          : null,
   };
   vi.stubGlobal(
     "fetch",
@@ -86,6 +105,17 @@ function mockFlow(mode: "ready" | "missing" | "saved" | "news") {
   render(
     <DecisionBrief
       id="d"
+      order={
+        mode === "flagged"
+          ? ({
+              symbol: "TEST",
+              before_quantity: "3",
+              after_quantity: "5",
+              filled_quantity: "2",
+              avg_price: "14",
+            } as Schema["EventDetail"])
+          : undefined
+      }
       p={{ id: "p", data_version: 1 } as Portfolio}
       draft={draft}
     />,
@@ -132,4 +162,59 @@ it("a headline alone cannot enable a paid review", async () => {
   await screen.findByText(/Retry missing sources/);
   expect(screen.queryByText(/One paid call/)).toBeNull();
   expect(calls).toEqual(["brief"]);
+});
+
+it("withholds a contradicted memo from both the verdict and the journal draft", async () => {
+  const { calls, draft, assessment } = mockFlow("flagged");
+  await screen.findByText(/pause this lower-priced add/);
+  expect(document.querySelector(".mb-habits")?.textContent).toContain(
+    "2 were at a lower price",
+  );
+  expect(document.querySelector(".mb-flagged")?.hasAttribute("open")).toBe(
+    false,
+  );
+  expect(document.querySelector(".mb-answer")?.textContent).not.toContain(
+    assessment.verdict,
+  );
+  fireEvent.click(screen.getByText(/Use in journal draft/));
+  expect(draft.mock.calls[0][0]).not.toContain(assessment.verdict);
+  expect(calls).toEqual(["brief"]);
+});
+
+it("retains a bounded review without labelling an unverified sale a full exit", async () => {
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({ error: { code: "insufficient_evidence" } }),
+        { status: 409 },
+      ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <DecisionBrief
+      id="partial"
+      p={{ id: "p", data_version: 1 } as Portfolio}
+      draft={vi.fn()}
+      order={
+        {
+          id: "partial",
+          symbol: "TEST",
+          side: "SELL",
+          filled_quantity: "2",
+          avg_price: "11",
+          first_at: "2025-03-19T13:00:00Z",
+          last_at: "2025-03-19T13:00:00Z",
+          before_quantity: null,
+          after_quantity: null,
+        } as Schema["EventDetail"]
+      }
+    />,
+  );
+  await screen.findByText(/Sale proceeds alone/);
+  expect(document.querySelector(".mb-habits")?.textContent).toContain(
+    "No verified sequence",
+  );
+  expect(document.querySelector(".mb-why")?.textContent).toContain("$22.00");
+  expect(document.querySelector(".mb-gain")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

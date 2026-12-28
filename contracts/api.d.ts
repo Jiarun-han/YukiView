@@ -1031,6 +1031,11 @@ export interface components {
              * @constant
              */
             consent: true;
+            /**
+             * Retry Paid
+             * @default false
+             */
+            retry_paid: boolean;
             /** Signature */
             signature: string;
         };
@@ -1213,8 +1218,15 @@ export interface components {
         };
         /** BriefView */
         BriefView: {
+            /**
+             * Can Recheck
+             * @default false
+             */
+            can_recheck: boolean;
             /** Configured */
             configured: boolean;
+            /** Issue */
+            issue?: string | null;
             memo: components["schemas"]["Memo"] | null;
             pack: components["schemas"]["Evidence"] | null;
             /** Persistent */
@@ -2166,6 +2178,8 @@ export interface components {
         };
         /** Memo */
         Memo: {
+            /** Cautions */
+            cautions?: string[];
             /** Cited */
             cited: number[];
             /**
@@ -2382,6 +2396,114 @@ export interface components {
             /** Similar Net */
             similar_net: string | null;
             /** Statement */
+            statement: boolean;
+        };
+        /** OrderWindow */
+        OrderWindow: {
+            /**
+             * Additions
+             * @default 0
+             */
+            additions: number;
+            /**
+             * Additions Seen
+             * @default 0
+             */
+            additions_seen: number;
+            /**
+             * Comparable
+             * @default 0
+             */
+            comparable: number;
+            /**
+             * Complete
+             * @default false
+             */
+            complete: boolean;
+            /** Cost */
+            cost?: string | null;
+            /** Earlier Buy */
+            earlier_buy?: string | null;
+            /** Elapsed Minutes */
+            elapsed_minutes?: number | null;
+            /**
+             * Entries Seen
+             * @default 0
+             */
+            entries_seen: number;
+            /** Entry Price */
+            entry_price?: string | null;
+            /**
+             * Exits Seen
+             * @default 0
+             */
+            exits_seen: number;
+            /** First Loss Share */
+            first_loss_share?: number | null;
+            /** Held Minutes */
+            held_minutes?: number | null;
+            /**
+             * Lower Adds
+             * @default 0
+             */
+            lower_adds: number;
+            /**
+             * Matches
+             * @default 0
+             */
+            matches: number;
+            /** Opening Shares */
+            opening_shares?: string | null;
+            /**
+             * Pattern
+             * @default first
+             */
+            pattern: string;
+            /** Previous */
+            previous?: string | null;
+            /** Previous Match */
+            previous_match?: string | null;
+            /** Previous Match At */
+            previous_match_at?: string | null;
+            /**
+             * Prior Count
+             * @default 0
+             */
+            prior_count: number;
+            /** Prior Price */
+            prior_price?: string | null;
+            /** Quantity After */
+            quantity_after?: string | null;
+            /** Quantity Before */
+            quantity_before?: string | null;
+            /**
+             * Rapid Exits
+             * @default 0
+             */
+            rapid_exits: number;
+            /** Realized */
+            realized?: string | null;
+            /** Recent Buy */
+            recent_buy?: string | null;
+            /**
+             * Reentries
+             * @default 0
+             */
+            reentries: number;
+            /**
+             * Restored
+             * @default false
+             */
+            restored: boolean;
+            /**
+             * Sold Or Bought
+             * @default
+             */
+            sold_or_bought: string;
+            /**
+             * Statement
+             * @default false
+             */
             statement: boolean;
         };
         /** Overview */
@@ -3531,8 +3653,13 @@ export interface components {
             price: string;
             /** Recent Price */
             recent_price: string;
+            /** Steps */
+            steps?: {
+                [key: string]: string;
+            }[];
             /** Symbol */
             symbol: string;
+            window?: components["schemas"]["OrderWindow"] | null;
         };
         /** Screening */
         Screening: {

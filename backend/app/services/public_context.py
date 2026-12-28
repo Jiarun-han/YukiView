@@ -1,6 +1,8 @@
 """On-demand public evidence. Providers never receive a position, account or order ID."""
 
+import gzip
 import html
+import io
 import json
 import logging
 import os
@@ -20,6 +22,7 @@ from xml.etree import ElementTree as ET
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.domain.csv_import import NY
+from app.services import issuer_archive
 
 Kind = Literal["market", "earnings", "news", "calendar", "benchmark"]
 
@@ -64,6 +67,9 @@ def fetch(url: str, cap: int = 12_000_000) -> bytes:
     )
     with build_opener(NoRedirect).open(request, timeout=8) as response:
         payload: bytes = response.read(cap + 1)
+        if payload.startswith(b"\x1f\x8b"):
+            with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:
+                payload = stream.read(cap + 1)
         if len(payload) > cap:
             raise ValueError("Oversized public response")
         return payload
@@ -144,7 +150,7 @@ def market(symbol: str, cut: datetime, fill: D | None) -> list[Source]:
     ]
 
 
-def issuer_host(symbol: str) -> str | None:
+def issuer_host(symbol: str) -> tuple[str, str] | None:
     """Operator-maintained US issuer allowlist. No URLs from clients or from search results."""
     folder = os.getenv("YUKIVIEW_PRIVATE_DIR")
     if not folder:
@@ -154,12 +160,18 @@ def issuer_host(symbol: str) -> str | None:
         return None
     hosts = json.loads(path.read_text(encoding="utf-8-sig"))
     host = hosts.get(symbol)
+    feed = "q4"
+    if isinstance(host, dict):
+        feed = host.get("feed", "q4")
+        host = host.get("host")
+        if feed not in ("q4", "dated-sitemap", "ir-archive"):
+            return None
     if (
         isinstance(host, str)
         and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,18}", host)
         and host.rsplit(".", 1)[-1] in {"com", "net", "org", "io", "us"}
     ):
-        return host
+        return host, feed
     return None
 
 
@@ -174,6 +186,8 @@ def selected_text(t: str) -> str:
         r"\bpersonal loan originations\b",
         r"\b(?:management|we|company) expects (?:to deliver |to generate )?(?:adjusted |net |total )*(?:revenue|sales)\b",
         r"annualized charge-off rate",
+        r"\b(?:data ?center|cloud) (?:segment )?revenue\b",
+        r"\b(?:expects?|anticipates?) (?:second|third|first|fourth|adjusted|revenue|quarterly)",
     ):
         candidate = next(
             (
@@ -229,17 +243,8 @@ def parse_releases(records: list[dict[str, Any]], host: str, cut: datetime) -> l
             re.I,
         ) and re.search(r"quarter|results|Q[1-4]|financial|earnings", title, re.I):
             body = summary(plain(a.get("Body") or "")[:3000])
-            event_match = re.search(
-                r"(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+20\d\d",
-                body,
-            )
-            if not event_match:
-                continue
-            try:
-                event = datetime.strptime(event_match.group(), "%B %d, %Y").date()
-            except ValueError:
-                continue
-            if not day <= event <= day + timedelta(days=65):
+            event = issuer_archive.fiscal_event(body, when.date(), day)
+            if not event:
                 continue
             kind = "calendar"
             description = (
@@ -286,7 +291,13 @@ def parse_releases(records: list[dict[str, Any]], host: str, cut: datetime) -> l
     ]
 
 
-def issuer(host: str, cut: datetime) -> list[Source]:
+def issuer(host: str, cut: datetime, feed: str = "q4") -> list[Source]:
+    if feed != "q4":
+        archive_rows = issuer_archive.read_archive(
+            host, feed, cut, lambda url: fetch(url).decode("utf8", "replace"), plain
+        )
+        return parse_releases(archive_rows, host, cut)
+
     day = cut.astimezone(NY).date()
 
     def year(y: int) -> list[Source]:
@@ -363,6 +374,32 @@ def filing(symbol: str, cut: datetime) -> list[Source]:
     return []
 
 
+def historical_eps(symbol: str, cut: datetime) -> list[Source]:
+    url = f"https://www.alphaquery.com/stock/{symbol}/earnings-history"
+    result = issuer_archive.eps_table(fetch(url, 1_000_000).decode("utf8", "replace"), symbol, cut)
+    if not result:
+        return []
+    when, eps = result
+    return [
+        Source(
+            kind="earnings",
+            provider="AlphaQuery · historical EPS",
+            published=when,
+            title=f"{symbol} · Historical EPS · {when.date()}",
+            extract=f"Secondary source, EPS only. Reported diluted EPS before non-recurring items {eps}. Historical series can be split-adjusted. No revenue, margins or outlook supplied.",
+            url=url,
+        )
+    ]
+
+
+def relevant_headline(title: str) -> bool:
+    return not re.search(
+        r"\b(?:calls?|puts?)\s*\(|\b[A-Z.]{1,10}\d{6}[CP]\d{8}\b|stock price,? news|quote & history|options chain|could (?:still )?be a bargain|undervalued|overvalued|should you|best stocks|target price|to buy|to sell|buy now|prediction|forecast|analyst rating|buy the dip|is it time to|price history",
+        title,
+        re.I,
+    )
+
+
 def headlines(symbol: str, cut: datetime) -> list[Source]:
     # RSS summaries are discovery only. Same-day entries without trustworthy times are excluded.
     day = cut.astimezone(NY).date()
@@ -385,11 +422,7 @@ def headlines(symbol: str, cut: datetime) -> list[Source]:
             continue
         if not when.tzinfo or not 1 <= (day - when.astimezone(NY).date()).days <= 12:
             continue
-        if not re.search(r"\b" + re.escape(symbol) + r"\b", title) or re.search(
-            "should you|best stocks|target price|to buy|to sell|buy now|prediction|forecast|analyst rating",
-            title,
-            re.I,
-        ):
+        if not re.search(r"\b" + re.escape(symbol) + r"\b", title) or not relevant_headline(title):
             continue
         result.append(
             Source(
@@ -416,9 +449,13 @@ def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = Non
                 return market("SPY", cut, None)
             if name == "issuer":
                 host = issuer_host(symbol)
-                return issuer(host, cut) if host else []
+                return issuer(host[0], cut, host[1]) if host else []
             if name == "filing":
-                return filing(symbol, cut)
+                try:
+                    direct = filing(symbol, cut)
+                except (OSError, ValueError, TypeError, KeyError, IndexError):
+                    direct = []
+                return direct or historical_eps(symbol, cut)
             return headlines(symbol, cut)
         except Exception as e:
             logging.getLogger("yukiview").warning(
@@ -429,7 +466,17 @@ def collect(symbol: str, cut: datetime, fill: D, existing: Evidence | None = Non
     kinds = ["market", "earnings", "news", "calendar"]
     if symbol != "SPY":
         kinds.append("benchmark")
-    sources = list(existing.sources) if existing else []
+    sources = (
+        [
+            x
+            for x in existing.sources
+            if x.kind != "news"
+            or not x.provider.startswith("Google News")
+            or relevant_headline(x.title)
+        ]
+        if existing
+        else []
+    )
 
     def needed(kind: str) -> bool:
         return kind in kinds and not any(s.kind == kind for s in sources)

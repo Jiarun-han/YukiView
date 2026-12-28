@@ -77,6 +77,11 @@
             "title": "Consent",
             "type": "boolean"
           },
+          "retry_paid": {
+            "default": false,
+            "title": "Retry Paid",
+            "type": "boolean"
+          },
           "signature": {
             "title": "Signature",
             "type": "string"
@@ -554,9 +559,25 @@
       },
       "BriefView": {
         "properties": {
+          "can_recheck": {
+            "default": false,
+            "title": "Can Recheck",
+            "type": "boolean"
+          },
           "configured": {
             "title": "Configured",
             "type": "boolean"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
           },
           "memo": {
             "anyOf": [
@@ -3273,6 +3294,13 @@
       },
       "Memo": {
         "properties": {
+          "cautions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cautions",
+            "type": "array"
+          },
           "cited": {
             "items": {
               "type": "integer"
@@ -3989,6 +4017,255 @@
           "angles"
         ],
         "title": "OrderAnalysis",
+        "type": "object"
+      },
+      "OrderWindow": {
+        "properties": {
+          "additions": {
+            "default": 0,
+            "title": "Additions",
+            "type": "integer"
+          },
+          "additions_seen": {
+            "default": 0,
+            "title": "Additions Seen",
+            "type": "integer"
+          },
+          "comparable": {
+            "default": 0,
+            "title": "Comparable",
+            "type": "integer"
+          },
+          "complete": {
+            "default": false,
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "earlier_buy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Buy"
+          },
+          "elapsed_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Minutes"
+          },
+          "entries_seen": {
+            "default": 0,
+            "title": "Entries Seen",
+            "type": "integer"
+          },
+          "entry_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Price"
+          },
+          "exits_seen": {
+            "default": 0,
+            "title": "Exits Seen",
+            "type": "integer"
+          },
+          "first_loss_share": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Loss Share"
+          },
+          "held_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Minutes"
+          },
+          "lower_adds": {
+            "default": 0,
+            "title": "Lower Adds",
+            "type": "integer"
+          },
+          "matches": {
+            "default": 0,
+            "title": "Matches",
+            "type": "integer"
+          },
+          "opening_shares": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Shares"
+          },
+          "pattern": {
+            "default": "first",
+            "title": "Pattern",
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "previous_match": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Match"
+          },
+          "previous_match_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Match At"
+          },
+          "prior_count": {
+            "default": 0,
+            "title": "Prior Count",
+            "type": "integer"
+          },
+          "prior_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Price"
+          },
+          "quantity_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity After"
+          },
+          "quantity_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Before"
+          },
+          "rapid_exits": {
+            "default": 0,
+            "title": "Rapid Exits",
+            "type": "integer"
+          },
+          "realized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized"
+          },
+          "recent_buy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Buy"
+          },
+          "reentries": {
+            "default": 0,
+            "title": "Reentries",
+            "type": "integer"
+          },
+          "restored": {
+            "default": false,
+            "title": "Restored",
+            "type": "boolean"
+          },
+          "sold_or_bought": {
+            "default": "",
+            "title": "Sold Or Bought",
+            "type": "string"
+          },
+          "statement": {
+            "default": false,
+            "title": "Statement",
+            "type": "boolean"
+          }
+        },
+        "title": "OrderWindow",
         "type": "object"
       },
       "Overview": {
@@ -7305,9 +7582,29 @@
             "title": "Recent Price",
             "type": "string"
           },
+          "steps": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "symbol": {
             "title": "Symbol",
             "type": "string"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
