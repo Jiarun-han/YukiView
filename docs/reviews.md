@@ -26,6 +26,8 @@ Use **Manage key** to save, replace or remove a key. Saving alone does not call 
 4. Select **Get historical sources** when needed. A sector quote requires an explicit refresh. An unambiguous position history and a usable market or earnings source are required. Headlines alone are insufficient.
 5. Inspect the proposed model input. Long rounds may omit steps. Check the count and the first step to which each source applies. **Generate trade review** opens a confirmation. Confirm only if you want a new paid response.
 
+**Two different limits.** The same-stock comparison covers up to 24 earlier orders with one extra neighbor for context. Reconstructing the current position may query up to 100 earlier orders in the same round, plus the selected order. A missing flat start, ambiguous sequence or inconsistent share count blocks generation. A complete round with more than 12 steps may be summarized for the model. Check the preview for omissions.
+
 ### Read the decision first
 
 A useful answer distinguishes the selected action, the earlier decision most worth revisiting and the next possible move. Check the verdict, what worked, the mistake, market context, personal pattern, strongest objection, proposed alternative, conditions for changing course and lesson.
@@ -33,11 +35,11 @@ A useful answer distinguishes the selected action, the earlier decision most wor
 | Selected action | A question the answer should resolve |
 | --- | --- |
 | Entry | What supported acting then, and what was the cost of waiting? |
-| Add | What changed since entry, and how much extra risk did the position take on? |
+| Add | How did the purchase change the position and its average cost? A purchase can raise, maintain or lower the average. |
 | Trim | Why sell this portion and keep the remainder? |
 | Exit | Why close completely? What would justify re-entry from a flat position? |
 
-A model can explain an earlier loss correctly and still fail to address your selected sale. Check that the proposed action was possible at the time. A condition already met at execution cannot by itself justify a later change.
+When there is no clear mistake, the review should explain what was worth keeping. When sizing evidence is missing, it should say which decision remains uncertain. A model can explain an earlier loss correctly and still fail to address your selected sale. Check that the proposed action was possible at the time. A condition already met at execution cannot by itself justify a later change.
 
 ### Step-by-step trade context
 
@@ -45,23 +47,25 @@ A model can explain an earlier loss correctly and still fail to address your sel
 
 Disclosures must be public before the relevant step. Date-only releases from the trade date and unverified headlines stay out of new model inputs. Missing coverage cannot establish that no event occurred. See [source configuration](setup.md#public-source-configuration).
 
-**Personal history.** The comparison uses verified rounds closed before the current position opened. Up to 24 earlier orders in the same stock supply additional context. The app preserves the original orders and also groups adjacent same-day purchases within five minutes and 0.5% of the first buy, using a share-weighted price. An intervening sale ends the sequence. A changed label leaves multiple plausible explanations.
+**Personal history.** The comparison uses complete, consistently ordered rounds closed before the current position opened. A separate broker snapshot verifies holdings. Up to 24 earlier orders in the same stock supply additional context. The app preserves the original orders and also groups adjacent same-day purchases within five minutes and 0.5% of the first buy, using a share-weighted price. An intervening sale ends the sequence. A changed label leaves multiple plausible explanations.
 
 **Contribution.** Each trim reduces all earlier purchases' remaining weights proportionally. The breakdown allocates the selected sale only. Percentages use separate totals for gross gains and losses before fees. A large contribution alone cannot establish intent or a mistake.
 
 ### Saved and disputed answers
 
-Matching reports can be reused. An older input or report version is labeled. Compare the input originally sent with the next request preview. Changing a setting does not rewrite a prior reply.
+Matching reports can be reused. An older input or report version is labeled. Read the report and expand **Model input and usage** when available. For a readable disputed report, use **Go to reply and checks** if shown. Where the original snapshot is available, compare **View the original model input** with the next request preview. Changing a setting does not rewrite a prior reply.
 
 The app checks both languages, required fields, references and selected contradictions. Readable disputed passages appear alongside the checks. Conflicting metadata and unsupported references are flagged. Missing passages stay missing. Disputed reports stay out of accepted summaries and journal drafts. A passing check cannot establish that the advice was useful.
 
-**Recheck saved reply** works on stored text. If a request times out, check the saved status and usage first. The provider may already have charged for it. Generating again requires a new confirmation. There is no automatic paid retry.
+**Recheck saved reply** appears only for an issue with retained response text, unchanged input and no parsed report or readable excerpt. It reprocesses stored content locally. A warning on a readable report does not imply this button will appear. After a timeout, use **Check saved status** if available or reopen that order and check usage. The provider may already have charged for the attempt. A new paid request needs separate confirmation. There is no automatic paid retry.
+
+**Recent reports** considers the eight most recent rows with a report creation time. It returns up to three matching reports without issues. An earlier, disputed or partial answer may be absent from this summary. Open the original order to inspect the available record.
 
 ## Review account habits
 
 **Trading coach → Account habits** uses the whole portfolio through the selected cutoff. Only rounds that started and ended flat have a final outcome. The metric is median gross return per round, calculated as sales proceeds less total purchases, divided by total purchases before fees. Groups can overlap. A linked example opens a specific order. Its eventual round return is withheld from that earlier order's model input.
 
-Compare lower-priced adds with other rounds that had adds. Compare repeated lower adds with exactly one lower add. A lower add means buying below the preceding buy. Compare brief intraday holds with other intraday rounds.
+Compare lower-priced adds with other rounds that had adds. Compare repeated lower adds with exactly one lower add. A lower add means buying below the preceding buy. Compare brief intraday holds with other intraday rounds. **Same-day re-entry** compares buying back the same stock on the day of a full exit with other eligible entries, regardless of earlier profit or loss. The separate **Full ledger** comparison below looks only at same-day re-entries and splits them by the previous outcome.
 
 **Analyze habits** asks the model to select a focus from eligible comparisons, explain contrary evidence and propose one practice to change or retain. Both groups must have completed observations. Selecting an example or changing the date does not generate an answer.
 

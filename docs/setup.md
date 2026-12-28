@@ -26,6 +26,8 @@ Choose **New portfolio**. Give the ledger an alias, select its mode and use one 
 | Revolut Stocks | `Date,Ticker,Type,Quantity,Price per share,Total Amount,Currency,FX Rate` |
 | Broker snapshot | `ledger_id,symbol,as_of,quantity,basis` |
 
+For a standard execution, use a unique `fill_id` and `BUY` or `SELL`. Fills from one order can share an `order_id`. For an independent snapshot, `basis` must be exactly `trade_date` for reconciliation. The symbol and exact `as_of` time must match the comparison. Another lowercase value may parse but cannot verify the position. Obtain a trade-date balance if the broker only supplied a settlement-date balance. Do not relabel it.
+
 1. In **Data quality**, record each symbol's opening quantity and time. Set zero only when the opening balance is known. Fills at or before that time belong to the opening balance. Use timestamps with an explicit UTC offset.
 2. In **Imports**, preview the statement. Check the source, currency, direction, duplicates, skipped rows and quarantined events. Confirm the valid rows when they match your records.
 3. In **Data quality**, add an independent broker snapshot on a trade-date basis, at or after the last fill. Recheck. Investigate transfers, missing fills and corporate actions if quantities disagree.

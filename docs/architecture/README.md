@@ -2,6 +2,8 @@
 
 [Home](../../README.md) · [Setup](../setup.md) · [Review guide](../reviews.md) · [中文导览](../README.zh-CN.md)
 
+This page describes the running version. [Proposed review requirements and acceptance tests](../review/product.md) are maintained separately in Chinese.
+
 ## System boundary
 
 ![Browser, API, ledger, leased worker and local analytics paths](system.svg)
@@ -28,8 +30,8 @@ The selected order fixes the time boundary. Sources, settings and a paid generat
 | R61 | `GET B` | Load the order, available context and saved reports. |
 | R67 | `POST B/settings` | Save review-specific recollections, exposure and benchmark preferences. |
 | R62 | `POST B/sources` | Query historical sources explicitly, with no model generation. |
-| R63 | `POST B/analyze` | Check the proposed input and request one bilingual response on confirmation. |
-| R64 | `GET P/trade-briefs` | Read the saved review list. |
+| R63 | `POST B/analyze` | Check the signature. Reuse an existing report, reparse eligible stored text locally, or make one confirmed bilingual request. |
+| R64 | `GET P/trade-briefs` | Filter the newest eight records with report creation times. Return at most three current, issue-free summaries. Use R61 to inspect an individual order. |
 | R65 / R66 | `GET P/coach/focus` and `POST P/coach/focus/analyze` | Read portfolio comparisons or independently request an account-level analysis. |
 
 1. [Order selection](../../backend/app/services/order_window.py) sets the position cycle and the target step. [Historical sources](../../backend/app/services/public_context.py) and the [step timeline](../../backend/app/services/review_timeline.py) restrict public evidence to its availability time.

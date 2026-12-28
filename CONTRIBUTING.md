@@ -2,6 +2,12 @@
 
 Start from [local setup](docs/setup.md). Create a topic branch and describe a reproducible failure, expected behavior and verification in your pull request. Never attach a statement, screenshot from a real account, model transcript or database backup.
 
+## Review development
+
+The next iteration has a [product and delivery plan](docs/review/product.md), [decision design](docs/review/decision.md), [behavior definitions](docs/review/profile.md) and [acceptance matrix](docs/review/evaluation.md) in Chinese. These describe proposed work. [Current review behavior](docs/reviews.md) is documented separately.
+
+Use the applicable case IDs when reporting changes. Test against isolated records with external providers disabled. Record simulated dispatches separately from real calls. Offline checks must make zero external requests. A stored reply can test the checker and presentation. Evaluating a new model reply requires separate authorization and evidence.
+
 ## Verify the change
 
 Use the disposable `yukiview_test` database with a non-superuser owner. Set `APP_ENV=test`, `PGDATABASE=yukiview_test` and `YUKIVIEW_TEST_SCHEMA=public`. The test runner creates a temporary schema and drops it on exit. Keep development and test credentials separate. The [workflow](.github/workflows/ci.yml) lists the exact commands.
