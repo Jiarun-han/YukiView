@@ -1,21 +1,37 @@
-"""Bounded comparisons from earlier, complete position cycles. No account replay."""
+"""Index verified decisions once per ledger revision, then slice at each decision time."""
 
-from collections import defaultdict
+from bisect import bisect_left
+from collections import OrderedDict, defaultdict
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from statistics import median
+from threading import RLock
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session, aliased
+from pydantic import AwareDatetime, BaseModel, Field, PrivateAttr
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.orm import Session
 
 from app.domain.csv_import import NY
 from app.models import Ledger
 from app.models.positions import Decision, Revision
 
-Topic = Literal["lower", "reopen", "quick", "trim", "overnight", "add"]
+Topic = Literal[
+    "lower", "reopen", "quick", "trim", "overnight", "add", "repeat_lower", "later_lower"
+]
+TOPICS: tuple[Topic, ...] = (
+    "lower",
+    "repeat_lower",
+    "later_lower",
+    "reopen",
+    "quick",
+    "trim",
+    "overnight",
+    "add",
+)
 
 
 class Trigger(BaseModel):
@@ -24,6 +40,8 @@ class Trigger(BaseModel):
 
 
 class Example(BaseModel):
+    # Used only for an ordinal entry-size comparison. Never serialized.
+    _opening: Decimal | None = PrivateAttr(default=None)
     triggers: dict[Topic, Trigger] = Field(default_factory=dict)
     reentry_known: bool = True
     decision: UUID
@@ -35,6 +53,7 @@ class Example(BaseModel):
 
 
 class Group(BaseModel):
+    symbols: int = 0
     count: int = 0
     losses: int = 0
     wins: int = 0
@@ -49,6 +68,8 @@ class Comparison(BaseModel):
 
 
 class Focus(BaseModel):
+    closed_count: int | None = None
+    symbols: int = 0
     through: AwareDatetime
     orders: int
     examples: list[Example]
@@ -123,7 +144,7 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
         proceeds = Decimal(0)
         prior = None
         triggers: dict[Topic, Trigger] = {}
-        cheaper = False
+        cheaper = 0
         adds = trims = 0
         for leg in chain:
             assert leg.before_quantity is not None and leg.after_quantity is not None
@@ -135,7 +156,11 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
                     adds += 1
                     triggers.setdefault("add", triggered)
                 if prior is not None and leg.avg_price < prior:
-                    cheaper = True
+                    cheaper += 1
+                    if cheaper >= 2:
+                        triggers.setdefault("repeat_lower", triggered)
+                    if leg.first_at.astimezone(NY).date() > first.first_at.astimezone(NY).date():
+                        triggers.setdefault("later_lower", triggered)
                     triggers.setdefault("lower", triggered)
                 prior = leg.avg_price
             else:
@@ -149,6 +174,10 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
         tags: list[Topic] = []
         if cheaper:
             tags.append("lower")
+            if "repeat_lower" in triggers:
+                tags.append("repeat_lower")
+            if "later_lower" in triggers:
+                tags.append("later_lower")
         if adds:
             tags.append("add")
         if trims:
@@ -174,6 +203,7 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
                 tags=tags,
             )
         )
+        result[-1]._opening = first.avg_price * first.filled_quantity
     return list(reversed(result))
 
 
@@ -185,6 +215,7 @@ def group(rows: list[Example]) -> Group:
     opposite = [x for x in values if x * mid < 0]
     return Group(
         count=len(values),
+        symbols=len({r.symbol for r in rows}),
         losses=sum(v < 0 for v in values),
         wins=sum(v > 0 for v in values),
         typical_pct=round(mid, 4),
@@ -192,55 +223,103 @@ def group(rows: list[Example]) -> Group:
     )
 
 
-def compare(rows: list[Example], topic: Topic) -> Comparison:
+def split(rows: list[Example], topic: Topic) -> tuple[list[Example], list[Example]]:
     # A lower-price add needs an actual add as its control. A quick exit
     # should be compared to other intraday exits, not overnight holdings.
     eligible = [
         r
         for r in rows
         if (topic != "lower" or "add" in r.tags)
+        and (topic not in {"repeat_lower", "later_lower"} or "lower" in r.tags)
         and (topic != "quick" or "overnight" not in r.tags)
         and (topic != "reopen" or r.reentry_known)
     ]
-    return Comparison(
-        topic=topic,
-        matches=group([r for r in eligible if topic in r.tags]),
-        others=group([r for r in eligible if topic not in r.tags]),
-    )
+    return [r for r in eligible if topic in r.tags], [r for r in eligible if topic not in r.tags]
+
+
+def compare(rows: list[Example], topic: Topic) -> Comparison:
+    matches, others = split(rows, topic)
+    return Comparison(topic=topic, matches=group(matches), others=group(others))
+
+
+@dataclass(frozen=True)
+class Index:
+    orders: tuple[tuple[datetime, UUID, str], ...]
+    dates: tuple[datetime, ...]
+    completed: tuple[Example, ...]
+
+    def before(self, cut: datetime) -> list[Example]:
+        # A round becomes evidence only once the final sell has completed.
+        return list(reversed(self.completed[: bisect_left(self.dates, cut)]))
+
+    def count(self, cut: datetime) -> int:
+        return bisect_left(self.orders, (cut, UUID(int=0), ""))
+
+
+_index: OrderedDict[tuple[object, ...], Index] = OrderedDict()
+_lock = RLock()
+
+
+def index(db: Session, ledger: Ledger) -> Index:
+    # Revisions are append-only. A later correction supersedes the old row even
+    # when the corrected timestamp falls outside the requested historical window.
+    where = (Revision.portfolio_id == ledger.portfolio_id, Revision.ledger_id == ledger.id)
+    version = db.execute(select(func.count(), func.max(Revision.data_version)).where(*where)).one()
+    key = (db.get_bind(), ledger.owner_id, ledger.portfolio_id, ledger.id, *version)
+    with _lock:
+        if key in _index:
+            _index.move_to_end(key)
+            return _index[key]
+        rows = [
+            (sym, rev)
+            for sym, rev in db.execute(
+                select(Decision.symbol, Revision)
+                .join(Decision, Decision.id == Revision.decision_id)
+                .where(
+                    *where,
+                    Decision.ledger_id == ledger.id,
+                    Decision.portfolio_id == ledger.portfolio_id,
+                )
+                .ext(distinct_on(Revision.decision_id))
+                .order_by(Revision.decision_id, Revision.version.desc())
+            )
+        ]
+        orders = tuple(sorted((r.last_at, r.decision_id, sym) for sym, r in rows if r.last_at))
+        from datetime import UTC
+
+        closed = tuple(reversed(rounds(rows, datetime.max.replace(tzinfo=UTC))))
+        cached = Index(orders, tuple(x.at for x in closed), closed)
+        # Keep summaries and opening notionals locally, never sessions, notes or ORM entities.
+        _index[key] = cached
+        if len(_index) > 4:
+            _index.popitem(last=False)
+        return cached
 
 
 def focus(db: Session, ledger: Ledger, cut: datetime) -> Focus:
-    newer = aliased(Revision)
-    results = db.execute(
-        select(Decision.symbol, Revision)
-        .join(Decision, Decision.id == Revision.decision_id)
-        .where(
-            Revision.portfolio_id == ledger.portfolio_id,
-            Revision.ledger_id == ledger.id,
-            Revision.last_at < cut,
-            ~select(newer.id)
-            .where(
-                newer.ledger_id == ledger.id,
-                newer.decision_id == Revision.decision_id,
-                newer.version > Revision.version,
-            )
-            .exists(),
-        )
-        .order_by(Revision.last_at.desc(), Revision.id.desc())
-        .limit(120)
-    ).all()
-    rows = [(s, r) for s, r in results]
-    examples = rounds(rows, cut)
-    topics: list[Topic] = ["lower", "reopen", "quick", "trim", "overnight", "add"]
-    groups = [compare(examples, k) for k in topics]
+    idx = index(db, ledger)
+    n = idx.count(cut)
+    examples = idx.before(cut)
+    groups = [compare(examples, k) for k in TOPICS]
     groups.sort(
         key=lambda g: (not g.matches.count, -min(g.matches.count, g.others.count), -g.matches.count)
     )
+    # Return a bounded drill-down, never all account records or one line per order.
+    selected: set[UUID] = set()
+    for topic in TOPICS:
+        cohort = [r for r in examples if topic in r.tags]
+        if cohort:
+            selected.update(r.decision for r in cohort[:2])
+            opposite = next((r for r in cohort if r.change * cohort[0].change < 0), None)
+            if opposite:
+                selected.add(opposite.decision)
     return Focus(
         through=cut,
-        orders=len(rows),
-        examples=examples,
+        orders=n,
+        symbols=len({r.symbol for r in examples}),
+        closed_count=len(examples),
+        examples=[r for r in examples if r.decision in selected],
         groups=groups,
-        latest=rows[0][1].decision_id if rows else None,
-        symbol=rows[0][0] if rows else None,
+        latest=idx.orders[n - 1][1] if n else None,
+        symbol=idx.orders[n - 1][2] if n else None,
     )

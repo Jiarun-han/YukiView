@@ -1,3 +1,4 @@
+import { AccountHabits } from "./AccountHabits";
 import {
   CheckedReply,
   DecisionEvidence,
@@ -210,10 +211,7 @@ function Assessment({
         <h3>{t("当时的市场与公司信息", "Market and company context")}</h3>
         <p>{text.why}</p>
         <h3>
-          {t(
-            "个人习惯怎样影响了判断",
-            "How your history affects this decision",
-          )}
+          {t("哪一步可能受习惯影响", "How your history affects this decision")}
         </h3>
         <p>{text.habit}</p>
         <h3>{t("为什么没有选另一种做法", "The strongest counterargument")}</h3>
@@ -275,7 +273,7 @@ function Habits({
           </a>
         )}
         <a href={route(p.id, "coach")}>
-          {t("近期交易习惯", "Recent habits")} <ArrowUpRight size={14} />
+          {t("全账户习惯", "Account habits")} <ArrowUpRight size={14} />
         </a>
       </div>
     </section>
@@ -406,7 +404,22 @@ export function DecisionBrief({
   const older = problem === "outdated";
   const checked = (!!memo || !!v.partial?.zh || !!v.partial?.en) && !!problem;
   const habits =
-    win && order ? <Habits p={p} symbol={order.symbol} w={win} /> : null;
+    win && order ? (
+      win.account ? (
+        <details className="ah-same">
+          <summary>
+            {t(
+              "补充对照 · 近期同股操作",
+              "Additional context · Recent orders in this stock",
+            )}{" "}
+            · {order.symbol}
+          </summary>
+          <Habits p={p} symbol={order.symbol} w={win} />
+        </details>
+      ) : (
+        <Habits p={p} symbol={order.symbol} w={win} />
+      )
+    ) : null;
   const header = older
     ? t("已有旧版报告", "Earlier report available")
     : problem
@@ -494,6 +507,14 @@ export function DecisionBrief({
           </div>
         )}
       </div>
+      {win?.account && (
+        <AccountHabits
+          key={v.signature}
+          p={p}
+          profile={win.account}
+          legacy={checked && !v.used_account_history}
+        />
+      )}
       {text ? (
         <>
           <Assessment
@@ -699,8 +720,8 @@ export function DecisionBrief({
                         </strong>
                         <p>
                           {t(
-                            "发送交易间隔、相对仓位与盈亏贡献占比、习惯统计和当时的公开资料摘要。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
-                            "Sends order intervals, relative exposure, contribution shares, habit statistics and public excerpts that may identify the issuer. No account, journal, fill prices or share counts. Thinking off.",
+                            "发送交易间隔、相对仓位与盈亏贡献占比、开仓前全账户分组统计、近期同股统计和当时的公开资料摘要。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
+                            "Sends order intervals, relative exposure, contribution shares, pre-entry account comparisons, recent same-stock statistics and public excerpts that may identify the issuer. No account, journal, fill prices or share counts. Thinking off.",
                           )}
                         </p>
                         <div className="mb-actions">

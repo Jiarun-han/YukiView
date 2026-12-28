@@ -526,6 +526,8 @@ def test_fresh_contract_allows_only_used_references_and_reachable_next_actions()
     p = dm.preview(scene, pack)
     msg = _message()
     msg["cited"] = [1, 2]
+    assert dm.parse_saved(_saved(msg), p, T).version == "decision-4-focus-1"
+    p["personal_history"]["account"] = {"matches_here": [], "closed": 0}
     memo = dm.parse_saved(_saved(msg), p, T)
     assert memo.cited == [1, 2] and memo.version == dm.REPORT_VERSION
     assert not rr.assess(

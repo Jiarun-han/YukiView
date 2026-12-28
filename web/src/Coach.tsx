@@ -175,8 +175,8 @@ export function Coach(props: Screen) {
                   "Full ledger · Each round runs from flat to flat",
                 )
               : localize(
-                  "最近的交易习惯 · 美东时间 · 不自动调用模型",
-                  "Recent trading habits · New York time · No automatic model calls",
+                  "全账户交易习惯 · 美东时间 · 不自动调用模型",
+                  "Account habits · New York time · No automatic model calls",
                 )}
           </p>
         </div>
@@ -186,7 +186,7 @@ export function Coach(props: Screen) {
             aria-current={!full ? "page" : undefined}
             href={route(p.id, "coach" + (day ? "?day=" + day : ""))}
           >
-            {localize("近期习惯", "Recent habits")}
+            {localize("全账户习惯", "Account habits")}
           </a>
           <a
             className="button"

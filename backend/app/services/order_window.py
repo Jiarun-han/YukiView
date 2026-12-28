@@ -14,12 +14,14 @@ from app.domain.csv_import import NY
 from app.models import Ledger
 from app.models.imports import Fill, RawRow
 from app.models.positions import Decision, Part, Revision
+from app.services import account_habits
 from app.services import review_history as rh
 from app.services import review_reasoning as rr
 from app.services.valuation import dollars
 
 
 class OrderWindow(BaseModel):
+    account: account_habits.AccountHabits | None = None
     sequence: list[rr.Step] = Field(default_factory=list)
     comparison: rh.Comparison | None = None
     prior_closed: int = 0
@@ -222,6 +224,9 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
         out.complete = bool(r.before_quantity == 0)
         if out.complete:
             out.sequence = rr.timeline([r])
+            out.account = account_habits.inspect(
+                db, ledger, d.symbol, [r], out.pattern == "reentry"
+            )
         return out
     cycle = [x for x in window if x.cycle_id == r.cycle_id]
     if cycle and cycle[-1].before_quantity != 0 and len(window) == 25:
@@ -241,6 +246,11 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
     first = chain[0]
     assert first.first_at
     out.complete = True
+    last_exit = next((x for x in window if x.last_at and x.last_at < first.first_at), None)
+    if last_exit is None and len(window) == 25:
+        last_exit = db.scalar(base.where(Revision.last_at < first.first_at).limit(1))
+    reopened = bool(last_exit and valid(last_exit) and pattern(first, last_exit) == "reentry")
+    out.account = account_habits.inspect(db, ledger, d.symbol, chain, reopened)
     out.held_minutes = int((r.first_at - first.first_at).total_seconds() // 60)
     out.entry_price = str(first.avg_price)
     out.opening_shares = str(first.filled_quantity)

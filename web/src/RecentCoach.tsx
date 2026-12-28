@@ -66,6 +66,7 @@ function GroupBar({
         <b>{label}</b>
         <span>
           {g.count} {t("轮", "rounds")} · {g.losses} {t("亏", "losses")}
+          {g.symbols ? " · " + g.symbols + t(" 只股票", " stocks") : ""}
         </span>
       </div>
       <div className="cf-axis" aria-hidden="true">
@@ -170,9 +171,10 @@ function Focus({
     <div className="cf">
       <div className="cf-toolbar">
         <div className="gc-day">
-          {day || asDate(d.through)} · {t("最近", "Last")} {d.orders}{" "}
-          {t("笔委托", "orders")} · {d.examples.length}{" "}
+          {day || asDate(d.through)} · {t("全账户", "All history")} {d.orders}{" "}
+          {t("笔委托", "orders")} · {d.closed_count ?? d.examples.length}{" "}
           {t("轮完整交易", "closed rounds")}
+          {d.symbols ? " · " + d.symbols + t(" 只股票", " stocks") : ""}
         </div>
         <div>
           <input
@@ -316,8 +318,8 @@ function Focus({
                             "No advice is shown. The previous request may have been billed. No automatic retry.",
                           )
                         : t(
-                            "对比不同做法的结果，再看一笔相反的例子。确认生成后，DeepSeek 会从所有可比较的习惯中选出一项，给出下次下单前的具体做法。",
-                            "Explore your recent behavior below. DeepSeek can weigh the comparisons, consider exceptions and recommend one concrete change.",
+                            "先从全账户看哪些操作在不同股票上反复出现。点开下方盈利和亏损的实例，查看对应交易的哪一步可能受这种习惯影响。",
+                            "Check which behaviors recur across stocks. Open a winning or losing example to find the step where a habit may have influenced the decision.",
                           )}
                   </p>
                 </div>
@@ -505,8 +507,8 @@ function Focus({
                 </summary>
                 <p>
                   {t(
-                    "最多看截止时点前最近 120 笔委托，只比较其中从空仓到再次清仓的完整轮次。每轮毛回报按成交价计算，等于卖出总额减买入总额，再除以买入总额。未计费用，不等于账户净收益。低价加仓与同一轮上次买价比较。",
-                    "Up to 120 recent orders. Only complete flat-to-flat rounds count. Gross return equals proceeds less purchases, divided by purchases. Fees are excluded. Lower adds are measured against the previous buy in the same round.",
+                    "统计截止时点前全账户所有股票的委托，只比较从空仓到再次清仓的完整轮次。每轮在同一类中只计一次，类别之间可能重叠。每轮毛回报按成交价计算，等于卖出总额减买入总额，再除以买入总额。未计费用，不等于账户净收益。低价加仓与同一轮上次买价比较。",
+                    "All account orders before the cutoff. Each completed flat-to-flat round counts once per behavior. Behaviors may overlap. Gross return equals proceeds less purchases, divided by purchases. Fees are excluded. Lower adds are measured against the previous buy in the same round.",
                   )}
                 </p>
               </details>

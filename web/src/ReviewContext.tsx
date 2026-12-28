@@ -177,6 +177,44 @@ function remark(x: Finding, w: View["scene"]["window"]) {
         "成交记录没有写明下单计划。缺少记录不能证明这一步没有理由。",
         "The orders do not establish intent. A missing note cannot prove there was no rationale.",
       );
+    case "account_omitted":
+      return t(
+        "原答没有使用全账户对照，单靠同股记录无法判断这是不是反复出现的行为。",
+        "The reply missed the account comparison. One stock cannot establish a recurring account-wide pattern.",
+      );
+    case "habit_step":
+      return t(
+        "原答没有把历史习惯对应到这轮实际发生的步骤。可核对第 " +
+          x.verified +
+          " 步。",
+        "The reply does not link a habit to a matching step. Check step " +
+          x.verified +
+          ".",
+      );
+    case "habit_sample":
+      return t(
+        "原答没有正确列出匹配轮数和对照轮数。输入中的样本数为 " +
+          x.verified +
+          "。",
+        "The matching and comparison counts are missing or inconsistent. Supplied counts were " +
+          x.verified +
+          ".",
+      );
+    case "habit_intent":
+      return t(
+        "成交不能证实心理动机。这里需要把推测与已知事实分开。",
+        "Fills cannot establish intent. Separate a possible explanation from observed behavior.",
+      );
+    case "habit_alternative":
+      return t(
+        "这段没有说明还有什么解释或反例，无法分辨计划内操作与惯性反应。",
+        "Another explanation or counterexample is missing. A planned trade may look like a habitual response.",
+      );
+    case "habit_unseen":
+      return t(
+        "当时还没有出现这项行为，不能用后来的结果解释这一步。",
+        "This behavior had not occurred yet. Later results cannot explain this step.",
+      );
     case "no_control":
       return (
         (w?.comparison

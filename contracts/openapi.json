@@ -1,6 +1,84 @@
 {
   "components": {
     "schemas": {
+      "AccountHabits": {
+        "properties": {
+          "before": {
+            "format": "date-time",
+            "title": "Before",
+            "type": "string"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "lower_path": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AddPath"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "recurring": {
+            "items": {
+              "$ref": "#/components/schemas/Recurrence"
+            },
+            "title": "Recurring",
+            "type": "array"
+          },
+          "related_note_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Note At"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/HabitSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "smaller_openings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smaller Openings"
+          },
+          "symbols": {
+            "title": "Symbols",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recurring",
+          "before",
+          "orders",
+          "closed",
+          "symbols",
+          "signals"
+        ],
+        "title": "AccountHabits",
+        "type": "object"
+      },
       "Ack": {
         "additionalProperties": false,
         "properties": {
@@ -43,6 +121,28 @@
           "fills"
         ],
         "title": "Activity",
+        "type": "object"
+      },
+      "AddPath": {
+        "properties": {
+          "additions": {
+            "title": "Additions",
+            "type": "integer"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "times_here": {
+            "title": "Times Here",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "additions",
+          "times_here",
+          "outcomes"
+        ],
+        "title": "AddPath",
         "type": "object"
       },
       "AnalysisResult": {
@@ -698,6 +798,11 @@
           "signature": {
             "title": "Signature",
             "type": "string"
+          },
+          "used_account_history": {
+            "default": false,
+            "title": "Used Account History",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1161,7 +1266,9 @@
               "quick",
               "trim",
               "overnight",
-              "add"
+              "add",
+              "repeat_lower",
+              "later_lower"
             ],
             "title": "Topic",
             "type": "string"
@@ -1180,6 +1287,17 @@
       },
       "CoachView": {
         "properties": {
+          "closed_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Count"
+          },
           "configured": {
             "title": "Configured",
             "type": "boolean"
@@ -1246,6 +1364,11 @@
               }
             ],
             "title": "Symbol"
+          },
+          "symbols": {
+            "default": 0,
+            "title": "Symbols",
+            "type": "integer"
           },
           "through": {
             "format": "date-time",
@@ -1558,7 +1681,9 @@
               "quick",
               "trim",
               "overnight",
-              "add"
+              "add",
+              "repeat_lower",
+              "later_lower"
             ],
             "title": "Topic",
             "type": "string"
@@ -2188,7 +2313,9 @@
                 "quick",
                 "trim",
                 "overnight",
-                "add"
+                "add",
+                "repeat_lower",
+                "later_lower"
               ],
               "type": "string"
             },
@@ -2206,7 +2333,9 @@
                 "quick",
                 "trim",
                 "overnight",
-                "add"
+                "add",
+                "repeat_lower",
+                "later_lower"
               ]
             },
             "title": "Triggers",
@@ -2825,6 +2954,11 @@
             "title": "Losses",
             "type": "integer"
           },
+          "symbols": {
+            "default": 0,
+            "title": "Symbols",
+            "type": "integer"
+          },
           "typical_pct": {
             "anyOf": [
               {
@@ -2843,6 +2977,148 @@
           }
         },
         "title": "Group",
+        "type": "object"
+      },
+      "HabitCase": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change": {
+            "title": "Change",
+            "type": "number"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "decision",
+          "at",
+          "change"
+        ],
+        "title": "HabitCase",
+        "type": "object"
+      },
+      "HabitSignal": {
+        "properties": {
+          "comparison": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "consistency": {
+            "enum": [
+              "limited",
+              "mixed",
+              "lower",
+              "higher"
+            ],
+            "title": "Consistency",
+            "type": "string"
+          },
+          "earlier_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Gap"
+          },
+          "example_loss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "example_win": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurrences": {
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "outside": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "rebound_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebound After"
+          },
+          "rebound_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebound Before"
+          },
+          "recent_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Gap"
+          },
+          "size_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Change"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comparison",
+          "step",
+          "occurrences",
+          "outside",
+          "consistency"
+        ],
+        "title": "HabitSignal",
         "type": "object"
       },
       "Holding": {
@@ -4623,6 +4899,16 @@
       },
       "OrderWindow": {
         "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountHabits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "additions": {
             "default": 0,
             "title": "Additions",
@@ -6182,6 +6468,39 @@
           "created_at"
         ],
         "title": "RecentReview",
+        "type": "object"
+      },
+      "Recurrence": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "symbols": {
+            "title": "Symbols",
+            "type": "integer"
+          },
+          "topic": {
+            "enum": [
+              "lower",
+              "reopen",
+              "quick",
+              "trim",
+              "overnight",
+              "add",
+              "repeat_lower",
+              "later_lower"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "count",
+          "symbols"
+        ],
+        "title": "Recurrence",
         "type": "object"
       },
       "Ref": {

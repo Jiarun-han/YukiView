@@ -1,0 +1,220 @@
+.ah {
+  border: 1px solid #dfe5f4;
+  border-radius: 16px;
+  background: linear-gradient(115deg, #f6f8ff 0%, #fff 57%);
+  padding: clamp(15px, 2.1vw, 26px);
+  margin: 18px 0;
+  color: #243750;
+  min-width: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ah .ah-head,
+.ah-tabs,
+.ah-links,
+.ah .ah-head span,
+.ah a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ah .ah-head {
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 650;
+  color: #384fad;
+}
+.ah .ah-count,
+.ah small {
+  color: #536783;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.ah .ah-count {
+  margin-top: 5px;
+}
+.ah h3 {
+  margin: 15px 0 6px;
+  font-size: 19px;
+  color: #182643;
+}
+.ah p {
+  margin: 8px 0;
+  color: #324862;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.ah a,
+.ah summary {
+  font-size: 13px;
+  font-weight: 550;
+  color: #3856c2;
+  cursor: pointer;
+}
+.ah-tabs {
+  margin-top: 14px;
+}
+.research .mb-review .ah .ah-tabs button {
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  border: 1px solid #dbe1ef;
+  background: white;
+  border-radius: 19px;
+  padding: 6px 12px;
+  color: #354966;
+  cursor: pointer;
+}
+.research .mb-review .ah .ah-tabs button[aria-pressed="true"] {
+  background: #263e8c;
+  border-color: #263e8c;
+  color: white;
+}
+.research .mb-review .ah .ah-tabs button:hover {
+  border-color: #415dcd;
+}
+.ah .ah-tradeoff b {
+  font-variant-numeric: tabular-nums;
+  color: #213a7f;
+  white-space: nowrap;
+}
+.ah-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 4px;
+}
+.ah-pair > div {
+  background: white;
+  border: 1px solid #e1e6f0;
+  border-radius: 11px;
+  padding: 11px 15px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ah-pair b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.ah-pair small {
+  grid-column: 1/-1;
+}
+.ah .ah-legacy {
+  color: #7d531a;
+  background: #fff6e8;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.ah .ah-intent {
+  border-top: 1px solid #e2e8f4;
+  margin: 13px 0 0;
+  padding-top: 10px;
+  font-size: 13px;
+  color: #526682;
+}
+.ah-links {
+  gap: 8px 28px;
+  margin: 10px 0;
+}
+.ah details {
+  border: 0;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ah details summary {
+  padding: 0;
+}
+.ah-read {
+  min-width: 0;
+}
+.ah-same {
+  padding: 6px 0 10px;
+}
+.ah-same > summary {
+  font-size: 14px;
+  color: #4561ab;
+  cursor: pointer;
+}
+@media (max-width: 850px) {
+  .ah-pair {
+    grid-template-columns: 1fr;
+  }
+  .ah-pair > div {
+    padding: 9px 11px;
+  }
+  .ah {
+    padding: 14px;
+  }
+  .ah h3 {
+    font-size: 17px;
+  }
+  .ah .ah-tradeoff b {
+    white-space: normal;
+  }
+}
+
+.ah-base {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin: 12px 0 4px;
+  color: #425374;
+}
+.ah-base b {
+  color: #22385c;
+}
+.ah-base span {
+  border-left: 2px solid #becbf5;
+  padding-left: 9px;
+}
+
+.research
+  .mb-review
+  .ah
+  .ah-tabs
+  button[aria-pressed="true"]:is(:focus, :hover, :active) {
+  background: #243678;
+  color: #fff;
+}
+.ah .ah-path {
+  margin: 8px 0 12px;
+  border-left: 3px solid #838ee7;
+  background: #f0f3ff;
+  border-radius: 0 10px 10px 0;
+  padding: 12px 16px;
+}
+.ah .ah-path strong {
+  font-size: 15px;
+  color: #213b82;
+}
+.research .mb-review .ah .ah-path p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 4px 0;
+  color: #354778;
+}
+.research .mb-review .ah .ah-legacy {
+  color: #785018;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.research .mb-review .ah .ah-read > p {
+  margin: 9px 0;
+  line-height: 1.7;
+  font-size: 15px;
+}
+.ah .ah-background {
+  padding-bottom: 4px;
+}
+.ah .ah-base {
+  gap: 4px 12px;
+}

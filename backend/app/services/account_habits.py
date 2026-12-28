@@ -1,0 +1,298 @@
+"""Cross-symbol behaviour at the start of one position. No later outcomes or inferred intent."""
+
+from decimal import Decimal
+from statistics import median
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel
+from sqlalchemy.orm import Session
+
+from app.domain.csv_import import NY
+from app.models import Ledger
+from app.models.positions import Revision
+from app.services import review_history as rh
+from app.services import review_reasoning as rr
+
+DESCRIPTIONS: dict[rh.Topic, str] = {
+    "lower": "bought below the preceding buy vs other rounds with adds",
+    "repeat_lower": "at least two lower adds vs exactly one",
+    "later_lower": "lower add after opening day vs lower adds only on opening day",
+    "reopen": "reopened same stock on exit day vs other entries",
+    "quick": "closed under 15 minutes vs other intraday",
+    "trim": "partial sale vs single exit",
+    "overnight": "overnight vs intraday",
+    "add": "added vs no add",
+}
+
+
+class HabitCase(BaseModel):
+    symbol: str
+    decision: UUID
+    at: AwareDatetime
+    change: float
+
+
+class HabitSignal(BaseModel):
+    comparison: rh.Comparison
+    step: int
+    occurrences: int
+    outside: rh.Comparison
+    consistency: Literal["limited", "mixed", "lower", "higher"]
+    earlier_gap: float | None = None
+    recent_gap: float | None = None
+    example_win: HabitCase | None = None
+    example_loss: HabitCase | None = None
+    size_change: float | None = None
+    rebound_before: float | None = None
+    rebound_after: float | None = None
+
+
+class Recurrence(BaseModel):
+    topic: rh.Topic
+    count: int
+    symbols: int
+
+
+class AddPath(BaseModel):
+    additions: int
+    times_here: int
+    outcomes: rh.Comparison
+
+
+class AccountHabits(BaseModel):
+    lower_path: AddPath | None = None
+    recurring: list[Recurrence]
+    smaller_openings: int | None = None
+    before: AwareDatetime
+    orders: int
+    closed: int
+    symbols: int
+    signals: list[HabitSignal]
+    related_note_at: AwareDatetime | None = None
+
+
+def triggers(chain: list[Revision], reopened: bool) -> dict[rh.Topic, list[int]]:
+    first = chain[0].first_at
+    assert first
+    events: dict[rh.Topic, list[int]] = {}
+    if reopened:
+        events["reopen"] = [1]
+    prior = chain[0].avg_price
+    for step, leg in enumerate(chain[1:], 2):
+        assert leg.first_at and leg.before_quantity and leg.after_quantity is not None
+        later = leg.first_at.astimezone(NY).date() > first.astimezone(NY).date()
+        if leg.after_quantity > leg.before_quantity:
+            events.setdefault("add", []).append(step)
+            if leg.avg_price < prior:
+                lower = events.setdefault("lower", [])
+                lower.append(step)
+                if len(lower) > 1:
+                    events.setdefault("repeat_lower", []).append(step)
+                if later:
+                    events.setdefault("later_lower", []).append(step)
+            prior = leg.avg_price
+        elif leg.after_quantity:
+            events.setdefault("trim", []).append(step)
+        elif leg.last_at:
+            if leg.last_at.astimezone(NY).date() != first.astimezone(NY).date():
+                events["overnight"] = [step]
+            elif (leg.last_at - first).total_seconds() < 900:
+                events["quick"] = [step]
+    return events
+
+
+def gap(rows: list[rh.Example], topic: rh.Topic) -> float | None:
+    a, b = rh.split(rows, topic)
+    if min(len(a), len(b)) < 3:
+        return None
+    return round(median(x.change for x in a) - median(x.change for x in b), 4)
+
+
+def matched(
+    rows: list[rh.Example], symbol: str, topic: rh.Topic, steps: list[int], chain: list[Revision]
+) -> HabitSignal:
+    cohort, peers = rh.split(rows, topic)
+    other = rh.compare([x for x in rows if x.symbol != symbol], topic)
+    comparison = rh.Comparison(topic=topic, matches=rh.group(cohort), others=rh.group(peers))
+    split = len(rows) // 2
+    latest, older = gap(rows[:split], topic), gap(rows[split:], topic)
+
+    def example(positive: bool) -> HabitCase | None:
+        for x in cohort:
+            if x.change > 0 if positive else x.change < 0:
+                return HabitCase(symbol=x.symbol, decision=x.decision, at=x.at, change=x.change)
+        return None
+
+    signal = HabitSignal(
+        comparison=comparison,
+        step=steps[-1],
+        occurrences=len(steps),
+        outside=other,
+        consistency="limited",
+        earlier_gap=older,
+        recent_gap=latest,
+        example_win=example(True),
+        example_loss=example(False),
+    )
+    a, b = other.matches, other.others
+    if (
+        older is not None
+        and latest is not None
+        and min(a.count, b.count) >= 3
+        and min(a.symbols, b.symbols) >= 2
+        and a.typical_pct is not None
+        and b.typical_pct is not None
+    ):
+        out_gap = a.typical_pct - b.typical_pct
+        signal.consistency = (
+            "lower"
+            if max(older, latest, out_gap) < 0
+            else "higher"
+            if min(older, latest, out_gap) > 0
+            else "mixed"
+        )
+    leg = chain[signal.step - 1]
+    if leg.before_quantity and leg.after_quantity is not None:
+        signal.size_change = round(float(100 * (leg.after_quantity / leg.before_quantity - 1)), 2)
+        if leg.after_quantity > leg.before_quantity:
+            avg = Decimal(0)
+            for x in chain[: signal.step - 1]:
+                assert x.before_quantity is not None and x.after_quantity
+                if x.after_quantity > x.before_quantity:
+                    avg = (
+                        avg * x.before_quantity + x.avg_price * x.filled_quantity
+                    ) / x.after_quantity
+            after = (
+                avg * leg.before_quantity + leg.avg_price * leg.filled_quantity
+            ) / leg.after_quantity
+            if avg > leg.avg_price:
+                signal.rebound_before = round(float(100 * (avg / leg.avg_price - 1)), 2)
+                signal.rebound_after = round(float(100 * (after / leg.avg_price - 1)), 2)
+    return signal
+
+
+def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -> AccountHabits:
+    # Freeze all comparisons before entry, even for an exit months later.
+    cut = chain[0].first_at
+    assert cut
+    rows = idx.before(cut)
+    # Establish the common behaviors independently of the trade under review.
+    common = []
+    for topic in rh.TOPICS:
+        if topic in ("overnight", "add"):
+            continue
+        cohort, _ = rh.split(rows, topic)
+        breadth = len({x.symbol for x in cohort})
+        if len(cohort) >= 3 and breadth >= 2:
+            common.append(Recurrence(topic=topic, count=len(cohort), symbols=breadth))
+    common.sort(key=lambda x: (-x.count, -x.symbols))
+    amount = chain[0].avg_price * chain[0].filled_quantity
+    smaller = sum(1 for r in rows if r._opening is not None and r._opening < amount)
+    events = triggers(chain, reopened)
+    priorities: tuple[rh.Topic, ...] = (
+        "repeat_lower",
+        "later_lower",
+        "lower",
+        "reopen",
+        "quick",
+        "trim",
+        "add",
+        "overnight",
+    )
+    signals = [matched(rows, symbol, k, events[k], chain) for k in priorities if k in events]
+    # Prefer the most specific recurring pattern. Never rank by worst P&L.
+    signals.sort(key=lambda x: (x.comparison.matches.count < 3, x.comparison.matches.symbols < 2))
+    return AccountHabits(
+        lower_path=AddPath(
+            additions=sum("add" in x.tags for x in rows),
+            times_here=len(events["lower"]),
+            outcomes=rh.compare(rows, "repeat_lower"),
+        )
+        if "lower" in events
+        else None,
+        recurring=common[:3],
+        smaller_openings=smaller
+        if len(rows) >= 5 and all(x._opening is not None for x in rows)
+        else None,
+        before=cut,
+        orders=idx.count(cut),
+        closed=len(rows),
+        symbols=len({x.symbol for x in rows}),
+        signals=signals,
+    )
+
+
+def inspect(
+    db: Session, ledger: Ledger, symbol: str, chain: list[Revision], reopened: bool
+) -> AccountHabits:
+    from app.services.memory import notes
+
+    account = profile(rh.index(db, ledger), chain, symbol, reopened)
+    if account.signals:
+        key = chain[account.signals[0].step - 1]
+        assert key.first_at
+        # The text and even the presence of a note stay local. Later notes cannot confirm intent.
+        related = next(
+            (
+                x
+                for x in notes(db, ledger, symbol, key.first_at)
+                if x.recorded_at < key.first_at
+                and x.cycle_id in (None, key.cycle_id)
+                and x.decision_id in (None, key.decision_id)
+            ),
+            None,
+        )
+        if related:
+            account.related_note_at = related.recorded_at
+    return account
+
+
+def for_model(account: AccountHabits) -> dict[str, Any]:
+    # Only the strongest match and a second distinct trigger. No symbols or examples.
+    patterns: list[dict[str, Any]] = []
+    for sig in account.signals:
+        if patterns and sig.step == patterns[0]["step"]:
+            continue
+        c = sig.comparison
+        item = {
+            "step": sig.step,
+            "behavior": DESCRIPTIONS[c.topic],
+            **rr.groups(c.model_dump()),
+            "split_check": sig.consistency,
+            "other_stocks": {
+                "matching": sig.outside.matches.count,
+                "control": sig.outside.others.count,
+                "matching_median": rr.rate(sig.outside.matches.typical_pct),
+                "control_median": rr.rate(sig.outside.others.typical_pct),
+            },
+            "share_change": rr.rate(sig.size_change),
+        }
+        if sig.rebound_before is not None:
+            item["rise_to_gross_cost_before_after"] = [
+                rr.rate(sig.rebound_before),
+                rr.rate(sig.rebound_after),
+            ]
+        patterns.append(item)
+        if len(patterns) >= 2:
+            break
+    path = account.lower_path
+    return {
+        **(
+            {
+                "lower_path": {
+                    "all_rounds_with_adds": path.additions,
+                    "lower_adds_this_round_so_far": path.times_here,
+                    "at_least_two_vs_exactly_one_lower_add": rr.groups(path.outcomes.model_dump()),
+                }
+            }
+            if path
+            else {}
+        ),
+        "scope": "all stocks, only rounds closed before this position began; overlap, not causal",
+        "closed": account.closed,
+        "symbols": account.symbols,
+        "frequent_before_entry": [x.model_dump() for x in account.recurring],
+        "prior_opening_outlays_strictly_smaller": account.smaller_openings,
+        "matches_here": patterns,
+    }

@@ -190,7 +190,7 @@ def decision_frame(
     )
 
 
-def for_model(steps: list[Step]) -> dict[str, Any]:
+def for_model(steps: list[Step], matched: list[int] | None = None) -> dict[str, Any]:
     # The current decision, last actions, first entry and dominant contributors always survive the cap.
     key_steps = {s.ordinal for s in steps[:1] + steps[-5:]}
     for side in ("gain", "loss"):
@@ -200,6 +200,7 @@ def for_model(steps: list[Step]) -> dict[str, Any]:
             reverse=True,
         )
         key_steps.update(s.ordinal for s in ordered[:2])
+    key_steps.update((matched or [])[:2])
     if steps and steps[-1].frame:
         for block in steps[-1].frame.compare:
             for index in (block.first, block.last):
@@ -377,8 +378,19 @@ def assess(
             Finding(field=field, code=code, observed=observed, verified=verified, language=language)
         )
 
-    closed = payload.get("personal_history", {}).get("closed", {})
-    usable = medians(closed)
+    history = payload.get("personal_history", {})
+    account = history.get("account")
+    closed = history.get("closed", {})
+    usable = medians(history.get("same_stock_recent", history).get("closed", {}))
+    if account:
+        if account.get("lower_path"):
+            usable.extend(medians(account["lower_path"]["at_least_two_vs_exactly_one_lower_add"]))
+        for comparison in account["matches_here"]:
+            usable.extend(medians(comparison))
+            for name in ("matching_median", "control_median"):
+                v = metric(comparison.get("other_stocks", {}).get(name))
+                if v is not None:
+                    usable.append(v)
     supplied = rates(payload)
     prior_benchmark = payload.get("market_facts", {}).get("stock_vs_market_prior_session")
     calendar = next(

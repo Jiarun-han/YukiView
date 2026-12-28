@@ -15,7 +15,7 @@ from app.domain.csv_import import NY, digest
 from app.errors import Problem
 from app.models import Ledger
 from app.models.positions import Decision, Revision
-from app.services import brief_checks, deepseek, order_window
+from app.services import account_habits, brief_checks, deepseek, order_window
 from app.services import review_reasoning as rr
 from app.services.history import scope
 from app.services.public_context import Evidence
@@ -257,6 +257,12 @@ def personal_history(w: order_window.OrderWindow) -> dict[str, Any]:
             "measure": "median gross P&L / total purchases in %, before costs. contrary_pct is an observed opposite sign, not a forecast",
             "limited": min(c.matches.count, c.others.count) < 3,
         }
+    if w.account is not None:
+        return {
+            "scope": "account_first",
+            "account": account_habits.for_model(w.account),
+            "same_stock_recent": data,
+        }
     return data
 
 
@@ -344,7 +350,10 @@ def preview(s: Scene, pack: Evidence, *, history: bool = True) -> dict[str, Any]
         **({"verified_trade_facts": checks} if checks else {}),
         **(
             {
-                "order_sequence": rr.for_model(s.window.sequence),
+                "order_sequence": rr.for_model(
+                    s.window.sequence,
+                    [x.step for x in s.window.account.signals] if s.window.account else [],
+                ),
                 "timing": {
                     "prior_session": "stock and benchmark are the previous completed session only",
                     "at_fill_benchmark": "unavailable",
@@ -407,9 +416,14 @@ PROMPT = """你是做历史交易复盘的分析师。给交易者一个明确�
 2. 哪一步最值得改？focus_step 是实际给出的步骤编号，独立于本次操作。mistake 首句必须明确“最该复盘第N步”及英文“Revisit step N”。解释哪项当时证据让这步比另一步更可改，明确替代动作，不知道计划就承认。compare 是主导毛亏、毛利及最近的买入组。同一纽约日相邻买入合看只是另一种观察角度。出现多笔组时，点明步骤范围和间隔或合计贡献，分别解释同一计划分批执行、独立追加两种可能。如有 leading_side，compare 第一组是该方向的最大贡献组。若选择组外步骤，mistake 必须在双语中写出该组对应的 loss_share 或 gain_share 数字，解释为何优先改变另一笔。毛亏与毛利分别分摊，贡献最大不代表做错，绝不指定售出批次。
 3. 成交后还能做什么？reconsider 只给一个尚未发生的信号及对应行动，以实际剩余持仓为起点。condition.move 必须选 possible_next_moves 中的一项，清仓后只能保持空仓或重新建仓，卖出的份额无法继续持有。价格触发用 reference_states 中已有的 entry/last_buy/average/prior_close 和尚未满足的 above/below。其他信号用 non_price 和 none。lesson 给下一次同类操作前就能执行的具体准则。禁止空话、假设止损线或把结果当作触发器。
 
-why 解释当时行情和最相关公司信息怎样改变取舍。cited 仅列真正用到的公开来源整数 id，至少一个有效行情或财报来源。available_from_step 是最早可引用的步骤。披露时效逐条看 days_ago，区分已发布业绩、日程和公告。new_disclosures 仅指样本内新出现的披露。成交价、归因和结果只能用于执行复核，不能作为事前信号。没有日内区间不得说接近高低点，没有开盘或同步指数就不能判断开盘方向或即时相对强弱。habit 说同股已结束轮次的对照和反例如何影响结论，缺对照不可推断优劣。所有百分数按原值。只输出精炼结论和依据。中英文等义，避免重复，数字与步骤一致。根字段不得写入语言对象。"""
+why 解释当时行情和最相关公司信息怎样改变取舍。cited 仅列真正用到的公开来源整数 id，至少一个有效行情或财报来源。available_from_step 是最早可引用的步骤。披露时效逐条看 days_ago，区分已发布业绩、日程和公告。new_disclosures 仅指样本内新出现的披露。成交价、归因和结果只能用于执行复核，不能作为事前信号。没有日内区间不得说接近高低点，没有开盘或同步指数就不能判断开盘方向或即时相对强弱。
 
-REPORT_VERSION = "decision-4-focus-1"
+先读 personal_history.account，再看 same_stock_recent 补充。account 是本轮开仓前全部已完成轮次，same_stock_recent 是近期同股，不能相加。frequent_before_entry 仅为常见背景，不代表本次也发生。prior_opening_outlays_strictly_smaller 是首笔金额比本次小的历史轮数，不是仓位占资产比例。matches_here 是本轮已发生的行为。每组 matches 对 others，typical_pct 是整轮毛回报中位数，费用未计。split_check 仅在前后两段和排除本股后方向都一致时为 lower 或 higher。mixed 不稳定，limited 样本不足。share_change 是相对上一步的持股变化，不能当作风险或盈亏百分比。rise_to_gross_cost_before_after 是按当笔成交价涨回平均成本所需涨幅的前后值。
+
+有 lower_path 时分清首次低价追加与继续追加，先核对本轮截至这一步已经发生几次。比较只追加一次和反复追加的历史，不可把均价降低直接当作风险变小，也不能把更差的整轮回报归因于特定一笔。解释哪种交易前就存在的证据能支持或反驳你的判断。不得把买入金额排名当成风险预算。
+habit 必须回答“我为何可能会这么做，惯常反应在哪一步可能误导我”。从全账户反复行为提出一个可推翻的解释，先写 matches_here 中相应步骤的全账户同类和对照各多少轮、两组结果差别，再落到第N步当时的具体诱因、动作、可能忽略的代价，给出一个同样符合记录的其他解释或反例。英文使用 across the account 与 step N。把行为证据与可能的心理动机分开，不能断言动机。联系 mistake 和 lesson 写一个能区分两种解释、下次做决定前就能执行的检查和行动。同股仅辅助。若 matches_here 为空，结合可用的历史首笔金额排序说明这次开仓与以往有何不同，明确没有证据说这次重复了习惯，不得预判后来会加仓。样本少、单股或对照不足时仅提出弱假设，不能判定优劣或因果。不得用一笔胜负总结全账户。所有百分数按原值。只输出精炼结论和依据。中英文等义，避免重复，数字与步骤一致。根字段不得写入语言对象。"""
+
+REPORT_VERSION = "decision-5-account-1"
 
 
 def analyze(key: str, payload: dict[str, Any], now: datetime) -> Memo:
@@ -635,8 +649,12 @@ def validate_assessment(
             and re.search(r"本次加仓价低于上次|added below the previous buy", full, re.I)
         ):
             raise ReplyProblem("direction", saved)
-        if not history.get("prior_orders") and re.search(
-            r"反复出现|经常加仓|多次出现|you (?:often|repeatedly|usually)", x.habit, re.I
+        if (
+            not history.get("prior_orders")
+            and not history.get("account", {}).get("closed")
+            and re.search(
+                r"反复出现|经常加仓|多次出现|you (?:often|repeatedly|usually)", x.habit, re.I
+            )
         ):
             raise ReplyProblem("history", saved)
         if re.search(
@@ -794,6 +812,8 @@ def parse_saved(saved: str, payload: dict[str, Any], now: datetime) -> Memo:
             cited=ids,
             model=deepseek.MODEL,
             version=REPORT_VERSION
+            if modern and "account" in payload.get("personal_history", {})
+            else "decision-4-focus-1"
             if modern and "decision_frame" in payload
             else "decision-3-steps-1"
             if modern

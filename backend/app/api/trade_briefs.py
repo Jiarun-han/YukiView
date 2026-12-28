@@ -40,6 +40,7 @@ class BriefView(BaseModel):
     preview_json: str | None
     issue: str | None = None
     can_recheck: bool = False
+    used_account_history: bool = False
     previous_preview_json: str | None = None
     attempts: int = 0
     findings: list[rr.Finding] = Field(default_factory=list)
@@ -162,6 +163,9 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         scene=scene,
         findings=findings,
         recovered=recovered,
+        used_account_history=bool(
+            isinstance(original, dict) and original.get("personal_history", {}).get("account")
+        ),
         reply_at=reply_at,
         reply_input=reply_input,
         reply_output=reply_output,

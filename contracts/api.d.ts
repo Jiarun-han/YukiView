@@ -1033,6 +1033,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountHabits */
+        AccountHabits: {
+            /**
+             * Before
+             * Format: date-time
+             */
+            before: string;
+            /** Closed */
+            closed: number;
+            lower_path?: components["schemas"]["AddPath"] | null;
+            /** Orders */
+            orders: number;
+            /** Recurring */
+            recurring: components["schemas"]["Recurrence"][];
+            /** Related Note At */
+            related_note_at?: string | null;
+            /** Signals */
+            signals: components["schemas"]["HabitSignal"][];
+            /** Smaller Openings */
+            smaller_openings?: number | null;
+            /** Symbols */
+            symbols: number;
+        };
         /** Ack */
         Ack: {
             /** Version */
@@ -1051,6 +1074,14 @@ export interface components {
             fills: number;
             /** Sells */
             sells: string;
+        };
+        /** AddPath */
+        AddPath: {
+            /** Additions */
+            additions: number;
+            outcomes: components["schemas"]["Comparison"];
+            /** Times Here */
+            times_here: number;
         };
         /** AnalysisResult */
         AnalysisResult: {
@@ -1309,6 +1340,11 @@ export interface components {
             scene: components["schemas"]["Scene"];
             /** Signature */
             signature: string;
+            /**
+             * Used Account History
+             * @default false
+             */
+            used_account_history: boolean;
         };
         /** Build */
         Build: {
@@ -1458,11 +1494,13 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add";
+            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower";
             zh: components["schemas"]["Lesson"];
         };
         /** CoachView */
         CoachView: {
+            /** Closed Count */
+            closed_count?: number | null;
             /** Configured */
             configured: boolean;
             /** Eligible */
@@ -1482,6 +1520,11 @@ export interface components {
             signature: string;
             /** Symbol */
             symbol: string | null;
+            /**
+             * Symbols
+             * @default 0
+             */
+            symbols: number;
             /**
              * Through
              * Format: date-time
@@ -1606,7 +1649,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add";
+            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower";
         };
         /** Confirmation */
         Confirmation: {
@@ -1841,7 +1884,7 @@ export interface components {
             /** Symbol */
             symbol: string;
             /** Tags */
-            tags: ("lower" | "reopen" | "quick" | "trim" | "overnight" | "add")[];
+            tags: ("lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower")[];
             /** Triggers */
             triggers?: {
                 [key: string]: components["schemas"]["Trigger"];
@@ -2074,6 +2117,11 @@ export interface components {
              * @default 0
              */
             losses: number;
+            /**
+             * Symbols
+             * @default 0
+             */
+            symbols: number;
             /** Typical Pct */
             typical_pct?: number | null;
             /**
@@ -2081,6 +2129,49 @@ export interface components {
              * @default 0
              */
             wins: number;
+        };
+        /** HabitCase */
+        HabitCase: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Change */
+            change: number;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** Symbol */
+            symbol: string;
+        };
+        /** HabitSignal */
+        HabitSignal: {
+            comparison: components["schemas"]["Comparison"];
+            /**
+             * Consistency
+             * @enum {string}
+             */
+            consistency: "limited" | "mixed" | "lower" | "higher";
+            /** Earlier Gap */
+            earlier_gap?: number | null;
+            example_loss?: components["schemas"]["HabitCase"] | null;
+            example_win?: components["schemas"]["HabitCase"] | null;
+            /** Occurrences */
+            occurrences: number;
+            outside: components["schemas"]["Comparison"];
+            /** Rebound After */
+            rebound_after?: number | null;
+            /** Rebound Before */
+            rebound_before?: number | null;
+            /** Recent Gap */
+            recent_gap?: number | null;
+            /** Size Change */
+            size_change?: number | null;
+            /** Step */
+            step: number;
         };
         /** Holding */
         Holding: {
@@ -2651,6 +2742,7 @@ export interface components {
         };
         /** OrderWindow */
         OrderWindow: {
+            account?: components["schemas"]["AccountHabits"] | null;
             /**
              * Additions
              * @default 0
@@ -3178,6 +3270,18 @@ export interface components {
             trade_date: string;
             /** View */
             view: string;
+        };
+        /** Recurrence */
+        Recurrence: {
+            /** Count */
+            count: number;
+            /** Symbols */
+            symbols: number;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower";
         };
         /** Ref */
         Ref: {

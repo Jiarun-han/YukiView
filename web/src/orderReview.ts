@@ -27,6 +27,14 @@ const patterns: Record<string, string> = {
 };
 type Comparison = NonNullable<WindowStats["comparison"]>;
 export const topics: Record<Comparison["topic"], [string, string]> = {
+  repeat_lower: [
+    t("多次低价加仓", "Repeated lower adds"),
+    t("仅一次低价加仓", "One lower add"),
+  ],
+  later_lower: [
+    t("跨日低价加仓", "Lower add after entry day"),
+    t("低价加仓只在首日", "Lower adds only on entry day"),
+  ],
   lower: [
     t("低价加仓", "Lower-priced adds"),
     t("其他有加仓的交易", "Other rounds with adds"),

@@ -34,11 +34,68 @@ def neighboring_buys(payload: dict[str, Any]) -> bool:
     )
 
 
+def check_habit(text: str, account: dict[str, Any], note: Note) -> None:
+    if not text or not account:
+        return
+    if re.search(
+        r"你(?:就是|一定|显然|肯定|是因为|就是因为).{0,14}(?:回本|不甘心|害怕|恐慌|报复|贪婪)|you (?:clearly |obviously |definitely )?(?:were afraid|panicked|wanted to break even|feared|were desperate)",
+        text,
+        re.I,
+    ):
+        note("habit", "habit_intent", None, None)
+    matches = account.get("matches_here", [])
+    if not matches:
+        if re.search(r"这次(?:再次|又|延续|重复)|you (?:again|repeated|reverted)", text, re.I):
+            note("habit", "habit_unseen", None, None)
+        return
+    if not re.search(
+        r"全(?:部)?账[户本]|跨(?:股|标的)|全组合|account[- ]?(?:wide|history)|across (?:the |your )?(?:account|stocks|portfolio)|whole (?:account|portfolio)",
+        text,
+        re.I,
+    ):
+        note("habit", "account_omitted", None, None)
+        return
+    # Match the section to a real trigger. A valid account total alone is insufficient.
+    numbers = {int(x or y) for x, y in re.findall(r"第\s*(\d+)\s*步|\bstep[- ]*(\d+)", text, re.I)}
+    selected = [m for m in matches if m["step"] in numbers]
+    if not selected:
+        note("habit", "habit_step", None, " / ".join(str(m["step"]) for m in matches))
+        return
+    figures = {
+        int(x.replace(",", ""))
+        for x in re.findall(r"(?<![\d.])(\d+(?:,\d{3})*)(?![\d.%％])", text, re.I)
+    }
+    if not any({g["matches"]["count"], g["others"]["count"]} <= figures for g in selected):
+        note(
+            "habit",
+            "habit_sample",
+            None,
+            " / ".join(
+                str(g["matches"]["count"]) + " vs " + str(g["others"]["count"]) for g in selected
+            ),
+        )
+    if not re.search(
+        r"可能|或许|假设|也许|无法|未必|不确定|不能|不足|could|might|may\b|perhaps|uncertain|hypothesis|cannot|too (?:few|small)|not enough",
+        text,
+        re.I,
+    ):
+        note("habit", "habit_intent", None, None)
+    if not re.search(
+        r"另一个|另一种|也可能|也许是|亦可能|反例|也有|也曾|也会|分批|另一解释|若是|无法区分|不能区分|alternative|instead|also|equally|counterexample|counter-example|planned|split order|cannot distinguish|could be|may be",
+        text,
+        re.I,
+    ):
+        note("habit", "habit_alternative", None, None)
+
+
 def context_checks(
     answer: dict[str, str], payload: dict[str, Any], focus: int | None, note: Note
 ) -> None:
     if "order_sequence" not in payload or not answer:
         return
+    check_habit(
+        answer.get("habit", ""), payload.get("personal_history", {}).get("account", {}), note
+    )
     selected = payload["order_sequence"]["selected_step"]
     decision = payload["decision"]
     mistake = answer.get("mistake", "")
