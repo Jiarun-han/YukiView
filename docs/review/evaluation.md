@@ -2,7 +2,7 @@
 
 [产品需求](product.md) · [单笔分析](decision.md) · [个人画像](profile.md) · **评测与验收**
 
-**当前状态**　[证据回放](../../backend/app/services/regression.py)和[旧版账本建议回归](../../backend/app/services/coach_regression.py)各有独立流程。V6 至 V8 单笔和账户习惯的警告尚未自动进入它们。T1–T4 当前的离线测试范围见[实现与验收记录](implementation.md)。本章规定新增流程及拟定门槛，不能据此宣称新版已通过。默认允许的真实模型请求数为 **0**。离线评测不能触发旧版的两次付费回归。
+**当前状态**　[证据回放](../../backend/app/services/regression.py)和[旧版账本建议回归](../../backend/app/services/coach_regression.py)各有独立流程。V6 至 V9 单笔和账户习惯的警告尚未自动进入它们。T1–T4 当前的离线测试范围见[实现与验收记录](implementation.md)。本章规定新增流程及拟定门槛，不能据此宣称新版已通过。默认允许的真实模型请求数为 **0**。离线评测不能触发旧版的两次付费回归。
 
 ## 先确定测的是什么
 

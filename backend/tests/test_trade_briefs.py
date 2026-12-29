@@ -182,7 +182,7 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
             "strength": "The stock recovered some ground.",
             "mistake": "Demand is unconfirmed.",
             "why": "The previous bounce is not enough.",
-            "alternative": "Wait for confirmed demand.",
+            "alternative": "Wait for confirmed demand at the cost of a possible rebound.",
             "lesson": "Recheck the thesis first.",
         }
         zh = {
@@ -190,7 +190,7 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
             "strength": "抓到了部分回升。",
             "mistake": "需求还没有得到确认。",
             "why": "这次反弹不足以证明需求已经恢复。",
-            "alternative": "等需求确认再评估。",
+            "alternative": "等待需求确认再入场，代价是可能错过反弹。",
             "lesson": "先验证核心假设。",
         }
         zh.update(
@@ -214,15 +214,9 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
                     "action": "defer",
                     "selected_step": 1,
                     "kind": "start",
-                    "execution": {
-                        "step": 1,
-                        "choice": "defer",
-                        "cost": "Miss a possible rebound.",
-                        "evidence_ids": [99 if bad_reference else 1],
-                    },
-                    "behavior": None,
-                    "earlier_review": None,
-                    "retention": None,
+                    "evidence_ids": [99 if bad_reference else 1],
+                    "behavior_id": None,
+                    "retained_pct": None,
                     "next_condition": {
                         "reference": "non_price",
                         "relation": "none",
@@ -267,6 +261,7 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
         )
         assert r.status_code == 200, r.text[:160]
         b = r.json()["data"]
+        assert b["report_version"] == "decision-9"
         if bad_reference:
             assert b["issue"] == "quality" and not b["can_recheck"] and b["memo"]
             assert "Defer the entry" in b["raw"] and b["findings"][0]["code"] == "source_scope"

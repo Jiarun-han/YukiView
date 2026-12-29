@@ -3,6 +3,16 @@
     "schemas": {
       "AccountHabits": {
         "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "before": {
             "format": "date-time",
             "title": "Before",
@@ -92,7 +102,7 @@
             "title": "Related Note At"
           },
           "rule": {
-            "default": "pre-entry-3",
+            "default": "pre-entry-4",
             "title": "Rule",
             "type": "string"
           },
@@ -867,7 +877,7 @@
             "type": "integer"
           },
           "checker": {
-            "default": "decision-checks-8",
+            "default": "decision-checks-9",
             "title": "Checker",
             "type": "string"
           },
@@ -1625,6 +1635,16 @@
           "preview_json": {
             "title": "Preview Json",
             "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "report": {
             "anyOf": [
@@ -3474,6 +3494,47 @@
         "title": "HabitCase",
         "type": "object"
       },
+      "HabitProfile": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "stocks": {
+            "title": "Stocks",
+            "type": "integer"
+          },
+          "trends": {
+            "items": {
+              "$ref": "#/components/schemas/HabitTrend"
+            },
+            "title": "Trends",
+            "type": "array"
+          },
+          "version": {
+            "default": "profile-9",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "closed",
+          "stocks",
+          "orders",
+          "trends"
+        ],
+        "title": "HabitProfile",
+        "type": "object"
+      },
       "HabitSignal": {
         "properties": {
           "comparison": {
@@ -3645,6 +3706,89 @@
           "consistency"
         ],
         "title": "HabitSignal",
+        "type": "object"
+      },
+      "HabitTrend": {
+        "properties": {
+          "comparable": {
+            "title": "Comparable",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "grouped_count": {
+            "title": "Grouped Count",
+            "type": "integer"
+          },
+          "grouped_eligible": {
+            "title": "Grouped Eligible",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "previous": {
+            "title": "Previous",
+            "type": "integer"
+          },
+          "previous_eligible": {
+            "title": "Previous Eligible",
+            "type": "integer"
+          },
+          "recent": {
+            "title": "Recent",
+            "type": "integer"
+          },
+          "recent_eligible": {
+            "title": "Recent Eligible",
+            "type": "integer"
+          },
+          "recurrent": {
+            "title": "Recurrent",
+            "type": "boolean"
+          },
+          "stocks": {
+            "title": "Stocks",
+            "type": "integer"
+          },
+          "topic": {
+            "enum": [
+              "lower",
+              "reopen",
+              "quick",
+              "trim",
+              "overnight",
+              "add",
+              "repeat_lower",
+              "later_lower"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "count",
+          "eligible",
+          "stocks",
+          "losses",
+          "grouped_count",
+          "grouped_eligible",
+          "recent",
+          "recent_eligible",
+          "previous",
+          "previous_eligible",
+          "comparable",
+          "recurrent"
+        ],
+        "title": "HabitTrend",
         "type": "object"
       },
       "Holding": {
@@ -4479,6 +4623,74 @@
           "examples"
         ],
         "title": "LimitTrial",
+        "type": "object"
+      },
+      "LinkedActions": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "recurrent": {
+            "title": "Recurrent",
+            "type": "boolean"
+          },
+          "stocks": {
+            "title": "Stocks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "eligible",
+          "count",
+          "losses",
+          "stocks",
+          "recurrent"
+        ],
+        "title": "LinkedActions",
+        "type": "object"
+      },
+      "LossContrast": {
+        "properties": {
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "other_losses": {
+            "title": "Other Losses",
+            "type": "integer"
+          },
+          "other_stocks": {
+            "title": "Other Stocks",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "sensitive",
+              "limited",
+              "higher",
+              "lower",
+              "equal"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "other",
+          "other_stocks",
+          "other_losses",
+          "state"
+        ],
+        "title": "LossContrast",
         "type": "object"
       },
       "Manual": {
@@ -6424,9 +6636,29 @@
             "title": "Context",
             "type": "array"
           },
+          "contrast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LossContrast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "linked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedActions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "losses": {
             "title": "Losses",
@@ -6659,6 +6891,16 @@
             },
             "title": "Context",
             "type": "array"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LossContrast"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "losses": {
             "title": "Losses",

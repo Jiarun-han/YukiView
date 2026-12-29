@@ -16,6 +16,7 @@ import { Pending, ErrorNote, type Screen } from "./ui";
 import { language, say as t } from "./language";
 import { topics, pct } from "./orderReview";
 import "./focus.css";
+import { ProfileLens } from "./ProfileLens";
 
 type Data = Schema["CoachView"];
 type Topic = Schema["Comparison"]["topic"];
@@ -269,6 +270,14 @@ function Focus({
         </section>
       ) : (
         <>
+          {d.profile && (
+            <ProfileLens
+              profile={d.profile}
+              chosen={kind}
+              select={selectGroup}
+              busy={w.busy || saving}
+            />
+          )}
           <section className="card cf-report">
             <div className="cf-eyebrow">
               <Sparkles size={16} /> DeepSeek Flash ·{" "}
@@ -516,19 +525,21 @@ function Focus({
                   "These figures use the selected cutoff. Each order uses only rounds closed before its entry.",
                 )}
               </p>
-              <div className="cf-options">
-                {groups.map((g) => (
-                  <button
-                    key={g.topic}
-                    disabled={w.busy || saving}
-                    aria-pressed={chosen === g.topic}
-                    onClick={() => selectGroup(g.topic)}
-                  >
-                    {topics[g.topic][0]}
-                    <small>{g.matches.count}</small>
-                  </button>
-                ))}
-              </div>
+              {!d.profile && (
+                <div className="cf-options">
+                  {groups.map((g) => (
+                    <button
+                      key={g.topic}
+                      disabled={w.busy || saving}
+                      aria-pressed={chosen === g.topic}
+                      onClick={() => selectGroup(g.topic)}
+                    >
+                      {topics[g.topic][0]}
+                      <small>{g.matches.count}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
               {kind === "repeat_lower" && d.sensitivity && (
                 <GroupCheck data={d.sensitivity} />
               )}

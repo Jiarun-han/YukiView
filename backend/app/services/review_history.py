@@ -2,7 +2,7 @@
 
 from bisect import bisect_left
 from collections import OrderedDict, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from statistics import median
@@ -88,7 +88,33 @@ class Sensitivity(BaseModel):
     grouped_matched: MatchedCheck
 
 
+class HabitTrend(BaseModel):
+    topic: Topic
+    count: int
+    eligible: int
+    stocks: int
+    losses: int
+    grouped_count: int
+    grouped_eligible: int
+    recent: int
+    recent_eligible: int
+    previous: int
+    previous_eligible: int
+    comparable: bool
+    recurrent: bool
+
+
+class HabitProfile(BaseModel):
+    key: str
+    version: str = "profile-9"
+    closed: int
+    stocks: int
+    orders: int
+    trends: list[HabitTrend]
+
+
 class Focus(BaseModel):
+    profile: HabitProfile | None = None
     sensitivity: Sensitivity | None = None
     closed_count: int | None = None
     symbols: int = 0
@@ -354,6 +380,10 @@ class Index:
     orders: tuple[tuple[datetime, UUID, str], ...]
     dates: tuple[datetime, ...]
     completed: tuple[Example, ...]
+    # Bound to this ledger/revision index, never shared across owners or corrections.
+    profiles: OrderedDict[tuple[int, int], HabitProfile] = field(
+        default_factory=OrderedDict, compare=False, repr=False
+    )
 
     def before(self, cut: datetime) -> list[Example]:
         # A round becomes evidence only once the final sell has completed.
@@ -420,7 +450,10 @@ def focus(db: Session, ledger: Ledger, cut: datetime) -> Focus:
             opposite = next((r for r in cohort if r.change * cohort[0].change < 0), None)
             if opposite:
                 selected.add(opposite.decision)
+    from app.services import behavior_profile
+
     return Focus(
+        profile=behavior_profile.build(idx, cut),
         sensitivity=sensitivity(examples),
         through=cut,
         orders=n,

@@ -1,4 +1,5 @@
 import "./decision7.css";
+import { TradeLens } from "./ProfileLens";
 import { BehaviorPath } from "./BehaviorPath";
 import { DecisionPath } from "./DecisionPath";
 import { AccountHabits } from "./AccountHabits";
@@ -445,7 +446,10 @@ function ReviewOrder({
     );
     return true;
   }
-  const canRun = !blocked && !!paid && !!dispatch?.confirmation_id && !w.error;
+  const oldServer =
+    dispatch?.version === "decision-8" || dispatch?.version === "decision-7";
+  const canRun =
+    !oldServer && !blocked && !!paid && !!dispatch?.confirmation_id && !w.error;
   const older = problem === "outdated";
   const checked = (!!memo || !!v.partial?.zh || !!v.partial?.en) && !!problem;
   const habits =
@@ -591,6 +595,14 @@ function ReviewOrder({
       ref={root}
       tabIndex={-1}
     >
+      {oldServer && (
+        <div role="status" className="yv-info">
+          {t(
+            "这个服务仍在运行旧版复盘。请用 YukiView 启动器打开新版。这里可以查看原答，不会发起新版生成。",
+            "This service still runs an earlier review version. Use the YukiView launcher for the new version. Saved replies remain available here.",
+          )}
+        </div>
+      )}
       <div className="mb-cap">
         <div className="mb-meta">
           <Sparkles size={16} />
@@ -665,16 +677,15 @@ function ReviewOrder({
           </button>
         </div>
       )}
-      {win?.account?.path && (
-        <BehaviorPath
-          key={win.account.path.key}
-          path={win.account.path}
+      {win?.account?.baseline && !text && (
+        <TradeLens
+          account={win.account}
           pid={p.id}
-          closed={win.account.closed}
-          old={!!(v.old_version || v.changed)}
+          more={() => jump("history")}
         />
       )}
       {!text &&
+        !(checked && v.checker === "decision-checks-9") &&
         (!checked ||
           (!memo && problem !== "uncited") ||
           problem === "conflict") && (
@@ -714,7 +725,16 @@ function ReviewOrder({
           )}
         </p>
       )}
-      {(checked || text) && <CheckedReply view={v} jump={jump} />}
+      {(checked || text) && (
+        <CheckedReply key={v.signature} view={v} jump={jump} />
+      )}
+      {win?.account?.baseline && text && (
+        <TradeLens
+          account={win.account}
+          pid={p.id}
+          more={() => jump("history")}
+        />
+      )}
       {text && !p.archived_at && (
         <button
           className="textlink yv-draft"
@@ -959,6 +979,15 @@ function ReviewOrder({
               </>
             )}
           </summary>
+          {win?.account?.path && (
+            <BehaviorPath
+              key={win.account.path.key}
+              path={win.account.path}
+              pid={p.id}
+              closed={win.account.closed}
+              old={!!(v.old_version || v.changed)}
+            />
+          )}
           {win?.account && (
             <AccountHabits
               key={v.signature}

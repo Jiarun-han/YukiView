@@ -5,19 +5,7 @@ import { say as t } from "./language";
 type Evidence = Schema["PathEvidence"];
 type Group = Schema["PathSummary"];
 
-const names: Record<Group["action"], string> = {
-  entry: t("普通开仓", "Opening without a same-day re-entry"),
-  reopen: t("清仓当天买回", "Re-entering the same day"),
-  possible_split: t(
-    "短时间内按近似价格再买",
-    "Closely spaced buys near the same price",
-  ),
-  add_lower: t("低于上笔买价追加", "Adding below the last buy"),
-  add_other: t("按上次买价或更高价追加", "Adding at or above the last buy"),
-  restore: t("减回首次买入的股数", "Returning to the initial share count"),
-  trim: t("部分卖出，未回到首笔股数", "Trimming to a different size"),
-  exit: t("全部退出", "Exiting in full"),
-};
+import { names } from "./pathNames";
 const signals: Record<string, string> = {
   entry: t("开仓前同股退出情况可核实", "Known exit history"),
   day: t("建仓当天", "Opening day"),
@@ -64,7 +52,7 @@ function counts(x: Group) {
       );
 }
 
-function direction(x: Group) {
+export function PriceDirection({ x }: { x: Group }) {
   if (!x.opposite_n || !x.situations) return null;
   const negative = x.context.includes("below_cost");
   const above = negative
@@ -292,7 +280,11 @@ export function BehaviorPath({
         {t("本机历史核对", "Local history")} · {t("开仓前 ", "")}
         {closed}
         {t(" 轮", " completed rounds before entry")}
-        {old && <span>{t("旧答生成后补充", "Added after this reply")}</span>}
+        {old && (
+          <span>
+            {t("按当前账本重新核对", "Checked against current ledger")}
+          </span>
+        )}
       </div>
       <div className="bp-title">
         {names[x.action]}
@@ -317,7 +309,7 @@ export function BehaviorPath({
           : counts(x)}
         {scope(x)}
       </p>
-      {direction(x)}
+      <PriceDirection x={x} />
       {prior && (
         <p className="bp-prior">
           <b>{t("分开看此前的加仓", "Earlier add, assessed separately")}</b>{" "}

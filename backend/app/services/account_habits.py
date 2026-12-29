@@ -12,6 +12,7 @@ from app.domain.csv_import import NY, digest
 from app.models import Ledger
 from app.models.positions import Revision
 from app.services import behavior_paths as paths
+from app.services import behavior_profile
 from app.services import review_episodes as ep
 from app.services import review_history as rh
 from app.services import review_reasoning as rr
@@ -71,7 +72,8 @@ class AddPath(BaseModel):
 
 
 class AccountHabits(BaseModel):
-    rule: str = "pre-entry-3"
+    rule: str = "pre-entry-4"
+    baseline: rh.HabitProfile | None = None
     path: paths.PathEvidence | None = None
     profile_id: str = ""
     primary: HabitSignal | None = None
@@ -203,16 +205,12 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
     cut = chain[0].first_at
     assert cut
     rows = idx.before(cut)
-    # Establish the common behaviors independently of the trade under review.
-    common = []
-    for topic in rh.TOPICS:
-        if topic in ("overnight", "add"):
-            continue
-        cohort, _ = rh.split(rows, topic)
-        breadth = len({x.symbol for x in cohort})
-        if len(cohort) >= 3 and breadth >= 2:
-            common.append(Recurrence(topic=topic, count=len(cohort), symbols=breadth))
-    common.sort(key=lambda x: (-x.count, -x.symbols))
+    baseline = behavior_profile.build(idx, cut)
+    common = [
+        Recurrence(topic=t.topic, count=t.count, symbols=t.stocks)
+        for t in baseline.trends
+        if t.recurrent and t.topic not in ("overnight", "add")
+    ]
     amount = chain[0].avg_price * chain[0].filled_quantity
     smaller = sum(1 for r in rows if r._opening is not None and r._opening < amount)
     events = triggers(chain, reopened)
@@ -230,7 +228,8 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
     interpretation = ep.interpret(chain, reopened)
     version = digest(
         [
-            "pre-entry-3",
+            "pre-entry-4",
+            baseline.key,
             chain[0].portfolio_id,
             chain[0].ledger_id,
             cut,
@@ -239,6 +238,7 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
     )
     account = AccountHabits(
         profile_id=version,
+        baseline=baseline,
         path=paths.trace(rows, chain, reopened, version),
         interpretation=interpretation,
         sensitivity=rh.sensitivity(rows) if interpretation.raw_adds else None,

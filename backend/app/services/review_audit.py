@@ -6,7 +6,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from app.services import decision_checks as checks
 from app.services import decision_memo as dm
+from app.services import decision_profile as dp
 from app.services import review_reasoning as rr
 
 
@@ -57,7 +59,7 @@ def _stated_size(text: str) -> list[str]:
 
 
 def _ratio(text: str) -> tuple[int, int] | None:
-    pair = re.search(r"(?<![\d.])(\d+)\s*(?:/|／|of|out of)\s*(\d+)(?![\d.])", text, re.I)
+    pair = re.search(r"(?<![\d.])(\d+)\s*(?:/|／|of|out of)\s*(\d+)(?!\d|\.\d)", text, re.I)
     if pair:
         return int(pair[1]), int(pair[2])
     cn = re.search(
@@ -70,7 +72,7 @@ def audit(parts: dict[str, Any], payload: dict[str, Any], body: dict[str, Any]) 
     """Never infer missing structured output or replace the provider's advice."""
     results: list[rr.Finding] = []
     f = payload.get("decision_frame") or {}
-    h = payload.get("personal_history") or {}
+    h = dp.audit_input(payload.get("personal_history") or {})
     path = h.get("path") or {}
     bars = (payload.get("decision_path") or {}).get("rows") or []
     n = f.get("selected")
@@ -105,6 +107,28 @@ def audit(parts: dict[str, Any], payload: dict[str, Any], body: dict[str, Any]) 
     ):
         note("alternative", "retention_basis")
     paired = h.get("counter") or {}
+    meta = body.get("execution") or body
+    # Inspect the structured fields too. The same number can describe entirely different things.
+    reason = str((kept_data or {}).get("reason", "")) if isinstance(kept_data, dict) else ""
+    costs = str(meta.get("cost", "")) + " " + reason if isinstance(meta, dict) else ""
+    initial_size = rr.metric(f.get("before_vs_entry"))
+    if initial_size and kept is not None:
+        for m in re.finditer(
+            r"(\d+(?:\.\d+)?)%\s*(?:pre-sale )?(?:profit|gain|收益|盈利)", costs, re.I
+        ):
+            if rr.agrees(m[1], initial_size) and rr.metric(f.get("fill_vs_entry")) != initial_size:
+                note("alternative", "size_as_gain")
+        for m in re.finditer(
+            r"(?:sells?|sold|卖出)\s*(\d+(?:\.\d+)?)%\s*(?:of (?:the )?(?:entry|initial)|首笔)",
+            costs,
+            re.I,
+        ):
+            if initial_size != 100 and rr.agrees(m[1], Decimal(100) - kept):
+                note("alternative", "sale_base")
+    condition = body.get("next_condition") or {}
+    move = condition.get("move") if isinstance(condition, dict) else None
+    if isinstance(condition, dict) and condition.get("reference") == "none":
+        note("reconsider", "unverified_trigger")
     alt_shares = (
         {kept, Decimal(100) - kept, Decimal(0), Decimal(100)} if kept is not None else set()
     )
@@ -119,7 +143,7 @@ def audit(parts: dict[str, Any], payload: dict[str, Any], body: dict[str, Any]) 
             if field == "strength" and (
                 len(text.strip()) < 4
                 or re.fullmatch(
-                    r"\s*(moderate|low|medium|high|weak|strong|一般|中等|偏高|良好)(?:[.。]?|[：:].*)\s*",
+                    r"\s*(good|bad|none|moderate|low|medium|high|weak|strong|一般|中等|偏高|良好)(?:[.。]?|[：:].*)\s*",
                     text,
                     re.I,
                 )
@@ -130,7 +154,9 @@ def audit(parts: dict[str, Any], payload: dict[str, Any], body: dict[str, Any]) 
                 text,
                 re.I,
             ) and not re.search(
-                r"可能|未必|无法确认|是否|或许|could|might|may |perhaps|cannot tell", text, re.I
+                r"可能|未必|无法确认|不足以证明|不应|不能|是否|或许|could|might|may |perhaps|cannot tell|does not justify",
+                text,
+                re.I,
             ):
                 note(field, "motive_claim")
             if re.search(r"(?:板块|行业|sector|industry)", text, re.I) and not re.search(
@@ -172,19 +198,135 @@ def audit(parts: dict[str, Any], payload: dict[str, Any], body: dict[str, Any]) 
                 )
             ):
                 note(field, "no_next_action")
+            if re.search(r"\b(?:[a-z]+_){1,}[a-z_]+\b|path\.|repeat\s*=", text, re.I):
+                note(field, "internal_label")
+            if locale == "zh" and (
+                not re.search("[一-鿿]", text)
+                or re.search(
+                    r"(?<![A-Za-z])(?:reduce|hold|exit|reenter|add)(?![A-Za-z])", text, re.I
+                )
+            ):
+                note(field, "mixed_language")
+            if re.search(
+                r"按(?:原)?计划(?:减|卖|买|加|清|持|执行)|原本就打算|you (?:had )?planned to|as (?:you )?planned",
+                text,
+                re.I,
+            ) and not re.search(
+                r"可能|是否|若|假如|如果|无法|未必|补记|回忆|could|if |may |might|recall|cannot",
+                text,
+                re.I,
+            ):
+                note(field, "plan_assumed")
+            if re.search(
+                r"(?:清仓|平仓).{0,14}(?:说明|证明|可见).{0,8}波动|closed rounds?.{0,18}(?:means?|shows?|proves?).{0,12}volatil",
+                text,
+                re.I,
+            ):
+                note(field, "frequency_as_volatility")
+            if (
+                (
+                    paired
+                    and h.get("topic") == "trim"
+                    or "partial sale vs single exit" in h.get("whole_round_link", "")
+                )
+                and re.search(
+                    r"(?:配对|匹配|paired|pp\b).{0,40}(?:继续持有|vs\.? holding|versus holding)",
+                    text,
+                    re.I,
+                )
+                and not re.search(r"不能|无法|并非|cannot|not (?:a |the )?compar", text, re.I)
+            ):
+                note(field, "holding_control")
+        if checks.off_target(fields.alternative, n, str(f.get("kind"))):
+            note("alternative", "wrong_decision")
+        if (
+            move == "hold_remaining"
+            and re.search(
+                r"减仓|继续减|卖出|清仓|(?<![A-Za-z])(?:reduce|exit|trim|sell)(?![A-Za-z])",
+                fields.reconsider,
+                re.I,
+            )
+            and not re.search(
+                r"不再减|不卖|不减|do not|avoid|instead of|rather than", fields.reconsider, re.I
+            )
+        ):
+            note("reconsider", "move_conflict")
         habit = fields.habit
         combined = habit + " " + fields.counter
+        prior = path.get("prior_add") or {}
+        link = h.get("same_round_pair") or {}
+        if (
+            prior
+            and not link.get("recurrent")
+            and re.search(
+                r"稳定模式|一贯.{0,16}(?:平仓|卖出|减仓)|经常.{0,12}后.{0,4}(?:清仓|减仓|卖出)|stable pattern|habitually.{0,24}(?:exit|sell)",
+                habit,
+                re.I,
+            )
+            and not re.search(
+                r"尚不能|无法|不能|未形成|不足|not a stable|cannot|no stable", habit, re.I
+            )
+        ):
+            note("habit", "unlinked")
+        if prior.get("later_sales_vs_fill_no_rebuy") and re.search(
+            r"更高价回补|回购价|回补价|rebought|buyback price", habit, re.I
+        ):
+            note("habit", "later_sale_base")
+        if path.get("same_flipped_cost_buy") and re.search(
+            r"反向买入|反向操作|opposite (?:trade|buy|action)", habit, re.I
+        ):
+            note("habit", "opposite_action")
+        if (
+            prior.get("repeat")
+            and prior.get("situations")
+            and not re.search(
+                rf"(?<!\d){prior['same']}\s*(?:/|／|of|out of)\s*{prior['situations']}(?!\d|\.\d)",
+                combined,
+                re.I,
+            )
+            and _ratio(combined) != (prior["same"], prior["situations"])
+        ):
+            note("habit", "prior_frequency", verified=f"{prior['same']}/{prior['situations']}")
+        if re.search(
+            r"反复犯|重蹈覆辙|又犯了|重复了.{0,5}错误|repeated (?:the |your )?(?:same )?(?:error|mistake)",
+            habit + fields.mistake,
+            re.I,
+        ) and not re.search(
+            r"不能|不足|未必|无法|尚无|不一定|不代表|缺少证据|not |cannot|insufficient|unproven|no evidence",
+            habit + fields.mistake,
+            re.I,
+        ):
+            note("mistake", "error_assumed")
+        if "account" in h:
+            if not re.search(
+                r"代价|成本|承受|风险|暴露|损失|错过|少赚|放弃|回撤|失去|牺牲|波动|敞口|cost|risk|exposure|forgo|miss|give up|upside|downside|lose|sacrifice|pay|loss|drawdown",
+                fields.alternative,
+                re.I,
+            ):
+                note("alternative", "tradeoff_missing")
+            if not re.search(
+                r"不足|未证|无法|未能|难以|不能|没有证据|不确定|证据不|尚无|不代表|未必|不等于|反复|重复|unproven|cannot|can't|unclear|no evidence|does not|not enough|insufficient|recurr|repeat",
+                fields.mistake + " " + habit,
+                re.I,
+            ):
+                note("mistake", "no_error_review")
+            if re.fullmatch(r"[，。.\s]*(?:无|没有|none|no)[。.\s]*", fields.mistake, re.I):
+                note("mistake", "no_error_review")
+            if re.search(r"这次|本次|第.{1,4}步|this |step", fields.alternative, re.I):
+                first = re.split("[。；;]", fields.alternative)[0]
+                if checks.off_target(first, n, str(f.get("kind"))):
+                    note("alternative", "wrong_decision")
         if path and path.get("situations"):
             expected = (path["same"], path["situations"])
             ratios = {
                 (int(a), int(b))
                 for a, b in re.findall(
-                    r"(?<![\d.])(\d+)\s*(?:/|／|of|out of)\s*(\d+)(?![\d.])", habit, re.I
+                    r"(?<![\d.])(\d+)\s*(?:/|／|of|out of)\s*(\d+)(?!\d|\.\d)", combined, re.I
                 )
             }
             flip = path.get("same_flipped_cost_buy")
             prior = path.get("prior_add", {})
-            allowed = {expected, (prior.get("same"), prior.get("situations"))}
+            allowed = {expected, (prior.get("same"), prior.get("situations")), *dp.sample_pairs(h)}
             if flip:
                 allowed.add((flip[0], flip[1]))
                 if (flip[0], flip[1]) not in ratios:
@@ -222,12 +364,12 @@ def audit(parts: dict[str, Any], payload: dict[str, Any], body: dict[str, Any]) 
         if (h.get("groups") or path.get("situations")) and not (
             re.search(
                 r"也可能|另一种|也许|还是|或是|而非|抑或|可能是.+或|计划.{0,12}临时|instead|alternatively|rather than|or (?:a |an |it |the )|versus",
-                habit,
+                combined,
                 re.I,
             )
             and re.search(
                 r"计划|事前|记录|当时写|触发|预先|预算|原定|上限|证据|plan|record|trigger|prior note|budget|log|intent|limit|pre[- ]?set",
-                habit,
+                combined,
                 re.I,
             )
         ):

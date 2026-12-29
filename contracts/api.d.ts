@@ -1052,6 +1052,7 @@ export interface components {
     schemas: {
         /** AccountHabits */
         AccountHabits: {
+            baseline?: components["schemas"]["HabitProfile"] | null;
             /**
              * Before
              * Format: date-time
@@ -1078,7 +1079,7 @@ export interface components {
             related_note_at?: string | null;
             /**
              * Rule
-             * @default pre-entry-3
+             * @default pre-entry-4
              */
             rule: string;
             sensitivity?: components["schemas"]["Sensitivity"] | null;
@@ -1376,7 +1377,7 @@ export interface components {
             chart_days: number;
             /**
              * Checker
-             * @default decision-checks-8
+             * @default decision-checks-9
              */
             checker: string;
             /** Configured */
@@ -1617,6 +1618,7 @@ export interface components {
             orders: number;
             /** Preview Json */
             preview_json: string;
+            profile?: components["schemas"]["HabitProfile"] | null;
             report: components["schemas"]["CoachAnswer"] | null;
             sensitivity?: components["schemas"]["Sensitivity"] | null;
             /** Signature */
@@ -2311,6 +2313,24 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** HabitProfile */
+        HabitProfile: {
+            /** Closed */
+            closed: number;
+            /** Key */
+            key: string;
+            /** Orders */
+            orders: number;
+            /** Stocks */
+            stocks: number;
+            /** Trends */
+            trends: components["schemas"]["HabitTrend"][];
+            /**
+             * Version
+             * @default profile-9
+             */
+            version: string;
+        };
         /** HabitSignal */
         HabitSignal: {
             comparison: components["schemas"]["Comparison"];
@@ -2362,6 +2382,38 @@ export interface components {
             step: number;
             /** Steps */
             steps?: number[];
+        };
+        /** HabitTrend */
+        HabitTrend: {
+            /** Comparable */
+            comparable: boolean;
+            /** Count */
+            count: number;
+            /** Eligible */
+            eligible: number;
+            /** Grouped Count */
+            grouped_count: number;
+            /** Grouped Eligible */
+            grouped_eligible: number;
+            /** Losses */
+            losses: number;
+            /** Previous */
+            previous: number;
+            /** Previous Eligible */
+            previous_eligible: number;
+            /** Recent */
+            recent: number;
+            /** Recent Eligible */
+            recent_eligible: number;
+            /** Recurrent */
+            recurrent: boolean;
+            /** Stocks */
+            stocks: number;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower";
         };
         /** Holding */
         Holding: {
@@ -2629,6 +2681,33 @@ export interface components {
             without_best: string;
             /** Worse */
             worse: number;
+        };
+        /** LinkedActions */
+        LinkedActions: {
+            /** Count */
+            count: number;
+            /** Eligible */
+            eligible: number;
+            /** Losses */
+            losses: number;
+            /** Recurrent */
+            recurrent: boolean;
+            /** Stocks */
+            stocks: number;
+        };
+        /** LossContrast */
+        LossContrast: {
+            /** Other */
+            other: number;
+            /** Other Losses */
+            other_losses: number;
+            /** Other Stocks */
+            other_stocks: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sensitive" | "limited" | "higher" | "lower" | "equal";
         };
         /** Manual */
         Manual: {
@@ -3267,8 +3346,10 @@ export interface components {
             below: number;
             /** Context */
             context: string[];
+            contrast?: components["schemas"]["LossContrast"] | null;
             /** Key */
             key: string;
+            linked?: components["schemas"]["LinkedActions"] | null;
             /** Losses */
             losses: number;
             /** Measured */
@@ -3353,6 +3434,7 @@ export interface components {
             below: number;
             /** Context */
             context: string[];
+            contrast?: components["schemas"]["LossContrast"] | null;
             /** Losses */
             losses: number;
             /** Measured */

@@ -4,6 +4,7 @@ import {
   Clock3,
   ScanLine,
 } from "lucide-react";
+import { useState } from "react";
 import { type Schema, asDate, money, shares } from "./api";
 import { language, say as t } from "./language";
 import "./reviewContext.css";
@@ -61,6 +62,85 @@ function label(step: Step, seq: Step[]) {
 function remark(x: Finding, w: View["scene"]["window"]) {
   const ref = refs[x.observed ?? ""] ?? t("参考价", "reference");
   switch (x.code) {
+    case "tradeoff_missing":
+      return t(
+        "缺少执行这一选择要承担的具体代价。",
+        "The cost of choosing this action is missing.",
+      );
+    case "no_error_review":
+      return t(
+        "没有说明历史记录能否证明同一种错误反复发生。",
+        "The reply does not assess whether the evidence supports a repeated error.",
+      );
+    case "internal_label":
+      return t(
+        "原答包含未解释的内部字段，不能当作交易分析。",
+        "Internal field names were returned without an explanation.",
+      );
+    case "mixed_language":
+      return t(
+        "这部分中文回答不完整。",
+        "This part was not fully translated into Chinese.",
+      );
+    case "size_as_gain":
+      return t(
+        "模型把相对首笔的持股比例当成了收益率。",
+        "The model misread relative share count as a gain.",
+      );
+    case "sale_base":
+      return t(
+        "卖出比例的分母应是卖出前的股数，原答误用了首次买入股数。",
+        "The sale fraction uses pre-sale shares. The reply used initial shares.",
+      );
+    case "holding_control":
+      return t(
+        "历史比较的是分批卖出与一次清仓，不能据此估计继续持有的结果。",
+        "Staged sales were compared with single exits. That cannot estimate a continued hold.",
+      );
+    case "frequency_as_volatility":
+      return t(
+        "平仓次数不能说明这只股票的波动率。",
+        "Exit frequency does not measure stock volatility.",
+      );
+    case "plan_assumed":
+      return t(
+        "没有当时的计划能证明你按计划执行，补记也无法证实这一点。",
+        "No contemporaneous plan verifies this claim. Retrospective notes cannot establish it.",
+      );
+    case "move_conflict":
+      return t(
+        "文字建议继续减仓，模型填的下一步却是继续持有。",
+        "The text calls for a reduction but the recorded action is to hold.",
+      );
+    case "opposite_action":
+      return t(
+        "反向对照改变的是成交价相对均价和上次买价的位置。统计的仍是同一个卖出动作。",
+        "The comparison flips the price relative to cost and the last buy, keeping the sale action unchanged.",
+      );
+    case "unlinked":
+      return t(
+        "原答将两组独立统计串成了固定习惯，当时的依据不足以支持这条连续操作。",
+        "Separate frequencies cannot establish this sequence as a habit.",
+      );
+    case "later_sale_base":
+      return t(
+        "历史比较的是后续卖出均价与加仓价，原答却解读成买回价格。",
+        "The comparison uses later sale prices versus the add, not a buyback price.",
+      );
+    case "prior_frequency":
+      return t(
+        "原答没有解释此前的加仓习惯。相似情况下，同样操作的比例是 " +
+          x.verified +
+          "。",
+        "The earlier add recurred in " +
+          x.verified +
+          " comparable situations but was not explained.",
+      );
+    case "error_assumed":
+      return t(
+        "重复一种操作不能单独证明在重复犯错。",
+        "Repeating an action alone cannot establish a recurring mistake.",
+      );
     case "stock_not_sector":
       return t(
         (x.observed ?? "") +
@@ -956,6 +1036,12 @@ export function CheckedReply({
   view: View;
   jump: (target: "steps" | "history" | "original") => void;
 }) {
+  const [original, showOriginal] = useState(
+    !v.old_version &&
+      !v.findings?.some((f) =>
+        ["internal_label", "mixed_language"].includes(f.code),
+      ),
+  );
   const memo = v.memo,
     other = language === "zh" ? "en" : "zh";
   const local = memo?.[language] ?? v.partial?.[language];
@@ -964,6 +1050,29 @@ export function CheckedReply({
   const disputed = !!v.issue || !!memo?.cautions?.length || !local || !memo;
   const lang = local ? language : other;
   const notes = v.findings ?? [];
+  const checked = disputed && v.checker === "decision-checks-9";
+  const version =
+    v.report_version?.replace(/^decision-(\d+)$/, "V$1") ?? "DeepSeek";
+  const priority = [
+    "unlinked",
+    "prior_frequency",
+    "opposite_action",
+    "holding_control",
+    "wrong_decision",
+    "move_conflict",
+    "error_assumed",
+    "size_as_gain",
+    "sale_base",
+    "plan_assumed",
+    "later_sale_base",
+  ];
+  const keyChecks = [...new Map(notes.map((n) => [n.code, n])).values()]
+    .sort(
+      (a, b) =>
+        (priority.includes(a.code) ? priority.indexOf(a.code) : 100) -
+        (priority.includes(b.code) ? priority.indexOf(b.code) : 100),
+    )
+    .slice(0, 3);
   const labels: Partial<Record<Field, string>> = {
     strength: t("做得好", "What worked"),
     mistake: t("可改进", "What to change"),
@@ -976,131 +1085,187 @@ export function CheckedReply({
     memo?.judgment?.earlier_review as { step: number } | undefined
   )?.step;
   return (
-    <div
-      className={
-        "yv-story " + (disputed ? "rv-checked mb-flagged" : "mb-answer")
-      }
-    >
-      <div className="yv-provenance">
-        <ScanLine size={15} /> DeepSeek ·{" "}
-        {memo?.created || v.reply_at
-          ? asDate(memo?.created ?? v.reply_at, true) + " ET"
-          : t("已存原文", "Saved reply")}
-        {v.old_version && <span>{t("旧版原答", "Earlier version")}</span>}
-        {v.changed && !v.old_version && (
-          <span>
-            {t(
-              "资料有变，原答沿用旧依据",
-              "Evidence changed · original inputs only",
+    <>
+      {checked && (
+        <section className="pf-diagnostic">
+          <div>
+            <strong>
+              {version} ·{" "}
+              {notes.length || v.issue !== "outdated"
+                ? t("原答有疑点，暂不采纳", "Saved answer needs review")
+                : t("旧版原答", "Saved earlier answer")}
+            </strong>
+            <button
+              type="button"
+              aria-expanded={original}
+              onClick={() => showOriginal(!original)}
+            >
+              {original
+                ? t("收起原答", "Close original")
+                : t("查看原答与逐段核对", "Read original and checks")}
+            </button>
+          </div>
+          {!original &&
+            story.verdict &&
+            !notes.some((n) => n.field === "verdict") && (
+              <p className="pf-quote">
+                {t("原答结论", "Saved verdict")} ·{" "}
+                <q lang={lang}>{story.verdict}</q>
+              </p>
             )}
-          </span>
-        )}
-        {v.issue === "uncited" && (
-          <span>{t("原答未附来源编号", "Missing source references")}</span>
-        )}
-        {!local && (
-          <span>
-            {t(
-              "缺少中文，显示英文原文",
-              "English unavailable · showing Chinese original",
-            )}
-          </span>
-        )}
-        {disputed && (memo || v.issue !== "sections") && (
-          <span>{t("原答待核实", "Needs verification")}</span>
-        )}
-      </div>
-      <div className="rv-sections">
-        {groups.map(([label, keys], index) => (
-          <section className={"yv-part yv-part-" + index} key={label}>
-            <h3>
-              <span>{String(index + 1).padStart(2, "0")}</span>
-              {label}
-            </h3>
-            <div>
-              {keys.map((field) => (
-                <div key={field} data-field={field} className="rv-section">
-                  {labels[field] && (
-                    <span className="bp-field">{labels[field]}</span>
-                  )}
-                  {field === "mistake" && earlier && (
-                    <strong>
-                      {t("回看第 ", "Earlier step ")}
-                      {earlier}
-                      {t(" 步", "")}
-                    </strong>
-                  )}
-                  {story[field] ? (
-                    <blockquote lang={lang}>{story[field]}</blockquote>
-                  ) : (
-                    <small>
-                      {t(
-                        "原答未提供这一项。",
-                        "Missing from the original response.",
-                      )}
-                    </small>
-                  )}
-                  {notes
-                    .filter(
-                      (n) =>
-                        n.field === field &&
-                        n.code !== "empty_field" &&
-                        (!n.language ||
-                          n.language === "both" ||
-                          n.language === lang ||
-                          !notes.some(
-                            (q) =>
-                              q.code === n.code &&
-                              q.field === field &&
-                              q.language === lang,
-                          )),
-                    )
-                    .map((n, i) => (
-                      <div
-                        key={i}
-                        data-check={n.code}
-                        className="rv-correction"
-                      >
-                        <BadgeAlert size={16} />
-                        <span>
-                          {n.language &&
-                          n.language !== "both" &&
-                          n.language !== lang
-                            ? n.language === "zh"
-                              ? t("中文原文 · ", "Chinese · ")
-                              : t("英文原文 · ", "English · ")
-                            : ""}
-                          {remark(n, v.scene.window)}
-                        </span>
-                      </div>
-                    ))}
-                </div>
+          {keyChecks.length > 0 && (
+            <ul>
+              {keyChecks.map((n) => (
+                <li key={n.code}>{remark(n, v.scene.window)}</li>
               ))}
-              {index === 2 && (
-                <div className="yv-links">
-                  <button
-                    className="textlink"
-                    onClick={() => jump(v.changed ? "original" : "steps")}
-                  >
-                    {v.changed
-                      ? t("查看原依据", "Original evidence")
-                      : t("查看逐步证据", "Inspect evidence")}{" "}
-                    ↓
-                  </button>
-                  {v.scene.window?.account && (
-                    <button
-                      className="textlink"
-                      onClick={() => jump("history")}
-                    >
-                      {t("查看个人习惯", "Check habits")} ↓
-                    </button>
+            </ul>
+          )}
+          <small>
+            {v.old_version
+              ? t(
+                  "V9 仅做了本机核对，还没有生成新的 AI 复盘。",
+                  "V9 checks ran locally. No new AI answer has been generated.",
+                )
+              : v.changed
+                ? t(
+                    "这份原答使用的是更新前的资料。",
+                    "This answer used earlier evidence.",
+                  )
+                : t(
+                    "本机核对不会重新请求模型。",
+                    "Local checks do not request another answer.",
+                  )}
+          </small>
+        </section>
+      )}
+      {(!checked || original) && (
+        <div
+          className={
+            "yv-story " + (disputed ? "rv-checked mb-flagged" : "mb-answer")
+          }
+        >
+          <div className="yv-provenance">
+            <ScanLine size={15} /> DeepSeek · {version} ·{" "}
+            {memo?.created || v.reply_at
+              ? asDate(memo?.created ?? v.reply_at, true) + " ET"
+              : t("已存原文", "Saved reply")}
+            {v.old_version && <span>{t("旧版原答", "Earlier version")}</span>}
+            {v.changed && !v.old_version && (
+              <span>
+                {t(
+                  "资料有变，原答沿用旧依据",
+                  "Evidence changed · original inputs only",
+                )}
+              </span>
+            )}
+            {v.issue === "uncited" && (
+              <span>{t("原答未附来源编号", "Missing source references")}</span>
+            )}
+            {!local && (
+              <span>
+                {t(
+                  "缺少中文，显示英文原文",
+                  "English unavailable · showing Chinese original",
+                )}
+              </span>
+            )}
+            {disputed && (memo || v.issue !== "sections") && (
+              <span>{t("原答待核实", "Needs verification")}</span>
+            )}
+          </div>
+          <div className="rv-sections">
+            {groups.map(([label, keys], index) => (
+              <section className={"yv-part yv-part-" + index} key={label}>
+                <h3>
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                  {label}
+                </h3>
+                <div>
+                  {keys.map((field) => (
+                    <div key={field} data-field={field} className="rv-section">
+                      {labels[field] && (
+                        <span className="bp-field">{labels[field]}</span>
+                      )}
+                      {field === "mistake" && earlier && (
+                        <strong>
+                          {t("回看第 ", "Earlier step ")}
+                          {earlier}
+                          {t(" 步", "")}
+                        </strong>
+                      )}
+                      {story[field] ? (
+                        <blockquote lang={lang}>{story[field]}</blockquote>
+                      ) : (
+                        <small>
+                          {t(
+                            "原答未提供这一项。",
+                            "Missing from the original response.",
+                          )}
+                        </small>
+                      )}
+                      {notes
+                        .filter(
+                          (n) =>
+                            n.field === field &&
+                            n.code !== "empty_field" &&
+                            (!n.language ||
+                              n.language === "both" ||
+                              n.language === lang ||
+                              !notes.some(
+                                (q) =>
+                                  q.code === n.code &&
+                                  q.field === field &&
+                                  q.language === lang,
+                              )),
+                        )
+                        .map((n, i) => (
+                          <div
+                            key={i}
+                            data-check={n.code}
+                            className="rv-correction"
+                          >
+                            <BadgeAlert size={16} />
+                            <span>
+                              {n.language &&
+                              n.language !== "both" &&
+                              n.language !== lang
+                                ? n.language === "zh"
+                                  ? t("中文原文 · ", "Chinese · ")
+                                  : t("英文原文 · ", "English · ")
+                                : ""}
+                              {remark(n, v.scene.window)}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  ))}
+                  {index === 2 && (
+                    <div className="yv-links">
+                      <button
+                        className="textlink"
+                        onClick={() => jump(v.changed ? "original" : "steps")}
+                      >
+                        {v.changed
+                          ? t("查看原依据", "Original evidence")
+                          : t("查看逐步证据", "Inspect evidence")}{" "}
+                        ↓
+                      </button>
+                      {v.scene.window?.account && (
+                        <button
+                          className="textlink"
+                          onClick={() => jump("history")}
+                        >
+                          {t("查看个人习惯", "Check habits")} ↓
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-          </section>
-        ))}
-      </div>
-    </div>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -52,7 +52,7 @@ class BriefView(BaseModel):
     history: list[ArchivedAnswer] = Field(default_factory=list)
     old_version: bool = False
     changed: bool = False
-    checker: str = "decision-checks-8"
+    checker: str = "decision-checks-9"
     scene: dm.Scene
     pack: pc.Evidence | None
     memo: dm.Memo | None
@@ -204,7 +204,7 @@ def view(
             try:
                 _, body = dm.read_body(saved["saved"])
                 source = original if isinstance(original, dict) else {}
-                if is_new and "behavior_id" in body:
+                if "behavior_id" in body:
                     try:
                         body = v7.bind_response(body, source)
                     except (ValueError, TypeError, KeyError):
@@ -547,6 +547,8 @@ def analyze_brief(
             original_text = dm.unpack(secret, raw)
             meta["saved"] = original_text
             memo = v7.parse(original_text, snapshot, now)
+            if memo.version != v7.VERSION:
+                raise dm.ReplyProblem("sections", original_text)
         except dm.ReplyProblem as exc:
             if exc.saved:
                 meta["saved"] = exc.saved

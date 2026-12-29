@@ -39,7 +39,16 @@ class PathCase(BaseModel):
     change_pct: float
 
 
+class LossContrast(BaseModel):
+    # Compare realized outcomes only among similar executed choices.
+    other: int
+    other_stocks: int
+    other_losses: int
+    state: Literal["sensitive", "limited", "higher", "lower", "equal"]
+
+
 class PathSummary(BaseModel):
+    contrast: LossContrast | None = None
     step: int
     action: Action
     context: list[str]
@@ -58,7 +67,17 @@ class PathSummary(BaseModel):
     against: PathCase | None = None
 
 
+class LinkedActions(BaseModel):
+    # Of the comparable sales directly preceded by the same add in the same context.
+    eligible: int
+    count: int
+    losses: int
+    stocks: int
+    recurrent: bool
+
+
 class PathEvidence(PathSummary):
+    linked: LinkedActions | None = None
     key: str
     prior: PathSummary | None = None
 
@@ -149,17 +168,50 @@ def events(chain: list[Revision], reopened: bool, *, closed: bool = False) -> tu
     return tuple(result)
 
 
-def summarize(rows: list["Example"], point: Event) -> PathSummary:
-    # First comparable occasion in each earlier round, regardless of what the trader chose.
-    same: list[tuple[Example, Event]] = []
-    situations = 0
-    opposite_n = opposite_same = 0
+def _opposite(point: Event) -> tuple[str, ...] | None:
     # Compare sales above both cost and the last buy with sales below both.
     # A mixed/flat reference is neither. Pick the first qualifying sale on either side.
     opposite: tuple[str, ...] | None = None
     for side, other in (("above", "below"), ("below", "above")):
         if point.context[-2:] == (side + "_cost", side + "_buy"):
             opposite = (*point.context[:-2], other + "_cost", other + "_buy")
+    return opposite
+
+
+def _linked(rows: list["Example"], add: Event, sale: Event) -> LinkedActions:
+    # Same denominator rules as summarize. Do not join marginal frequencies or cherry-pick
+    # a later sale because its outcome matched. A round gets at most one vote.
+    opposite = _opposite(sale)
+    eligible = 0
+    hits = []
+    for row in rows:
+        for i, e in enumerate(row._events):
+            if e.context not in (sale.context, opposite):
+                continue
+            if i and e.context == sale.context:
+                prev = row._events[i - 1]
+                if (prev.context, prev.action) == (add.context, add.action):
+                    eligible += 1
+                    if e.action == sale.action:
+                        hits.append(row)
+            break
+    stocks = len({r.symbol for r in hits})
+    return LinkedActions(
+        eligible=eligible,
+        count=len(hits),
+        losses=sum(r.change < 0 for r in hits),
+        stocks=stocks,
+        recurrent=len(hits) >= 3 and stocks >= 2,
+    )
+
+
+def summarize(rows: list["Example"], point: Event) -> PathSummary:
+    # First comparable occasion in each earlier round, regardless of what the trader chose.
+    same: list[tuple[Example, Event]] = []
+    peers: list[Example] = []
+    situations = 0
+    opposite_n = opposite_same = 0
+    opposite = _opposite(point)
     for row in rows:
         if point.context == ("entry",) and not row.reentry_known:
             continue
@@ -173,6 +225,9 @@ def summarize(rows: list["Example"], point: Event) -> PathSummary:
         situations += 1
         if found.action == point.action:
             same.append((row, found))
+        elif found.action != "possible_split":
+            # A possible child fill is not an independent alternative risk decision.
+            peers.append(row)
     stocks = len({r.symbol for r, _ in same})
     outcomes = [e.later for _, e in same if e.later is not None]
 
@@ -187,8 +242,27 @@ def summarize(rows: list["Example"], point: Event) -> PathSummary:
                 )
         return None
 
+    losses = sum(r.change < 0 for r, _ in same)
+    other_losses = sum(r.change < 0 for r in peers)
+    other_stocks = len({r.symbol for r in peers})
+    difference = losses * len(peers) - other_losses * len(same)
+    contrast = LossContrast(
+        other=len(peers),
+        other_stocks=other_stocks,
+        other_losses=other_losses,
+        state="sensitive"
+        if point.sensitive or point.action == "possible_split"
+        else "limited"
+        if min(len(same), len(peers)) < 3 or min(stocks, other_stocks) < 2
+        else "higher"
+        if difference > 0
+        else "lower"
+        if difference < 0
+        else "equal",
+    )
     return PathSummary(
         step=point.step,
+        contrast=contrast,
         action=point.action,
         context=list(point.context),
         sensitive=point.sensitive,
@@ -198,7 +272,7 @@ def summarize(rows: list["Example"], point: Event) -> PathSummary:
         same=len(same),
         stocks=stocks,
         repeat=len(same) >= 3 and stocks >= 2,
-        losses=sum(r.change < 0 for r, _ in same),
+        losses=losses,
         measured=len(outcomes),
         below=sum(x < 0 for x in outcomes),
         above=sum(x > 0 for x in outcomes),
@@ -211,15 +285,21 @@ def trace(rows: list["Example"], chain: list[Revision], reopened: bool, scope: s
     steps = events(chain, reopened)
     last = steps[-1]
     prior = None
+    linked = None
     if last.context[0] == "sale":
         # The last add still preceding this sale is a distinct question from the exit.
         add = next((e for e in reversed(steps[:-1]) if e.context[0] == "add"), None)
         sale = next((e for e in reversed(steps[:-1]) if e.context[0] == "sale"), None)
         if add and (not sale or sale.step < add.step):
             prior = summarize(rows, add)
+            if add.action != "possible_split":
+                linked = _linked(rows, add, last)
     selected = summarize(rows, last)
     return PathEvidence(
-        **selected.model_dump(), prior=prior, key=digest(["path-1", scope, selected, prior])[:16]
+        **selected.model_dump(),
+        prior=prior,
+        linked=linked,
+        key=digest(["path-2", scope, selected, prior, linked])[:16],
     )
 
 
