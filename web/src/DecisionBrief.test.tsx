@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { DecisionBrief } from "./DecisionBrief";
+import { BehaviorPath } from "./BehaviorPath";
 import type { Portfolio, Schema } from "./api";
 
 afterEach(() => {
@@ -23,7 +24,8 @@ function mockFlow(
     | "flagged"
     | "checked"
     | "partial"
-    | "uncited",
+    | "uncited"
+    | "readback",
 ) {
   const calls: string[] = [];
   const time = "2025-03-19T13:00:00Z";
@@ -81,6 +83,22 @@ function mockFlow(
               observed: "125%",
             },
           ],
+        }
+      : {}),
+    ...(mode === "readback"
+      ? {
+          issue: "sections",
+          old_version: true,
+          changed: true,
+          partial: {
+            en: { ...assessment, strength: "Medium" },
+            zh: { ...assessment, strength: "一般" },
+          },
+          findings: [
+            { code: "rating_only", field: "strength", language: "both" },
+            { code: "intent_test", field: "habit", language: "both" },
+          ],
+          previous_preview_json: '{"earlier":true}',
         }
       : {}),
     ...(mode === "uncited"
@@ -508,4 +526,93 @@ it("edits a prior step locally, prevents a stale run, and keeps steps separate",
   fireEvent.click(toggle);
   expect(screen.queryByText("Part of a planned entry")).toBeNull();
   expect(calls).toEqual(["brief", "settings"]);
+});
+
+it("preserves short saved fields with targeted checks without creating a verified draft", async () => {
+  const { calls, draft } = mockFlow("readback");
+  await screen.findByText("Medium");
+  expect(
+    document.querySelector(
+      '[data-field="strength"] [data-check="rating_only"]',
+    ),
+  ).toBeTruthy();
+  expect(
+    document.querySelector('[data-field="habit"] [data-check="intent_test"]'),
+  ).toBeTruthy();
+  expect(document.querySelectorAll(".yv-story blockquote")).toHaveLength(9);
+  expect(screen.queryByText(/Use in journal draft/)).toBeNull();
+  expect(draft).not.toHaveBeenCalled();
+  expect(calls).toEqual(["brief"]);
+});
+
+it("keeps historical triggers, prior add and the reverse price condition separate", () => {
+  const g: Schema["PathEvidence"] = {
+    key: "old",
+    step: 3,
+    action: "restore",
+    context: ["sale", "above_cost", "above_buy"],
+    same: 1,
+    situations: 7,
+    opposite_same: 6,
+    opposite_n: 9,
+    stocks: 1,
+    repeat: false,
+    losses: 1,
+    measured: 1,
+    below: 1,
+    above: 0,
+    sensitive: false,
+    against: {
+      symbol: "OTHER",
+      decision: "ref",
+      change_pct: -1.6,
+      at: "2024-07-12T12:00:00Z",
+    },
+  };
+  const el = render(
+    <BehaviorPath
+      path={{
+        ...g,
+        prior: {
+          ...g,
+          step: 2,
+          action: "add_lower",
+          same: 5,
+          situations: 8,
+          stocks: 3,
+          repeat: true,
+          against: null,
+        },
+      }}
+      pid="portfolio"
+      closed={60}
+      old
+    />,
+  );
+  expect(screen.getByText("1 / 7")).toBeTruthy();
+  expect(screen.getByText("6 / 9")).toBeTruthy();
+  expect(screen.getByText(/weakens a simple profit-taking/)).toBeTruthy();
+  expect(screen.getByText(/Earlier add, assessed separately/)).toBeTruthy();
+  fireEvent.click(screen.getByText(/Matching rules/));
+  expect(screen.getByRole("link").getAttribute("href")).toBe(
+    "#/p/portfolio/review?decision=ref",
+  );
+  el.rerender(
+    <BehaviorPath
+      path={{
+        ...g,
+        action: "exit",
+        context: ["sale", "below_cost", "below_buy"],
+        opposite_n: 0,
+        opposite_same: 0,
+        against: null,
+      }}
+      pid="portfolio"
+      closed={60}
+      old={false}
+    />,
+  );
+  expect(screen.queryByText("6 / 9")).toBeNull();
+  expect(screen.queryByText(/Earlier add, assessed separately/)).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
 });

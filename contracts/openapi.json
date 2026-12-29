@@ -47,6 +47,16 @@
             "title": "Orders",
             "type": "integer"
           },
+          "path": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PathEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "primary": {
             "anyOf": [
               {
@@ -82,7 +92,7 @@
             "title": "Related Note At"
           },
           "rule": {
-            "default": "pre-entry-2",
+            "default": "pre-entry-3",
             "title": "Rule",
             "type": "string"
           },
@@ -857,7 +867,7 @@
             "type": "integer"
           },
           "checker": {
-            "default": "decision-checks-7",
+            "default": "decision-checks-8",
             "title": "Checker",
             "type": "string"
           },
@@ -920,7 +930,14 @@
           },
           "partial": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/Assessment"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Assessment"
+                },
+                {
+                  "$ref": "#/components/schemas/ReadableSections"
+                }
+              ]
             },
             "title": "Partial",
             "type": "object"
@@ -6336,6 +6353,162 @@
         "title": "Page[RunOut]",
         "type": "object"
       },
+      "PathCase": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change_pct": {
+            "title": "Change Pct",
+            "type": "number"
+          },
+          "decision": {
+            "format": "uuid",
+            "title": "Decision",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "symbol",
+          "at",
+          "change_pct"
+        ],
+        "title": "PathCase",
+        "type": "object"
+      },
+      "PathEvidence": {
+        "properties": {
+          "above": {
+            "title": "Above",
+            "type": "integer"
+          },
+          "action": {
+            "enum": [
+              "entry",
+              "reopen",
+              "possible_split",
+              "add_lower",
+              "add_other",
+              "trim",
+              "restore",
+              "exit"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "against": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PathCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "below": {
+            "title": "Below",
+            "type": "integer"
+          },
+          "context": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Context",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "integer"
+          },
+          "opposite_n": {
+            "default": 0,
+            "title": "Opposite N",
+            "type": "integer"
+          },
+          "opposite_same": {
+            "default": 0,
+            "title": "Opposite Same",
+            "type": "integer"
+          },
+          "prior": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PathSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat": {
+            "title": "Repeat",
+            "type": "boolean"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "sensitive": {
+            "title": "Sensitive",
+            "type": "boolean"
+          },
+          "situations": {
+            "title": "Situations",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "stocks": {
+            "title": "Stocks",
+            "type": "integer"
+          },
+          "supporting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PathCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "step",
+          "action",
+          "context",
+          "sensitive",
+          "situations",
+          "same",
+          "stocks",
+          "repeat",
+          "losses",
+          "measured",
+          "below",
+          "above",
+          "key"
+        ],
+        "title": "PathEvidence",
+        "type": "object"
+      },
       "PathReview": {
         "properties": {
           "adds": {
@@ -6444,6 +6617,117 @@
           "purchases"
         ],
         "title": "PathReview",
+        "type": "object"
+      },
+      "PathSummary": {
+        "properties": {
+          "above": {
+            "title": "Above",
+            "type": "integer"
+          },
+          "action": {
+            "enum": [
+              "entry",
+              "reopen",
+              "possible_split",
+              "add_lower",
+              "add_other",
+              "trim",
+              "restore",
+              "exit"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "against": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PathCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "below": {
+            "title": "Below",
+            "type": "integer"
+          },
+          "context": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Context",
+            "type": "array"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "integer"
+          },
+          "opposite_n": {
+            "default": 0,
+            "title": "Opposite N",
+            "type": "integer"
+          },
+          "opposite_same": {
+            "default": 0,
+            "title": "Opposite Same",
+            "type": "integer"
+          },
+          "repeat": {
+            "title": "Repeat",
+            "type": "boolean"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "sensitive": {
+            "title": "Sensitive",
+            "type": "boolean"
+          },
+          "situations": {
+            "title": "Situations",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "stocks": {
+            "title": "Stocks",
+            "type": "integer"
+          },
+          "supporting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PathCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "step",
+          "action",
+          "context",
+          "sensitive",
+          "situations",
+          "same",
+          "stocks",
+          "repeat",
+          "losses",
+          "measured",
+          "below",
+          "above"
+        ],
+        "title": "PathSummary",
         "type": "object"
       },
       "Pattern": {
@@ -7221,6 +7505,57 @@
           "judgement"
         ],
         "title": "RateCoach",
+        "type": "object"
+      },
+      "ReadableSections": {
+        "properties": {
+          "alternative": {
+            "default": "",
+            "title": "Alternative",
+            "type": "string"
+          },
+          "counter": {
+            "default": "",
+            "title": "Counter",
+            "type": "string"
+          },
+          "habit": {
+            "default": "",
+            "title": "Habit",
+            "type": "string"
+          },
+          "lesson": {
+            "default": "",
+            "title": "Lesson",
+            "type": "string"
+          },
+          "mistake": {
+            "default": "",
+            "title": "Mistake",
+            "type": "string"
+          },
+          "reconsider": {
+            "default": "",
+            "title": "Reconsider",
+            "type": "string"
+          },
+          "strength": {
+            "default": "",
+            "title": "Strength",
+            "type": "string"
+          },
+          "verdict": {
+            "default": "",
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "title": "ReadableSections",
         "type": "object"
       },
       "Reading": {

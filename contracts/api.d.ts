@@ -1065,6 +1065,7 @@ export interface components {
             lower_path?: components["schemas"]["AddPath"] | null;
             /** Orders */
             orders: number;
+            path?: components["schemas"]["PathEvidence"] | null;
             primary?: components["schemas"]["HabitSignal"] | null;
             /**
              * Profile Id
@@ -1077,7 +1078,7 @@ export interface components {
             related_note_at?: string | null;
             /**
              * Rule
-             * @default pre-entry-2
+             * @default pre-entry-3
              */
             rule: string;
             sensitivity?: components["schemas"]["Sensitivity"] | null;
@@ -1375,7 +1376,7 @@ export interface components {
             chart_days: number;
             /**
              * Checker
-             * @default decision-checks-7
+             * @default decision-checks-8
              */
             checker: string;
             /** Configured */
@@ -1396,7 +1397,7 @@ export interface components {
             pack: components["schemas"]["Evidence"] | null;
             /** Partial */
             partial?: {
-                [key: string]: components["schemas"]["Assessment"];
+                [key: string]: components["schemas"]["Assessment"] | components["schemas"]["ReadableSections"];
             };
             /** Persistent */
             persistent: boolean;
@@ -3235,6 +3236,68 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** PathCase */
+        PathCase: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Change Pct */
+            change_pct: number;
+            /**
+             * Decision
+             * Format: uuid
+             */
+            decision: string;
+            /** Symbol */
+            symbol: string;
+        };
+        /** PathEvidence */
+        PathEvidence: {
+            /** Above */
+            above: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "entry" | "reopen" | "possible_split" | "add_lower" | "add_other" | "trim" | "restore" | "exit";
+            against?: components["schemas"]["PathCase"] | null;
+            /** Below */
+            below: number;
+            /** Context */
+            context: string[];
+            /** Key */
+            key: string;
+            /** Losses */
+            losses: number;
+            /** Measured */
+            measured: number;
+            /**
+             * Opposite N
+             * @default 0
+             */
+            opposite_n: number;
+            /**
+             * Opposite Same
+             * @default 0
+             */
+            opposite_same: number;
+            prior?: components["schemas"]["PathSummary"] | null;
+            /** Repeat */
+            repeat: boolean;
+            /** Same */
+            same: number;
+            /** Sensitive */
+            sensitive: boolean;
+            /** Situations */
+            situations: number;
+            /** Step */
+            step: number;
+            /** Stocks */
+            stocks: number;
+            supporting?: components["schemas"]["PathCase"] | null;
+        };
         /** PathReview */
         PathReview: {
             /** Adds */
@@ -3275,6 +3338,48 @@ export interface components {
             stress: string[];
             /** Symbol */
             symbol: string;
+        };
+        /** PathSummary */
+        PathSummary: {
+            /** Above */
+            above: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "entry" | "reopen" | "possible_split" | "add_lower" | "add_other" | "trim" | "restore" | "exit";
+            against?: components["schemas"]["PathCase"] | null;
+            /** Below */
+            below: number;
+            /** Context */
+            context: string[];
+            /** Losses */
+            losses: number;
+            /** Measured */
+            measured: number;
+            /**
+             * Opposite N
+             * @default 0
+             */
+            opposite_n: number;
+            /**
+             * Opposite Same
+             * @default 0
+             */
+            opposite_same: number;
+            /** Repeat */
+            repeat: boolean;
+            /** Same */
+            same: number;
+            /** Sensitive */
+            sensitive: boolean;
+            /** Situations */
+            situations: number;
+            /** Step */
+            step: number;
+            /** Stocks */
+            stocks: number;
+            supporting?: components["schemas"]["PathCase"] | null;
         };
         /** Pattern */
         Pattern: {
@@ -3522,6 +3627,54 @@ export interface components {
              * Format: uuid
              */
             trace_id: string;
+        };
+        /** ReadableSections */
+        ReadableSections: {
+            /**
+             * Alternative
+             * @default
+             */
+            alternative: string;
+            /**
+             * Counter
+             * @default
+             */
+            counter: string;
+            /**
+             * Habit
+             * @default
+             */
+            habit: string;
+            /**
+             * Lesson
+             * @default
+             */
+            lesson: string;
+            /**
+             * Mistake
+             * @default
+             */
+            mistake: string;
+            /**
+             * Reconsider
+             * @default
+             */
+            reconsider: string;
+            /**
+             * Strength
+             * @default
+             */
+            strength: string;
+            /**
+             * Verdict
+             * @default
+             */
+            verdict: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /** Reading */
         Reading: {

@@ -31,6 +31,28 @@ class Leg:
         return self.after > self.before
 
 
+def append_leg(out: list[Leg], x: Leg, group: bool) -> bool:
+    if group and out and x.bought:
+        prev = out[-1]
+        if (
+            prev.bought
+            and prev.after == x.before
+            and prev.end < x.start
+            and prev.start.astimezone(NY).date() == x.start.astimezone(NY).date()
+            and (x.start - prev.start).total_seconds() <= WINDOW_SECONDS
+            and abs(x.price / prev.anchor - 1) <= MAX_DISTANCE
+        ):
+            price = (prev.price * (prev.after - prev.before) + x.price * (x.after - x.before)) / (
+                x.after - prev.before
+            )
+            out[-1] = Leg(
+                prev.first, x.last, prev.start, x.end, price, prev.anchor, prev.before, x.after
+            )
+            return True
+    out.append(x)
+    return False
+
+
 def legs(chain: list[Revision], group: bool) -> list[Leg]:
     out: list[Leg] = []
     for n, r in enumerate(chain, 1):
@@ -50,24 +72,7 @@ def legs(chain: list[Revision], group: bool) -> list[Leg]:
             r.before_quantity,
             r.after_quantity,
         )
-        if group and out and x.bought:
-            prev = out[-1]
-            if (
-                prev.bought
-                and prev.after == x.before
-                and prev.end < x.start
-                and prev.start.astimezone(NY).date() == x.start.astimezone(NY).date()
-                and (x.start - prev.start).total_seconds() <= WINDOW_SECONDS
-                and abs(x.price / prev.anchor - 1) <= MAX_DISTANCE
-            ):
-                price = (
-                    prev.price * (prev.after - prev.before) + x.price * (x.after - x.before)
-                ) / (x.after - prev.before)
-                out[-1] = Leg(
-                    prev.first, x.last, prev.start, x.end, price, prev.anchor, prev.before, x.after
-                )
-                continue
-        out.append(x)
+        append_leg(out, x, group)
     return out
 
 

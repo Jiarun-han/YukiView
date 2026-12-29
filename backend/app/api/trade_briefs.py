@@ -18,6 +18,7 @@ from app.services import decision_memo as dm
 from app.services import decision_review as v7
 from app.services import deepseek, order_window, vault
 from app.services import public_context as pc
+from app.services import review_audit as audit
 from app.services import review_dispatch as rd
 from app.services import review_reasoning as rr
 from app.services import review_timeline as rt
@@ -51,7 +52,7 @@ class BriefView(BaseModel):
     history: list[ArchivedAnswer] = Field(default_factory=list)
     old_version: bool = False
     changed: bool = False
-    checker: str = "decision-checks-7"
+    checker: str = "decision-checks-8"
     scene: dm.Scene
     pack: pc.Evidence | None
     memo: dm.Memo | None
@@ -71,7 +72,7 @@ class BriefView(BaseModel):
     reply_at: datetime | None = None
     reply_input: int | None = None
     reply_output: int | None = None
-    partial: dict[str, dm.Assessment] = Field(default_factory=dict)
+    partial: dict[str, dm.Assessment | audit.ReadableSections] = Field(default_factory=dict)
 
 
 class Approval(Input):
@@ -140,6 +141,7 @@ def view(
     ):
         pack.flags.append("benchmark")
     preview, blocked = v7.prepare(scene, pack)
+    structured = saved.get("version") in v7.STRUCTURED
     is_new = saved.get("version") == v7.VERSION
     dispatch = rd.plan(
         "decision", v7.VERSION, v7.PROMPT, preview, bool(req.app.state.deepseek_key), blocked
@@ -151,7 +153,7 @@ def view(
     # re-label an old answer as produced with the newly available timeline.
     if (
         not memo
-        and not is_new
+        and not structured
         and isinstance(original, dict)
         and saved.get("saved")
         and saved.get("at")
@@ -167,18 +169,18 @@ def view(
             memo.model = saved.get("provider_model") or "DeepSeek"
             issue = None
             recovered = True
-    partial = {}
+    partial: dict[str, dm.Assessment | audit.ReadableSections] = {}
     reply_at = None
     reply_input = saved.get("input_tokens")
     reply_output = saved.get("output_tokens")
     if (
         not memo
-        and not is_new
+        and not structured
         and issue in {"sections", "language", "plan", "history", "vague", "uncited"}
         and saved.get("saved")
         and isinstance(original, dict)
     ):
-        partial = dm.readable_parts(saved["saved"], original)
+        partial.update(dm.readable_parts(saved["saved"], original))
         if partial:
             recovered = True
             usage, _ = dm.read_body(saved["saved"])
@@ -193,13 +195,27 @@ def view(
                 partial["en"].model_dump() if "en" in partial else {},
                 original,
             )
-    if is_new and not memo and saved.get("saved"):
-        partial = v7.readable(saved["saved"])
+    if structured and not memo and saved.get("saved"):
+        partial.update(v7.readable(saved["saved"]))
         recovered = bool(partial)
+        if partial:
+            # Even a format error must not suppress readable text or skip evidence checks.
+            issue = issue or "sections"
+            try:
+                _, body = dm.read_body(saved["saved"])
+                source = original if isinstance(original, dict) else {}
+                if is_new and "behavior_id" in body:
+                    try:
+                        body = v7.bind_response(body, source)
+                    except (ValueError, TypeError, KeyError):
+                        pass
+                findings = audit.audit(partial, source, body)
+            except (TypeError, KeyError, ValueError, IndexError, AttributeError, dm.ReplyProblem):
+                findings = [rr.Finding(field="verdict", code="missing_judgment")]
         reply_at = datetime.fromisoformat(saved["at"])
         reply_input = saved.get("input_tokens")
         reply_output = saved.get("output_tokens")
-    if memo and is_new:
+    if memo and structured:
         if isinstance(original, dict) and original.get("decision_frame"):
             try:
                 findings = v7.findings(memo, original)
@@ -208,7 +224,8 @@ def view(
         if findings:
             issue = "quality"
         elif (
-            not original
+            not is_new
+            or not original
             or blocked
             or original != preview
             or memo.model != deepseek.MODEL
@@ -237,7 +254,7 @@ def view(
         and saved.get("prompt") == digest(v7.PROMPT)
     )
     same_legacy = bool(
-        not is_new
+        not structured
         and pack
         and scene.window
         and scene.window.complete
@@ -483,7 +500,7 @@ def analyze_brief(
             # A local check has a separate receipt. Never overwrite the original answer.
             original = previous["snapshot"]
             try:
-                parser = v7.parse if previous.get("version") == v7.VERSION else dm.parse_saved
+                parser = v7.parse if previous.get("version") in v7.STRUCTURED else dm.parse_saved
                 parsed = parser(previous["saved"], original, datetime.fromisoformat(previous["at"]))
                 item.memo = parsed
                 item.recovered = True

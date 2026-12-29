@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.domain.csv_import import NY
 from app.models import Ledger
 from app.models.positions import Decision, Revision
+from app.services import behavior_paths as paths
 from app.services import review_episodes as ep
 
 Topic = Literal[
@@ -42,6 +43,7 @@ class Trigger(BaseModel):
 
 class Example(BaseModel):
     # Used only for an ordinal entry-size comparison. Never serialized.
+    _events: tuple[paths.Event, ...] = PrivateAttr(default=())
     _opening: Decimal | None = PrivateAttr(default=None)
     _baseline: ep.Baseline | None = PrivateAttr(default=None)
     _grouped: ep.Baseline | None = PrivateAttr(default=None)
@@ -223,6 +225,7 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
                 tags=tags,
             )
         )
+        result[-1]._events = paths.events(chain, r.cycle_id in reopened, closed=True)
         result[-1]._opening = first.avg_price * first.filled_quantity
         result[-1]._baseline = ep.baseline(ep.legs(chain, False))
         result[-1]._grouped = ep.baseline(ep.legs(chain, True))

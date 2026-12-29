@@ -231,3 +231,118 @@
     gap: 6px;
   }
 }
+
+.yv-review .bp {
+  margin: 6px 0 20px;
+  padding: 16px 19px;
+  border-radius: 12px;
+  background: var(--wash);
+  border: 1px solid var(--hairline);
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.yv-review .bp .bp-meta,
+.yv-review .bp small {
+  display: block;
+  color: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bp-meta span {
+  margin-inline-start: 10px;
+  font-weight: 600;
+}
+.bp-title {
+  font-size: clamp(17px, 2.1cqi, 20px);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  font-weight: 660;
+  margin: 5px 0;
+}
+.yv-review .bp p {
+  margin: 5px 0 9px;
+  max-width: 84ch;
+  color: inherit;
+  line-height: 1.7;
+}
+.yv-review .bp-prior b {
+  color: var(--blue);
+  margin-inline-end: 6px;
+  font-size: 14px;
+}
+.yv-review .bp summary,
+.yv-review .bp-evidence a {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bp-evidence a {
+  display: inline-block;
+  margin: 2px 16px 4px 0;
+}
+.bp-evidence {
+  border-top: 1px solid var(--hairline);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.yv-review .yv-story .bp-field {
+  display: block;
+  font-size: 13px;
+  color: var(--quiet);
+  font-weight: 620;
+  margin: 0 0 3px;
+}
+.yv-review .yv-story.rv-checked .yv-part-0 blockquote {
+  font-size: 17px;
+  font-weight: 520;
+}
+.yv-review .yv-story.rv-checked .yv-part-3 {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  margin-inline: 0;
+}
+.yv-review .yv-story.rv-checked .yv-part-3 blockquote {
+  font-weight: 430;
+}
+.yv-review .yv-story .rv-correction + .rv-correction {
+  margin-top: 4px;
+}
+@container (max-width:550px) {
+  .yv-review .bp {
+    padding: 13px;
+    font-size: 14px;
+  }
+  .bp-meta span {
+    display: block;
+    margin: 0;
+  }
+}
+
+.yv-review .bp-directions {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  margin: 10px 0 12px;
+  padding: 11px 15px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.yv-review .bp-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 28px;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+  margin-bottom: 6px;
+}
+.bp-outcomes [aria-current="true"] {
+  color: var(--blue);
+}
+.bp-outcomes strong {
+  color: inherit;
+  margin-inline-start: 5px;
+  white-space: nowrap;
+}

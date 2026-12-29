@@ -1,4 +1,5 @@
 import "./decision7.css";
+import { BehaviorPath } from "./BehaviorPath";
 import { DecisionPath } from "./DecisionPath";
 import { AccountHabits } from "./AccountHabits";
 import {
@@ -664,6 +665,15 @@ function ReviewOrder({
           </button>
         </div>
       )}
+      {win?.account?.path && (
+        <BehaviorPath
+          key={win.account.path.key}
+          path={win.account.path}
+          pid={p.id}
+          closed={win.account.closed}
+          old={!!(v.old_version || v.changed)}
+        />
+      )}
       {!text &&
         (!checked ||
           (!memo && problem !== "uncited") ||
@@ -672,11 +682,16 @@ function ReviewOrder({
             <h2>{header}</h2>
             {problem ? (
               <p>
-                {replyProblems[problem] ??
-                  t(
-                    "原答暂未通过检查。",
-                    "The original answer requires review.",
-                  )}
+                {checked && problem === "sections"
+                  ? t(
+                      "原答的操作选项或样本格式没有通过校验。以下为保存的模型原文，疑点标在相应段落旁。",
+                      "The action or sample fields failed validation. Saved text follows with checks alongside each section.",
+                    )
+                  : (replyProblems[problem] ??
+                    t(
+                      "原答暂未通过检查。",
+                      "The original answer requires review.",
+                    ))}
               </p>
             ) : (
               !pack &&

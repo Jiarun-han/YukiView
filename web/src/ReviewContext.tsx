@@ -61,6 +61,102 @@ function label(step: Step, seq: Step[]) {
 function remark(x: Finding, w: View["scene"]["window"]) {
   const ref = refs[x.observed ?? ""] ?? t("参考价", "reference");
   switch (x.code) {
+    case "stock_not_sector":
+      return t(
+        (x.observed ?? "") +
+          " 是个股前一交易日的涨跌幅。当时没有可用的板块涨跌幅。",
+        (x.observed ?? "") +
+          " was the stock’s previous session change. No aligned sector return was available.",
+      );
+    case "invented_size":
+      return t(
+        "没有证据支持把 " +
+          x.observed +
+          " 作为目标比例。成交记录只能核对实际仓位。",
+        "The evidence cannot establish a " +
+          x.observed +
+          " target. The order only verifies actual size.",
+      );
+    case "rival_only":
+      return t(
+        "只说了另一种处理的代价，没有说明具体如何执行建议。",
+        "The cost of the rival action is given without explaining how to execute the proposed choice.",
+      );
+    case "wrong_return_base":
+      return t(
+        "相对首次买价是 " +
+          x.observed +
+          "，相对卖前均价是 " +
+          x.verified +
+          "。两者都不能直接当成整轮净回报。",
+        "Versus first entry " +
+          x.observed +
+          ", versus pre-sale cost " +
+          x.verified +
+          ". Neither is the net return for the whole round.",
+      );
+    case "against_history":
+      return t(
+        "在 " +
+          x.observed +
+          " 对历史样本中，分批卖出减一次退出的整轮回报中位差为 " +
+          x.verified +
+          " 个百分点。原答没有解释本次为何值得例外。",
+        "Across " +
+          x.observed +
+          " matched pairs the median whole-round gap for staged versus single exits was " +
+          x.verified +
+          " pp. The reply never explains the exception.",
+      );
+    case "path_counts":
+      return t(
+        "原答引用的次数与这一步、反向价格情境或此前追加的样本不匹配。",
+        "A quoted count does not match this step, the opposite price state or the earlier add.",
+      );
+    case "opposite_missing":
+      return t(
+        "原答遗漏或错引了价格方向相反时的对照。真实比例为 " + x.verified + "。",
+        "The opposite price comparison was missing or incorrect. Verified ratio " +
+          x.verified +
+          ".",
+      );
+    case "path_missing":
+      return t(
+        "原答没有准确引用同情境下的次数。已核实为 " + x.verified + "。",
+        "Comparable actions were missing or miscounted. Verified count " +
+          x.verified +
+          ".",
+      );
+    case "intent_test":
+      return t(
+        "没有比较其他可能的动机，或没有说明什么事前证据可以区分它们。",
+        "A rival motive or the prior evidence that could distinguish it is missing.",
+      );
+    case "weak_sample":
+      return t(
+        "相似案例太少，不能认定是稳定习惯。",
+        "There are too few similar examples to establish a pattern.",
+      );
+    case "prior_omitted":
+      return t(
+        "没有区分前一次扩大仓位与本次卖出的原因。",
+        "The earlier increase in exposure and this sale need separate explanations.",
+      );
+    case "rating_only":
+      return t(
+        "这里只给了评级，没有指出具体做对了什么。",
+        "A rating alone does not explain what worked.",
+      );
+    case "no_next_action":
+      return t(
+        "只说了重新评估，缺少信号出现后应该采取的动作。",
+        "The reply suggests reassessment without saying what to do when the signal appears.",
+      );
+    case "empty_field":
+      return t(
+        "本段没有可核对的原文。",
+        "No verifiable text was returned here.",
+      );
     case "source_scope":
       return t(
         "引用的资料在这一步无法核实，或只有大盘和标题。",
@@ -868,6 +964,14 @@ export function CheckedReply({
   const disputed = !!v.issue || !!memo?.cautions?.length || !local || !memo;
   const lang = local ? language : other;
   const notes = v.findings ?? [];
+  const labels: Partial<Record<Field, string>> = {
+    strength: t("做得好", "What worked"),
+    mistake: t("可改进", "What to change"),
+    habit: t("个人习惯", "Your patterns"),
+    counter: t("反方依据", "Counterevidence"),
+    reconsider: t("改变判断的条件", "When to reconsider"),
+    lesson: t("下次下单前", "Before the next order"),
+  };
   const earlier = (
     memo?.judgment?.earlier_review as { step: number } | undefined
   )?.step;
@@ -883,7 +987,7 @@ export function CheckedReply({
           ? asDate(memo?.created ?? v.reply_at, true) + " ET"
           : t("已存原文", "Saved reply")}
         {v.old_version && <span>{t("旧版原答", "Earlier version")}</span>}
-        {v.changed && (
+        {v.changed && !v.old_version && (
           <span>
             {t(
               "资料有变，原答沿用旧依据",
@@ -902,7 +1006,9 @@ export function CheckedReply({
             )}
           </span>
         )}
-        {disputed && <span>{t("原答待核实", "Needs verification")}</span>}
+        {disputed && (memo || v.issue !== "sections") && (
+          <span>{t("原答待核实", "Needs verification")}</span>
+        )}
       </div>
       <div className="rv-sections">
         {groups.map(([label, keys], index) => (
@@ -914,6 +1020,9 @@ export function CheckedReply({
             <div>
               {keys.map((field) => (
                 <div key={field} data-field={field} className="rv-section">
+                  {labels[field] && (
+                    <span className="bp-field">{labels[field]}</span>
+                  )}
                   {field === "mistake" && earlier && (
                     <strong>
                       {t("回看第 ", "Earlier step ")}
@@ -932,7 +1041,20 @@ export function CheckedReply({
                     </small>
                   )}
                   {notes
-                    .filter((n) => n.field === field)
+                    .filter(
+                      (n) =>
+                        n.field === field &&
+                        n.code !== "empty_field" &&
+                        (!n.language ||
+                          n.language === "both" ||
+                          n.language === lang ||
+                          !notes.some(
+                            (q) =>
+                              q.code === n.code &&
+                              q.field === field &&
+                              q.language === lang,
+                          )),
+                    )
                     .map((n, i) => (
                       <div
                         key={i}
@@ -965,7 +1087,7 @@ export function CheckedReply({
                       : t("查看逐步证据", "Inspect evidence")}{" "}
                     ↓
                   </button>
-                  {!v.changed && v.scene.window?.account && (
+                  {v.scene.window?.account && (
                     <button
                       className="textlink"
                       onClick={() => jump("history")}

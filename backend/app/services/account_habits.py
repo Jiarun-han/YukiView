@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.domain.csv_import import NY, digest
 from app.models import Ledger
 from app.models.positions import Revision
+from app.services import behavior_paths as paths
 from app.services import review_episodes as ep
 from app.services import review_history as rh
 from app.services import review_reasoning as rr
@@ -70,7 +71,8 @@ class AddPath(BaseModel):
 
 
 class AccountHabits(BaseModel):
-    rule: str = "pre-entry-2"
+    rule: str = "pre-entry-3"
+    path: paths.PathEvidence | None = None
     profile_id: str = ""
     primary: HabitSignal | None = None
     gap: str | None = None
@@ -228,7 +230,7 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
     interpretation = ep.interpret(chain, reopened)
     version = digest(
         [
-            "pre-entry-2",
+            "pre-entry-3",
             chain[0].portfolio_id,
             chain[0].ledger_id,
             cut,
@@ -237,6 +239,7 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
     )
     account = AccountHabits(
         profile_id=version,
+        path=paths.trace(rows, chain, reopened, version),
         interpretation=interpretation,
         sensitivity=rh.sensitivity(rows) if interpretation.raw_adds else None,
         lower_path=AddPath(
@@ -387,6 +390,8 @@ def selected(account: AccountHabits | None, step: int) -> dict[str, Any]:
     if not account:
         return {"missing": "no_history"}
     out: dict[str, Any] = {"pre_entry_rounds": account.closed}
+    if account.path and account.path.step == step:
+        out["path"] = paths.share(account.path)
     if step == 1 and account.smaller_openings is not None:
         out["smaller_first_outlays"] = account.smaller_openings
     if account.interpretation and account.interpretation.bundles:
