@@ -164,7 +164,10 @@ def test_coach_charge_scope_and_reuse(api, monkeypatch, reply):
     assert a["report"] is None and a["eligible"]
     assert post(sig, False).status_code == 422
     assert post("stale").status_code == 409 and calls == []
-    b = post(sig).json()["data"]
+    assert post(sig).status_code == 409 and calls == []
+    b = post(sig, intent="generate", confirmation_id=a["dispatch"]["confirmation_id"]).json()[
+        "data"
+    ]
     assert len(calls) == 1
     q = json.loads(calls[0])
     assert q["thinking"] == {"type": "disabled"} and not q["stream"]
@@ -181,7 +184,12 @@ def test_coach_charge_scope_and_reuse(api, monkeypatch, reply):
             "uncertain" if reply == "timeout" else "invalid"
         )
     if reply == "empty":
-        auth = {"retry_paid": True, "previous_attempt": b["attempt"]}
+        after = api.c.get(uri).json()["data"]
+        auth = {
+            "intent": "regenerate",
+            "confirmation_id": after["dispatch"]["confirmation_id"],
+            "previous_attempt": b["attempt"],
+        }
         assert post(sig, **auth).status_code == 200
         assert post(sig, **auth).status_code == 409 and len(calls) == 2
         return

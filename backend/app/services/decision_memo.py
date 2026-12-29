@@ -66,6 +66,7 @@ class Memo(BaseModel):
     created: AwareDatetime
     model: str
     version: str
+    judgment: dict[str, Any] | None = None
     action: str | None = None
     focus_step: int | None = None
     condition: rr.TestCondition | None = None
@@ -90,6 +91,8 @@ def checked(memo: Memo, pack: Evidence) -> Memo:
 
 
 class Scene(BaseModel):
+    local_scope: str = ""
+    ledger_version: int = 0
     trace: rt.Trace | None = None
     symbol: str
     cut: AwareDatetime
@@ -104,13 +107,15 @@ class Scene(BaseModel):
 
 
 def scene(db: Session, ledger: Ledger, d: Decision, r: Revision, now: datetime) -> Scene:
+    if r.first_at is None or r.last_at is None or r.last_at > now or r.first_at > r.last_at:
+        raise Problem(409, "invalid_time")
+    if r.before_quantity is None:
+        raise Problem(409, "unknown_opening")
     if (
         r.first_at is None
         or r.last_at is None
         or r.last_at > now
         or r.first_at > r.last_at
-        or r.sequence_uncertain
-        or r.interleaved
         or r.before_quantity is None
         or r.after_quantity is None
         or r.before_quantity < 0
@@ -449,7 +454,7 @@ def completion(key: str, prompt: str, payload: dict[str, Any]) -> bytes:
         "model": deepseek.MODEL,
         "thinking": {"type": "disabled"},
         "stream": False,
-        "max_tokens": 2600 if prompt == PROMPT else 2300,
+        "max_tokens": 1800 if "decision_frame" in payload or prompt == PROMPT else 1000,
         "temperature": 0.2,
         "response_format": {"type": "json_object"},
         "messages": [
@@ -482,14 +487,24 @@ def parse_response(key: str, raw: bytes, payload: dict[str, Any], now: datetime)
     return parse_saved(unpack(key, raw), payload, now)
 
 
+def usage(raw: bytes) -> dict[str, int]:
+    try:
+        box = json.loads(raw).get("usage") or {}
+        return {
+            k: x
+            for k, f in (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens"))
+            if type(x := box.get(f)) is int and x >= 0
+        }
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
 def unpack(key: str, raw: bytes) -> str:
     try:
         result = json.loads(raw)
         pick = result["choices"][0]
         msg = pick["message"]
-        if pick.get("finish_reason") == "length":
-            raise ReplyProblem("truncated")
-        if msg.get("reasoning_content") or pick.get("finish_reason") != "stop":
+        if msg.get("reasoning_content"):
             raise ReplyProblem("interrupted")
         text = msg.get("content")
         if not isinstance(text, str) or not text.strip():
@@ -507,6 +522,10 @@ def unpack(key: str, raw: bytes) -> str:
         )
     except (ValueError, TypeError, KeyError, IndexError, AttributeError):
         raise ReplyProblem("malformed") from None
+    if pick.get("finish_reason") != "stop":
+        raise ReplyProblem(
+            "truncated" if pick.get("finish_reason") == "length" else "interrupted", saved
+        )
     return saved
 
 

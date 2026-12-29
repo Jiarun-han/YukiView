@@ -36,6 +36,11 @@ class SessionBar(BaseModel):
 
 
 class Source(BaseModel):
+    precision: Literal["instant", "date"] = "instant"
+    period: str | None = None
+    basis: str | None = None
+    verified: bool = True
+    comparable: bool = True
     sessions: list[SessionBar] = Field(default_factory=list)
     for_day: date | None = None
     kind: Kind
@@ -216,6 +221,8 @@ def market(symbol: str, cut: datetime, fill: D | None, *, days: int = 49) -> lis
             for_day=day,
             opening_at=open_at if gap else None,
             opening_gap=gap,
+            comparable=not split,
+            basis="close_to_close",
             provider="Yahoo Finance",
             published=datetime(last.year, last.month, last.day, 16, tzinfo=NY),
             title=f"{symbol} · {prev:.2f} → {close:.2f} USD",
@@ -354,6 +361,7 @@ def parse_releases(records: list[dict[str, Any]], host: str, cut: datetime) -> l
                 kind=kind,
                 provider=host,
                 published=when,
+                precision="date" if when.time() == datetime.min.time() else "instant",
                 title=title,
                 extract=description,
                 url=release_url(a, host),
@@ -440,6 +448,8 @@ def filing(symbol: str, cut: datetime) -> list[Source]:
             Source(
                 kind="earnings",
                 provider="SEC EDGAR",
+                period=str(period),
+                basis="filing USD",
                 published=when,
                 title=f"{symbol} · {form} · {period}",
                 extract=". ".join(parts),
@@ -459,6 +469,8 @@ def historical_eps(symbol: str, cut: datetime) -> list[Source]:
         Source(
             kind="earnings",
             provider="AlphaQuery · historical EPS",
+            precision="date",
+            basis="secondary EPS",
             published=when,
             title=f"{symbol} · Historical EPS · {when.date()}",
             extract=f"Secondary source, EPS only. Reported diluted EPS before non-recurring items {eps}. Historical series can be split-adjusted. No revenue, margins or outlook supplied.",

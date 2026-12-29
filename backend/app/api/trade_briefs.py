@@ -2,7 +2,7 @@
 
 import json
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import Request
@@ -11,12 +11,14 @@ from sqlalchemy import func, select
 
 from app.domain.csv_import import NY, digest
 from app.errors import Problem
-from app.models import Portfolio
+from app.models import Portfolio, Receipt
 from app.models.positions import TradeBrief
 from app.schemas import Input, Response
 from app.services import decision_memo as dm
+from app.services import decision_review as v7
 from app.services import deepseek, order_window, vault
 from app.services import public_context as pc
+from app.services import review_dispatch as rd
 from app.services import review_reasoning as rr
 from app.services import review_timeline as rt
 from app.services.history import scope
@@ -31,7 +33,25 @@ from .routes import router as router
 ROOT = "/{portfolio_id}/decisions/{decision_id}/brief"
 
 
+class ArchivedAnswer(BaseModel):
+    version: str
+    attempt: str | None = None
+    at: str | None = None
+    raw: str | None = None
+    preview_json: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
 class BriefView(BaseModel):
+    dispatch: rd.Dispatch
+    chart_days: int = 49
+    report_version: str | None = None
+    raw: str | None = None
+    history: list[ArchivedAnswer] = Field(default_factory=list)
+    old_version: bool = False
+    changed: bool = False
+    checker: str = "decision-checks-7"
     scene: dm.Scene
     pack: pc.Evidence | None
     memo: dm.Memo | None
@@ -44,6 +64,7 @@ class BriefView(BaseModel):
     used_account_history: bool = False
     used_decision_path: bool = False
     previous_preview_json: str | None = None
+    recorded_at: datetime | None = None
     attempts: int = 0
     findings: list[rr.Finding] = Field(default_factory=list)
     recovered: bool = False
@@ -57,6 +78,9 @@ class Approval(Input):
     signature: str
     consent: Literal[True]
     retry_paid: bool = False
+    intent: rd.Intent | None = None
+    previous_attempt: str | None = None
+    confirmation_id: str | None = None
 
 
 def find(
@@ -66,6 +90,8 @@ def find(
     d, r = order(db, ledger, did)
     scene = dm.scene(db, ledger, d, r, req.app.state.clock())
     scene.window = order_window.inspect(db, ledger, d, r)
+    scene.local_scope = digest([ledger.owner_id, ledger.id, pid, did, r.id, r.signature])
+    scene.ledger_version = p.data_version
     if lock:
         if p.archived_at:
             raise Problem(409, "archived")
@@ -77,7 +103,23 @@ def find(
     return p, scene, stored
 
 
-def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
+def archived_answer(data: dict[str, Any]) -> ArchivedAnswer:
+    return ArchivedAnswer(
+        version=str(data.get("version") or "legacy"),
+        attempt=str(data.get("attempt_id") or "") or None,
+        at=str(data.get("at") or data.get("created") or "") or None,
+        raw=v7.original(data),
+        preview_json=json.dumps(data["snapshot"], ensure_ascii=False, indent=2)
+        if data.get("snapshot")
+        else None,
+        input_tokens=data.get("input_tokens") if type(data.get("input_tokens")) is int else None,
+        output_tokens=data.get("output_tokens") if type(data.get("output_tokens")) is int else None,
+    )
+
+
+def view(
+    req: Request, scene: dm.Scene, row: TradeBrief | None, marker: Receipt | None = None
+) -> BriefView:
     context = row.context if row else {}
     pack = pc.Evidence.model_validate(context) if context.get("sources") else None
     if scene.window:
@@ -85,7 +127,11 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         scene.trace = rt.build(scene.window, pack, settings)
     saved = row.reports if row else {}
     issue = saved.get("issue")
-    memo = dm.Memo.model_validate(saved) if saved.get("created") else None
+    try:
+        memo = dm.Memo.model_validate(saved) if saved.get("created") else None
+    except (ValueError, TypeError):
+        memo = None
+        issue = "sections"
     if (
         pack
         and scene.symbol != "SPY"
@@ -93,7 +139,11 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         and not any(s.kind == "benchmark" for s in pack.sources)
     ):
         pack.flags.append("benchmark")
-    preview = dm.preview(scene, pack) if pack else None
+    preview, blocked = v7.prepare(scene, pack)
+    is_new = saved.get("version") == v7.VERSION
+    dispatch = rd.plan(
+        "decision", v7.VERSION, v7.PROMPT, preview, bool(req.app.state.deepseek_key), blocked
+    )
     original = saved.get("snapshot")
     recovered = False
     findings: list[rr.Finding] = []
@@ -101,6 +151,7 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
     # re-label an old answer as produced with the newly available timeline.
     if (
         not memo
+        and not is_new
         and isinstance(original, dict)
         and saved.get("saved")
         and saved.get("at")
@@ -118,10 +169,11 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
             recovered = True
     partial = {}
     reply_at = None
-    reply_input = None
-    reply_output = None
+    reply_input = saved.get("input_tokens")
+    reply_output = saved.get("output_tokens")
     if (
         not memo
+        and not is_new
         and issue in {"sections", "language", "plan", "history", "vague", "uncited"}
         and saved.get("saved")
         and isinstance(original, dict)
@@ -141,7 +193,30 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
                 partial["en"].model_dump() if "en" in partial else {},
                 original,
             )
-    if memo and scene.window:
+    if is_new and not memo and saved.get("saved"):
+        partial = v7.readable(saved["saved"])
+        recovered = bool(partial)
+        reply_at = datetime.fromisoformat(saved["at"])
+        reply_input = saved.get("input_tokens")
+        reply_output = saved.get("output_tokens")
+    if memo and is_new:
+        if isinstance(original, dict) and original.get("decision_frame"):
+            try:
+                findings = v7.findings(memo, original)
+            except (TypeError, KeyError, ValueError, IndexError):
+                findings = [rr.Finding(field="verdict", code="missing_judgment")]
+        if findings:
+            issue = "quality"
+        elif (
+            not original
+            or blocked
+            or original != preview
+            or memo.model != deepseek.MODEL
+            or saved.get("prompt") != digest(v7.PROMPT)
+            or saved.get("revision") != scene.ledger_version
+        ):
+            issue = "outdated"
+    elif memo and scene.window:
         if isinstance(original, dict) and "personal_history" in original:
             findings = rr.assess(
                 memo.zh.model_dump(),
@@ -150,31 +225,80 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
                 memo.condition,
                 memo.focus_step,
             )
-        memo.cautions = order_window.cautions(
-            scene.window, memo.zh.model_dump(), memo.en.model_dump()
-        )
-        if memo.cautions:
-            issue = "conflict"
-        elif findings:
-            issue = "quality"
-        elif (
-            memo.version != dm.REPORT_VERSION
-            or memo.model != deepseek.MODEL
-            or saved.get("prompt") != digest(dm.PROMPT)
-            or original != preview
-            or not all(a.habit and a.counter for a in (memo.zh, memo.en))
-        ):
-            issue = "outdated"
+        # Old answers are assessed against the old snapshot, never against a newer position.
+        issue = "quality" if findings else "outdated"
+    attempt = saved.get("attempt_id") or (
+        digest([scene.identity, saved.get("at"), original]) if saved else None
+    )
+    matched = bool(
+        is_new
+        and original == preview
+        and saved.get("revision") == scene.ledger_version
+        and saved.get("prompt") == digest(v7.PROMPT)
+    )
+    same_legacy = bool(
+        not is_new
+        and pack
+        and scene.window
+        and scene.window.complete
+        and all(x.published < scene.cut for x in pack.sources)
+        and original == dm.preview(scene, pack)
+    )
+    recheck = bool(
+        issue and saved.get("saved") and (matched or same_legacy) and not memo and not partial
+    )
+    signature = digest(
+        [
+            scene.local_scope,
+            scene.ledger_version,
+            scene.identity,
+            context,
+            v7.VERSION,
+            deepseek.MODEL,
+            digest(v7.PROMPT),
+            rd.COUNTER,
+            preview,
+            attempt,
+            issue,
+            blocked,
+        ]
+    )
+    clock = getattr(req.app.state, "clock", None)
+    rd.present(
+        dispatch,
+        signature,
+        clock() if clock else scene.cut,
+        attempt,
+        issue,
+        marker,
+        complete=bool(memo and not issue),
+        recheck=recheck,
+    )
+    if marker and marker.response["attempt"] != attempt:
+        issue = "uncertain"
     return BriefView(
+        dispatch=dispatch,
+        chart_days=pc.chart_days(
+            scene.window.sequence[0].at if scene.window and scene.window.sequence else scene.cut,
+            scene.cut,
+        ),
+        raw=v7.original(saved),
+        recorded_at=context.get("review_recorded_at"),
+        report_version=saved.get("version") or (memo.version if memo else None),
+        old_version=bool(saved and not is_new),
+        changed=bool(saved and not (same_legacy or matched)),
+        history=[
+            archived_answer(entry["report"])
+            for entry in reversed(saved.get("archive", []))
+            if entry.get("report")
+        ],
         scene=scene,
         findings=findings,
         recovered=recovered,
         used_decision_path=isinstance(original, dict)
         and "decision_path" in original
         and original == preview,
-        used_account_history=bool(
-            isinstance(original, dict) and original.get("personal_history", {}).get("account")
-        ),
+        used_account_history=bool(isinstance(original, dict) and original.get("personal_history")),
         reply_at=reply_at,
         reply_input=reply_input,
         reply_output=reply_output,
@@ -184,27 +308,19 @@ def view(req: Request, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
         configured=bool(req.app.state.deepseek_key),
         persistent=vault.location(req.app.state.settings) is not None,
         issue=issue,
-        can_recheck=bool(
-            issue and saved.get("saved") and original == preview and not memo and not partial
-        ),
-        signature=digest(
-            [
-                scene.identity,
-                row.context if row else None,
-                dm.REPORT_VERSION,
-                deepseek.MODEL,
-                digest(dm.PROMPT),
-                preview,
-                saved.get("attempt_id"),
-                issue,
-            ]
-        ),
-        preview_json=json.dumps(preview, ensure_ascii=False, indent=2) if pack else None,
+        can_recheck="read_saved" in dispatch.actions,
+        signature=signature,
+        preview_json=rd.wire(preview) if preview else None,
         previous_preview_json=json.dumps(original, ensure_ascii=False, indent=2)
-        if issue and original
+        if (issue or not matched) and original
         else None,
         attempts=len(saved.get("archive", [])) + int(bool(saved)),
     )
+
+
+def current(req: Request, db: Db, scene: dm.Scene, row: TradeBrief | None) -> BriefView:
+    marker = rd.latest(db, req.app.state.settings.owner_id, scene.local_scope)
+    return view(req, scene, row, marker)
 
 
 def archived_reports(
@@ -227,7 +343,7 @@ def current_brief(
     req: Request, db: Db, portfolio_id: UUID, decision_id: UUID
 ) -> Response[BriefView]:
     p, s, record = find(req, db, portfolio_id, decision_id)
-    return respond(req, view(req, s, record), p)
+    return respond(req, current(req, db, s, record), p)
 
 
 class SettingsInput(Input):
@@ -243,7 +359,7 @@ def save_settings(
 
     def act(now: datetime) -> Response[BriefView]:
         p, scene, row = find(req, db, portfolio_id, decision_id, True)
-        old = view(req, scene, row)
+        old = current(req, db, scene, row)
         if old.signature != body.signature:
             raise Problem(409, "brief_changed")
         if not scene.trace or not scene.window or not rt.validate(body.settings, scene.window):
@@ -265,9 +381,13 @@ def save_settings(
         if context.get("sector_symbol") != body.settings.sector:
             context.pop("sector", None)
             context.pop("sector_symbol", None)
-        row.context = {**context, "review_settings": body.settings.model_dump(mode="json")}
+        row.context = {
+            **context,
+            "review_settings": body.settings.model_dump(mode="json"),
+            "review_recorded_at": now.isoformat(),
+        }
         db.flush()
-        return respond(req, view(req, scene, row), p)
+        return respond(req, current(req, db, scene, row), p)
 
     return write(req, db, key, body, 200, BriefView, act, portfolio_id)
 
@@ -280,13 +400,14 @@ def sources(
 
     def act(now: datetime) -> Response[BriefView]:
         p, s, row = find(req, db, portfolio_id, decision_id, True)
-        old = view(req, s, row)
+        old = current(req, db, s, row)
         if old.signature != body.signature:
             raise Problem(409, "brief_changed")
         trace = s.trace
         if (
             row
             and not (trace and trace.needs_bars)
+            and old.dispatch.blocked != "stock_or_earnings"
             and ((row.reports and not old.issue) or (old.pack and not old.pack.flags))
         ):
             return respond(req, old, p)
@@ -325,9 +446,12 @@ def sources(
         context = pack.model_dump(mode="json")
         if trace and trace.settings != rt.ReviewSettings():
             context["review_settings"] = trace.settings.model_dump(mode="json")
+            context["review_recorded_at"] = (
+                row.context.get("review_recorded_at") if row.context else None
+            )
         row.context = context
         db.flush()
-        return respond(req, view(req, s, row), p)
+        return respond(req, current(req, db, s, row), p)
 
     return write(req, db, key, body, 200, BriefView, act, portfolio_id)
 
@@ -340,53 +464,85 @@ def analyze_brief(
 
     def act(now: datetime) -> Response[BriefView]:
         p, s, row = find(req, db, portfolio_id, decision_id, True)
-        item = view(req, s, row)
+        item = current(req, db, s, row)
         if not row or not item.pack or body.signature != item.signature:
             raise Problem(409, "brief_changed")
-        if item.memo and not item.issue:
-            return respond(req, item, p)
         previous = row.reports
-        recheck = bool(item.issue and not body.retry_paid)
-        if recheck and not item.can_recheck:
+        plan = item.dispatch
+        if body.intent is None:
+            if previous:
+                return respond(req, item, p)
+            raise Problem(409, "brief_changed")
+        if body.intent == "read_saved":
+            if (
+                not item.can_recheck
+                or body.previous_attempt != plan.attempt
+                or body.confirmation_id
+            ):
+                raise Problem(409, "brief_changed")
+            # A local check has a separate receipt. Never overwrite the original answer.
+            original = previous["snapshot"]
+            try:
+                parser = v7.parse if previous.get("version") == v7.VERSION else dm.parse_saved
+                parsed = parser(previous["saved"], original, datetime.fromisoformat(previous["at"]))
+                item.memo = parsed
+                item.recovered = True
+                item.issue = "outdated" if parsed.version != v7.VERSION else "quality"
+                if parsed.version == v7.VERSION:
+                    item.findings = v7.findings(parsed, original)
+                    item.issue = "quality" if item.findings else None
+            except dm.ReplyProblem as exc:
+                item.issue = exc.reason
             return respond(req, item, p)
-        if not any(x.kind in ("market", "earnings") for x in item.pack.sources):
+        if body.intent == "generate" and previous:
+            return respond(req, item, p)
+        if not item.preview_json or plan.blocked or not req.app.state.deepseek_key:
             raise Problem(409, "insufficient_evidence")
-        if not s.window or not s.window.complete:
-            raise Problem(409, "insufficient_evidence")
-        snapshot = dm.preview(s, item.pack)
-        meta = {
+        snapshot = json.loads(item.preview_json)
+        attempt = rd.reserve(
+            db,
+            p.owner_id,
+            s.local_scope,
+            now,
+            item.signature,
+            plan,
+            body.intent,
+            body.confirmation_id,
+            body.previous_attempt,
+        )
+        meta: dict[str, object] = {
             "snapshot": snapshot,
-            "provider_model": previous.get("provider_model", deepseek.MODEL)
-            if recheck
-            else deepseek.MODEL,
-            "at": previous["at"] if recheck else now.isoformat(),
-            "attempt_id": previous["attempt_id"] if recheck else str(req.state.rid),
-            "prompt": previous.get("prompt") if recheck else digest(dm.PROMPT),
-            "archive": previous.get("archive", [])
-            if recheck
-            else archived_reports(previous, row.context),
+            "version": v7.VERSION,
+            "provider_model": deepseek.MODEL,
+            "at": now.isoformat(),
+            "attempt_id": attempt,
+            "prompt": digest(v7.PROMPT),
+            "counter": rd.COUNTER,
+            "estimate": plan.input_estimate,
+            "revision": s.ledger_version,
+            "scope": s.local_scope,
+            "archive": archived_reports(previous, row.context),
         }
         try:
-            if recheck:
-                memo = dm.parse_saved(
-                    previous["saved"], snapshot, datetime.fromisoformat(previous["at"])
-                )
-            else:
-                memo = dm.analyze(req.app.state.deepseek_key, snapshot, now)
+            secret = req.app.state.deepseek_key
+            raw = dm.completion(secret, v7.PROMPT, snapshot)
+            meta.update(dm.usage(raw))
+            original_text = dm.unpack(secret, raw)
+            meta["saved"] = original_text
+            memo = v7.parse(original_text, snapshot, now)
         except dm.ReplyProblem as exc:
-            row.reports = {**meta, "issue": exc.reason, "saved": exc.saved}
+            if exc.saved:
+                meta["saved"] = exc.saved
+            row.reports = {**meta, "issue": exc.reason}
         except Problem as exc:
-            if exc.code != "deepseek_unavailable":
-                raise
-            # A network interruption can happen after billing. A fresh request
-            # for the same decision must not be sent on refresh or double click.
-            row.reports = {**meta, "issue": "uncertain"}
+            row.reports = {
+                **meta,
+                "issue": "uncertain" if exc.code == "deepseek_unavailable" else exc.code,
+            }
         else:
             row.reports = {**meta, **memo.model_dump(mode="json")}
-            if recheck and previous.get("saved"):
-                row.reports["saved"] = previous["saved"]
         db.flush()
-        return respond(req, view(req, s, row), p)
+        return respond(req, current(req, db, s, row), p)
 
     return write(req, db, key, body, 200, BriefView, act, portfolio_id)
 
@@ -427,7 +583,9 @@ def recent_memos(req: Request, db: Db, portfolio_id: UUID) -> Response[RecentMem
         if row.fingerprint != s.identity:
             continue
         s.window = order_window.inspect(db, ledger, d, r)
-        report = view(req, s, row)
+        s.local_scope = digest([ledger.owner_id, ledger.id, p.id, d.id, r.id, r.signature])
+        s.ledger_version = p.data_version
+        report = current(req, db, s, row)
         memo = report.memo
         if not memo or report.issue:
             continue

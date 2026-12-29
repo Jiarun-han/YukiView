@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.domain.csv_import import NY
+from app.domain.csv_import import NY, digest
 from app.models import Ledger
 from app.models.positions import Revision
 from app.services import review_episodes as ep
@@ -35,6 +35,12 @@ class HabitCase(BaseModel):
 
 
 class HabitSignal(BaseModel):
+    comparison_id: str = ""
+    paired_id: str = ""
+    grouped_id: str = ""
+    grouped: rh.Comparison | None = None
+    grouped_matched: rh.MatchedCheck | None = None
+    selected_side: Literal["matches", "others"] = "matches"
     matched: rh.MatchedCheck | None = None
     comparison: rh.Comparison
     step: int
@@ -64,6 +70,10 @@ class AddPath(BaseModel):
 
 
 class AccountHabits(BaseModel):
+    rule: str = "pre-entry-2"
+    profile_id: str = ""
+    primary: HabitSignal | None = None
+    gap: str | None = None
     interpretation: ep.OrderGrouping | None = None
     sensitivity: rh.Sensitivity | None = None
     lower_path: AddPath | None = None
@@ -129,7 +139,14 @@ def matched(
                 return HabitCase(symbol=x.symbol, decision=x.decision, at=x.at, change=x.change)
         return None
 
+    grouped = rh.Comparison(
+        topic=topic,
+        matches=rh.group([x for x in rows if rh.classify(x, topic, True) is True]),
+        others=rh.group([x for x in rows if rh.classify(x, topic, True) is False]),
+    )
     signal = HabitSignal(
+        grouped=grouped,
+        grouped_matched=rh.match(rows, topic, True),
         matched=rh.match(rows, topic),
         comparison=comparison,
         step=steps[-1],
@@ -208,10 +225,18 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
         "overnight",
     )
     signals = [matched(rows, symbol, k, events[k], chain) for k in priorities if k in events]
-    # Prefer the most specific recurring pattern. Never rank by worst P&L.
-    signals.sort(key=lambda x: (x.comparison.matches.count < 3, x.comparison.matches.symbols < 2))
     interpretation = ep.interpret(chain, reopened)
-    return AccountHabits(
+    version = digest(
+        [
+            "pre-entry-2",
+            chain[0].portfolio_id,
+            chain[0].ledger_id,
+            cut,
+            [(x.decision, x.at, x.tags, x.change, x.reentry_known) for x in rows],
+        ]
+    )
+    account = AccountHabits(
+        profile_id=version,
         interpretation=interpretation,
         sensitivity=rh.sensitivity(rows) if interpretation.raw_adds else None,
         lower_path=AddPath(
@@ -231,6 +256,62 @@ def profile(idx: rh.Index, chain: list[Revision], symbol: str, reopened: bool) -
         symbols=len({x.symbol for x in rows}),
         signals=signals,
     )
+    leg = chain[-1]
+    assert leg.after_quantity is not None and leg.before_quantity is not None
+    sale = leg.after_quantity < leg.before_quantity
+    candidates = [
+        s for s in signals if (s.comparison.topic == "trim" if sale else len(chain) in s.steps)
+    ]
+    # A single exit is the control, never a fictional partial sale.
+    if sale and not candidates:
+        contrast = matched(rows, symbol, "trim", [len(chain)], chain)
+        contrast.selected_side = "others"
+        contrast.occurrences = 0
+        contrast.steps = []
+        candidates = [contrast]
+    for sig in [*signals, *candidates]:
+        base = [
+            version,
+            DESCRIPTIONS[sig.comparison.topic],
+            sig.comparison.model_dump(),
+            sig.grouped,
+            sig.matched,
+            sig.grouped_matched,
+        ]
+        sig.comparison_id = digest([base, "raw"])[:16]
+        sig.paired_id = digest([base, "pairs"])[:16]
+        sig.grouped_id = digest([base, "grouped"])[:16]
+
+    def rank(x: HabitSignal) -> tuple[int, bool, bool, bool, int, str]:
+        c = x.comparison
+        return (
+            int(c.topic == "add"),
+            attribution(x, account) == "depends_on_grouping",
+            x.consistency not in ("lower", "higher"),
+            attribution(x, account) != "consistent_association",
+            -min(c.matches.count, c.others.count),
+            c.topic,
+        )
+
+    comparable = [
+        s
+        for s in candidates
+        if s.comparison.matches.count >= 3
+        and s.comparison.matches.symbols >= 2
+        and s.comparison.others.count
+    ]
+    account.primary = min(comparable, key=rank) if comparable else None
+    account.gap = (
+        None if account.primary else "insufficient_comparison" if candidates else "no_trigger"
+    )
+    # Keep unrelated history in its original order, separate from the primary comparison.
+    signals.sort(
+        key=lambda x: (
+            x not in candidates,
+            rank(x) if x in candidates else (0, False, False, False, 0, ""),
+        )
+    )
+    return account
 
 
 def inspect(
@@ -282,6 +363,14 @@ def attribution(sig: HabitSignal, account: AccountHabits) -> str:
     direction = 1 if sig.consistency == "higher" else -1
     if direction * check.median_gap_pp <= 0:
         return "pairing_changes_direction"
+    if (
+        sig.grouped
+        and sig.grouped != sig.comparison
+        and sig.grouped.matches.typical_pct is not None
+        and sig.grouped.others.typical_pct is not None
+        and direction * (sig.grouped.matches.typical_pct - sig.grouped.others.typical_pct) <= 0
+    ):
+        return "grouping_not_confirmed"
     if topic == "repeat_lower" and account.sensitivity:
         other = account.sensitivity.grouped_matched
         if (
@@ -291,6 +380,49 @@ def attribution(sig: HabitSignal, account: AccountHabits) -> str:
         ):
             return "grouping_not_confirmed"
     return "consistent_association"
+
+
+def selected(account: AccountHabits | None, step: int) -> dict[str, Any]:
+    """Only comparable observations. The fingerprint and local examples never leave the device."""
+    if not account:
+        return {"missing": "no_history"}
+    out: dict[str, Any] = {"pre_entry_rounds": account.closed}
+    if step == 1 and account.smaller_openings is not None:
+        out["smaller_first_outlays"] = account.smaller_openings
+    if account.interpretation and account.interpretation.bundles:
+        out["possible_splits"] = [[b.first, b.last] for b in account.interpretation.bundles]
+    h = account.primary
+    if not h:
+        return {**out, "missing": account.gap}
+    c = h.comparison
+    out.update(
+        id=h.comparison_id,
+        step=step,
+        topic=c.topic,
+        groups=DESCRIPTIONS[c.topic],
+        side=h.selected_side,
+        evidence=attribution(h, account),
+        n=[c.matches.count, c.others.count],
+        stocks=[c.matches.symbols, c.others.symbols],
+        gross_median_pct=[c.matches.typical_pct, c.others.typical_pct],
+    )
+    if h.matched and h.matched.supported:
+        out["counter"] = {
+            "id": h.paired_id,
+            "method": "paired",
+            "pairs": h.matched.pairs,
+            "stocks": h.matched.symbols,
+            "gap_pp": h.matched.median_gap_pp,
+        }
+    if h.grouped and (h.grouped != c or attribution(h, account) == "depends_on_grouping"):
+        a, b = h.grouped.matches, h.grouped.others
+        out["counter"] = {
+            "id": h.grouped_id,
+            "method": "grouped",
+            "n": [a.count, b.count],
+            "gross_median_pct": [a.typical_pct, b.typical_pct],
+        }
+    return out
 
 
 def for_model(account: AccountHabits) -> dict[str, Any]:

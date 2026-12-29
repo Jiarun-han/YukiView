@@ -165,7 +165,7 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
                     provider="source",
                     published=AT - timedelta(days=1),
                     title="Example",
-                    extract="Prior session moved higher.",
+                    extract="Prior session +1.25%.",
                     url="https://example.org",
                 )
             ],
@@ -201,12 +201,9 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
             counter="The bounce is encouraging but does not confirm demand.",
         )
         context = json.loads(q["messages"][1]["content"])
-        assert "personal_history" in context and context["order_sequence"]["selected_step"] == 1
-        assert context["timing"]["at_fill_benchmark"] == "unavailable"
-        assert not any(
-            key in context["order_sequence"]["steps"][0]
-            for key in ["at", "fill", "quantity", "gross_pnl"]
-        )
+        assert "personal_history" in context and context["decision_frame"]["selected"] == 1
+        assert "intraday_benchmark" in context["unavailable"]
+        assert q["max_tokens"] == 1800 and "quantity" not in str(context)
         zh.update(reconsider="若公司在后续财报披露新增订单，重新考虑入场。")
         en.update(reconsider="Revisit entry on new orders in the next disclosure.")
         msg = {
@@ -215,9 +212,23 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
                     "zh": zh,
                     "en": en,
                     "action": "defer",
-                    "focus_step": 1,
-                    "condition": {"reference": "non_price", "relation": "none", "move": "add"},
-                    "cited": [99 if bad_reference else 1],
+                    "selected_step": 1,
+                    "kind": "start",
+                    "execution": {
+                        "step": 1,
+                        "choice": "defer",
+                        "cost": "Miss a possible rebound.",
+                        "evidence_ids": [99 if bad_reference else 1],
+                    },
+                    "behavior": None,
+                    "earlier_review": None,
+                    "retention": None,
+                    "next_condition": {
+                        "reference": "non_price",
+                        "relation": "none",
+                        "event": "earnings",
+                        "move": "add",
+                    },
                 }
             )
         }
@@ -227,10 +238,10 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
     monkeypatch.setattr(ds, "transport", transport)
     api.app.state.deepseek_key = uuid4().hex
 
-    def post(path, signature, approved=True):
+    def post(path, signature, approved=True, **kw):
         return api.c.post(
             base + "/" + path,
-            json={"signature": signature, "consent": approved},
+            json={"signature": signature, "consent": approved, **kw},
             headers={"Idempotency-Key": str(uuid4()), "Origin": "http://127.0.0.1:8100"},
         )
 
@@ -240,21 +251,51 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
     b = post("sources", a["signature"]).json()["data"]
     assert post("analyze", a["signature"]).status_code == 409
     assert requests == ["public"]
-    for _ in range(2):
-        r = post("analyze", b["signature"])
+    assert post("analyze", b["signature"]).status_code == 409
+    ticket = b["dispatch"]["confirmation_id"]
+    assert ticket and b["dispatch"]["actions"] == ["generate"]
+    assert (
+        post("analyze", b["signature"], intent="generate", confirmation_id="wrong").status_code
+        == 409
+    )
+    first_signature = b["signature"]
+    for i in range(2):
+        r = post(
+            "analyze",
+            b["signature"],
+            **({"intent": "generate", "confirmation_id": ticket} if i == 0 else {}),
+        )
         assert r.status_code == 200, r.text[:160]
         b = r.json()["data"]
         if bad_reference:
-            assert b["issue"] == "citations" and b["can_recheck"] and b["memo"] is None
-            assert "Defer the entry" not in r.text and "saved" not in b
+            assert b["issue"] == "quality" and not b["can_recheck"] and b["memo"]
+            assert "Defer the entry" in b["raw"] and b["findings"][0]["code"] == "source_scope"
+    assert (
+        post("analyze", first_signature, intent="generate", confirmation_id=ticket).status_code
+        == 409
+    )
+    assert requests == ["public", "model"]
     if bad_reference:
-        assert api.c.get(base).json()["data"]["issue"] == "citations"
+        assert api.c.get(base).json()["data"]["issue"] == "quality"
         assert requests == ["public", "model"]
         return
     assert api.c.get(base).json()["data"]["memo"]["en"]["verdict"] == "Defer the entry"
     recent = api.c.get(base.split("/decisions/")[0] + "/trade-briefs").json()["data"]["items"]
+    assert not b["issue"], (b["issue"], b["findings"])
     assert recent[0]["zh"]["verdict"] == "暂缓入场"
     assert recent[0]["en"]["mistake"] == "Demand is unconfirmed."
+    assert b["used_decision_path"]
+    edited = api.c.post(
+        base + "/settings",
+        json={"signature": b["signature"], "settings": {"style": "swing"}},
+        headers={"Idempotency-Key": str(uuid4()), "Origin": "http://127.0.0.1:8100"},
+    ).json()["data"]
+    assert edited["issue"] == "outdated" and not edited["used_decision_path"]
+    assert edited["memo"] == b["memo"] and edited["attempts"] == b["attempts"]
+    assert json.loads(edited["previous_preview_json"]) == json.loads(b["preview_json"])
+    assert json.loads(edited["preview_json"])["intent"]["style"] == "swing"
+    assert post("analyze", b["signature"]).status_code == 409
+    assert post("analyze", edited["signature"]).json()["data"]["attempts"] == b["attempts"]
     assert requests == ["public", "model"]
     other = api.create("other")
     assert (

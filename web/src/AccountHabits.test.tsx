@@ -12,6 +12,10 @@ const other = { count: 10, losses: 4, wins: 6, symbols: 4, typical_pct: 0.6 };
 const comparison = { topic: "lower", matches: g, others: other } as const;
 const s: Schema["HabitSignal"] = {
   comparison,
+  comparison_id: "g",
+  paired_id: "p",
+  grouped_id: "b",
+  selected_side: "matches",
   occurrences: 1,
   step: 2,
   consistency: "lower",
@@ -27,6 +31,8 @@ const s: Schema["HabitSignal"] = {
   },
 };
 const profile: Schema["AccountHabits"] = {
+  rule: "pre-entry-2",
+  profile_id: "one",
   orders: 212,
   closed: 72,
   symbols: 18,

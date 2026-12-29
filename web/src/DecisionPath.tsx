@@ -228,7 +228,10 @@ export function DecisionPath({
               key={m.step}
               disabled={dirty || busy}
               aria-pressed={x.step === m.step}
-              onClick={() => choose(m.step)}
+              onClick={() => {
+                cancel();
+                choose(m.step);
+              }}
             >
               {t("第 ", "Step ")}
               {m.step}
@@ -240,7 +243,10 @@ export function DecisionPath({
             aria-label={t("选择步骤", "Select step")}
             value={step}
             disabled={dirty || busy}
-            onChange={(e) => choose(Number(e.target.value))}
+            onChange={(e) => {
+              cancel();
+              choose(Number(e.target.value));
+            }}
           >
             {trace.steps.map((m) => (
               <option key={m.step} value={m.step}>
@@ -260,6 +266,32 @@ export function DecisionPath({
             {x.opening_relative}
           </span>
         </div>
+        {x.vs_mean_before && (
+          <p>
+            {t("成交价相对操作前均价 ", "Fill vs prior average ")}
+            {x.vs_mean_before}
+            {order.vs_last_buy && (
+              <>
+                {" "}
+                · {t("相对上笔买价 ", "vs previous buy ")}
+                {order.vs_last_buy}
+              </>
+            )}
+            {x.mean_direction && (
+              <>
+                {" "}
+                · {t("平均成本", "Average cost ")}
+                {
+                  {
+                    up: t("升高", "rose"),
+                    down: t("下降", "fell"),
+                    flat: t("不变", "unchanged"),
+                  }[x.mean_direction]
+                }
+              </>
+            )}
+          </p>
+        )}
         {bundle && (
           <p>
             {t("第 ", "Steps ")}
@@ -499,6 +531,12 @@ export function DecisionPath({
                 defaultValue={doc?.limit_pct ?? ""}
               />
             </label>
+            {v.recorded_at && (
+              <small>
+                {t("事后补录 · ", "Recalled · ")}
+                {asDate(v.recorded_at, true)} ET
+              </small>
+            )}
             <small>
               {t(
                 "仅保存到这笔复盘。按步保存后再切换。行业行情需手动补查。确认生成 AI 复盘时才发送上述选项及百分比，不含笔记、金额或股数。",

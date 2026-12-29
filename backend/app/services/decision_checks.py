@@ -78,6 +78,24 @@ def check_habit(text: str, account: dict[str, Any], note: Note) -> None:
                 str(g["matches"]["count"]) + " vs " + str(g["others"]["count"]) for g in selected
             ),
         )
+    for match in re.finditer(
+        r"([+−-]?\d+(?:\.\d+)?)\s*(?:个百分点|pp\b|percentage points?)", text, re.I
+    ):
+        candidates = [
+            m for m in selected if {m["matches"]["count"], m["others"]["count"]} <= figures
+        ]
+        local = text[max(0, match.start() - 36) : match.start()]
+        if re.search(r"加仓对不加仓|有无加仓|add.versus.no.add|add vs no add", local, re.I):
+            # An explicitly labelled second comparison can stand on its own.
+            candidates = [m for m in selected if m.get("topic") == "add"]
+        if not any(
+            (g.get("paired") or {}).get("supported")
+            and (g.get("paired") or {}).get("median_gap_pp") is not None
+            and abs(D(str(g["paired"]["median_gap_pp"])) - D(match[1].replace("−", "-")))
+            < D("0.0001")
+            for g in candidates
+        ):
+            note("habit", "control_scope", None, None)
     if not re.search(
         r"可能|或许|假设|也许|无法|未必|不确定|不能|不足|could|might|may\b|perhaps|uncertain|hypothesis|cannot|too (?:few|small)|not enough",
         text,
@@ -107,6 +125,30 @@ def earlier_choice(text: str, selected: int) -> bool:
     )
 
 
+def off_target(text: str, selected: int, kind: str) -> bool:
+    """An earlier remedy is not advice about this sale, even with a correct heading."""
+    if not text.strip():
+        return True
+    if kind not in ("trim", "close"):
+        return earlier_choice(text, selected)
+    sale = re.search(
+        r"卖出|减仓|部分卖|少卖|不卖|全卖|卖掉|卖一|卖掉|清仓|离场|退出|降仓|落袋|减持|出清|减掉|保留底仓|"
+        r"\b(?:sell|sold|selling|trim|trimmed|trimming|sale|exit|exiting|liquidate|liquidation|close|closing|reduce|cut|scale out)\b",
+        text,
+        re.I,
+    )
+    if sale:
+        return False
+    return earlier_choice(text, selected) or bool(
+        re.search(
+            r"加仓|补仓|追加|加码|入场|建仓|买入|加注|再买|第\s*[零一二两三四五六七八九十\d]+\s*步|"
+            r"\b(?:add|adds|adding|entry|increase|buy|buying|purchase|average down|step\s+\w+)\b",
+            text,
+            re.I,
+        )
+    )
+
+
 def compound(text: str) -> bool:
     return bool(
         re.search(
@@ -130,7 +172,7 @@ def context_checks(
     mistake = answer.get("mistake", "")
     choice = answer.get("alternative", "")
     trigger = answer.get("reconsider", "")
-    if earlier_choice(choice, selected):
+    if choice and off_target(choice, selected, decision):
         note("alternative", "wrong_decision", None, str(selected))
     account = payload.get("personal_history", {}).get("account", {})
     hypothesis = answer.get("habit", "")

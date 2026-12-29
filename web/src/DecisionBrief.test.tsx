@@ -60,6 +60,14 @@ function mockFlow(
     flags: ["calendar", "earnings"],
   };
   const view = {
+    dispatch: {
+      confirmation_id: "ticket",
+      actions:
+        mode === "news" || mode === "missing"
+          ? []
+          : [mode === "flagged" ? "regenerate" : "generate"],
+      blocked: mode === "news" ? "stock_or_earnings" : null,
+    },
     ...(mode === "checked" || mode === "partial"
       ? {
           issue: mode === "checked" ? "quality" : "language",
@@ -207,6 +215,9 @@ function mockFlow(
         expect(JSON.parse(String(options.body))).toEqual({
           signature: "s",
           consent: true,
+          ...(action === "analyze"
+            ? { intent: "generate", confirmation_id: "ticket" }
+            : {}),
         });
         expect(options.headers).toHaveProperty("Idempotency-Key");
       }
@@ -396,7 +407,8 @@ it("shows readable uncited text once, including context, without approval or a p
   expect(document.querySelectorAll(".rv-checked blockquote")).toHaveLength(9);
   expect(
     document.querySelector(".rv-section")?.getAttribute("data-field"),
-  ).toBe("reconsider");
+  ).toBe("verdict");
+  expect(document.querySelectorAll(".yv-part")).toHaveLength(5);
   expect(document.querySelector(".mb-state")).toBeNull();
   expect(document.querySelector(".mb-answer")).toBeNull();
   expect(screen.queryByText(/Use in journal draft/)).toBeNull();

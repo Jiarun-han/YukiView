@@ -1,3 +1,4 @@
+import "./decision7.css";
 import { DecisionPath } from "./DecisionPath";
 import { AccountHabits } from "./AccountHabits";
 import {
@@ -12,7 +13,6 @@ import {
   BookOpen,
   CalendarClock,
   ChartNoAxesCombined,
-  Check,
   ChevronRight,
   FileText,
   Newspaper,
@@ -174,57 +174,6 @@ const icons = {
   news: Newspaper,
 };
 
-function Assessment({
-  text,
-  extra,
-}: {
-  text: Schema["Assessment"];
-  extra: React.ReactNode;
-}) {
-  return (
-    <div className="mb-answer">
-      <div className="mb-conclusion">
-        <h3>{t("我的结论", "My verdict")}</h3>
-        <h2>{text.verdict}</h2>
-      </div>
-      <div className="mb-sides">
-        <div>
-          <h3>{t("做对了什么", "What worked")}</h3>
-          <p>{text.strength}</p>
-        </div>
-        <div>
-          <h3>{t("最值得改的一步", "What to reconsider")}</h3>
-          <p>{text.mistake}</p>
-        </div>
-      </div>
-      <div className="mb-action">
-        <h3>{t("我当时会怎么处理", "What I would have done")}</h3>
-        <p>{text.alternative}</p>
-        {text.reconsider && (
-          <div className="mb-change">
-            <h3>{t("什么信号会改变判断", "When to change course")}</h3>
-            <p>{text.reconsider}</p>
-          </div>
-        )}
-      </div>
-      {extra}
-      <div className="mb-why">
-        <h3>{t("当时的市场与公司信息", "Market and company context")}</h3>
-        <p>{text.why}</p>
-        <h3>
-          {t("哪一步可能受习惯影响", "How your history affects this decision")}
-        </h3>
-        <p>{text.habit}</p>
-        <h3>{t("为什么没有选另一种做法", "The strongest counterargument")}</h3>
-        <p>{text.counter}</p>
-      </div>
-      <div className="mb-rule">
-        <h3>{t("下次遇到这种情况", "Next time")}</h3>
-        <p>{text.lesson}</p>
-      </div>
-    </div>
-  );
-}
 function Habits({
   p,
   symbol,
@@ -281,6 +230,49 @@ function Habits({
   );
 }
 
+function evidenceLabel(s: string) {
+  const labels: Record<string, string> = {
+    unverified: t("未核实", "Unverified"),
+    conflict: t("口径冲突", "Conflicting data"),
+    stale: t("过期", "Stale"),
+    not_yet_public: t("当时尚未公开", "Not available at this step"),
+  };
+  return labels[s] ?? s;
+}
+const blocks: Record<string, string> = {
+  history_limit: t(
+    "本轮超过 100 笔前序委托。可核对成交，当前无法完整还原整轮。",
+    "Over 100 earlier orders. Inspect fills until the full round can be reconstructed.",
+  ),
+  unknown_opening: t(
+    "未找到开仓起点，请补齐更早的流水。",
+    "Import the earlier statement showing the entry.",
+  ),
+  overlap: t(
+    "多笔成交时间重叠，请核对委托分组与成交顺序。",
+    "Overlapping executions. Check order grouping and times.",
+  ),
+  quantity_gap: t(
+    "相邻持股数量断开，请核对是否遗漏成交。",
+    "Check for missing fills between these share counts.",
+  ),
+  invalid_time: t(
+    "时间无效，请先核对原始流水和时区。",
+    "Check statement times and time zones.",
+  ),
+  stock_or_earnings: t(
+    "至少需要已核实的个股行情或财报。仅有大盘、标题或预告无法复盘。",
+    "A verified stock return or financial report is required. Headlines alone are insufficient.",
+  ),
+  over_budget: t(
+    "保留关键证据后仍超过本次预算，已停止发送。",
+    "Required evidence exceeds the budget. Nothing will be sent.",
+  ),
+  estimate_unavailable: t(
+    "无法核实用量上限，已停止发送。",
+    "Usage cannot be bounded. Sending is disabled.",
+  ),
+};
 function Sources({ view }: { view: View }) {
   if (!view.pack) return null;
   const cited = view.issue ? [] : view.memo?.cited;
@@ -300,12 +292,16 @@ function Sources({ view }: { view: View }) {
       </p>
       {(view.pack.sources ?? []).map((s, i) => {
         const Icon = icons[s.kind];
+        const state =
+          view.scene.trace?.steps.at(-1)?.evidence_state?.[String(i + 1)];
         return (
           <section key={i}>
             <div className="mb-meta">
-              <Icon size={15} />
-              {labels[s.kind]} · {s.provider} ·{" "}
-              {asDate(s.published, !s.published.includes("T23:59:59"))} ET{" "}
+              <Icon size={15} />#{i + 1} {labels[s.kind]} · {s.provider}
+              {state && state !== "usable" && (
+                <strong>{evidenceLabel(state)}</strong>
+              )}{" "}
+              · {asDate(s.published, !s.published.includes("T23:59:59"))} ET{" "}
               {s.provider.startsWith("Google News") && (
                 <strong>{t("仅标题 · 未核实", "Unverified headline")}</strong>
               )}
@@ -335,7 +331,15 @@ function Sources({ view }: { view: View }) {
     </details>
   );
 }
-export function DecisionBrief({
+export function DecisionBrief(props: Parameters<typeof ReviewOrder>[0]) {
+  return (
+    <ReviewOrder
+      key={[props.p.id, props.p.data_version, props.id].join("/")}
+      {...props}
+    />
+  );
+}
+function ReviewOrder({
   p,
   id,
   order,
@@ -347,12 +351,27 @@ export function DecisionBrief({
   draft: (value: string) => void;
 }) {
   const url = base(p.id) + "/decisions/" + id + "/brief";
-  const read = useRead<View>(url, p.id, p.data_version);
+  const read = useRead<View>(url, p.id, p.data_version, true);
   const [current, update] = useState<View | null>(null),
     [settings, open] = useState(false),
     [changed, ready] = useState<boolean | null>(null);
-  const contextRef = useRef<HTMLDivElement>(null),
-    replyRef = useRef<HTMLDivElement>(null);
+  const origin = useRef<HTMLElement | null>(null);
+  const root = useRef<HTMLElement>(null);
+  function jump(key: "steps" | "history" | "original") {
+    const block = root.current?.querySelector<HTMLDetailsElement>(
+      '[data-drawer="' + key + '"]',
+    );
+    if (!block) return;
+    if (document.activeElement instanceof HTMLElement)
+      origin.current = document.activeElement;
+    block.open = true;
+    block.querySelector("summary")?.focus({ preventScroll: true });
+    block.scrollIntoView({ block: "start" });
+  }
+  function back() {
+    if (origin.current?.isConnected) origin.current.focus();
+    else root.current?.focus();
+  }
   const [pathDirty, editPath] = useState(false);
   const [savedContext, showSaved] = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -402,10 +421,30 @@ export function DecisionBrief({
   const text = !problem ? memo?.[language] : undefined;
   const configured = changed ?? v.configured;
   const busy = w.busy || changing || pathDirty;
-  const blocked = !!order && !win?.complete;
-  const canRun =
-    !blocked &&
-    !!pack?.sources?.some((s) => s.kind === "earnings" || s.kind === "market");
+  const serverBusy = v.dispatch?.status === "processing";
+  const blocked = !!win?.blocked_reason || (!!order && !win?.complete);
+  const dispatch = v.dispatch;
+  const paid = dispatch?.actions?.find(
+    (a) => a === "generate" || a === "regenerate",
+  );
+  const retryPaid = paid === "regenerate";
+  const reason = dispatch?.blocked ?? win?.blocked_reason;
+  const processing = dispatch?.status === "processing";
+  function expired() {
+    if (!dispatch?.expires_at || Date.parse(dispatch.expires_at) > Date.now())
+      return false;
+    setConfirm(false);
+    update(null);
+    read.retry();
+    setIssue(
+      t(
+        "预览已到期，已重新读取。请核对后再确认。",
+        "Preview expired. Check the refreshed details before confirming.",
+      ),
+    );
+    return true;
+  }
+  const canRun = !blocked && !!paid && !!dispatch?.confirmation_id && !w.error;
   const older = problem === "outdated";
   const checked = (!!memo || !!v.partial?.zh || !!v.partial?.en) && !!problem;
   const habits =
@@ -425,6 +464,7 @@ export function DecisionBrief({
         <Habits p={p} symbol={order.symbol} w={win} />
       )
     ) : null;
+  const identity = win?.sequence?.at(-1);
   const header = older
     ? t("已有旧版报告", "Earlier report available")
     : problem
@@ -432,35 +472,33 @@ export function DecisionBrief({
       : blocked
         ? t("交易背景不足", "Incomplete history")
         : pack
-          ? t(
-              "资料已就绪，尚未生成 AI 复盘",
-              "Sources checked · No AI review yet",
-            )
+          ? reason === "stock_or_earnings"
+            ? t(
+                "资料不足，尚未生成 AI 复盘",
+                "Insufficient evidence · No AI review yet",
+              )
+            : t(
+                "资料已就绪，尚未生成 AI 复盘",
+                "Sources checked · No AI review yet",
+              )
           : t("这笔交易还没有 AI 复盘", "No AI review for this trade yet");
   const localContext = (
-    <div ref={contextRef} className="dp-context">
+    <div className="dp-context">
       {scene.trace && (
         <DecisionPath
           feedback={savedContext}
           dirty={pathDirty}
           edit={(flag) => {
+            setConfirm(false);
             editPath(flag);
             showSaved("");
           }}
           view={v}
           trace={scene.trace}
           save={saveSettings}
-          busy={w.busy || changing}
+          busy={w.busy || changing || serverBusy}
           locked={!!p.archived_at}
           cancel={() => setConfirm(false)}
-        />
-      )}
-      {win?.account && (
-        <AccountHabits
-          key={v.signature}
-          p={p}
-          profile={win.account}
-          legacy={checked && !v.used_account_history}
         />
       )}
     </div>
@@ -483,7 +521,12 @@ export function DecisionBrief({
     );
   }
   function run(path: "sources" | "analyze", retry = false) {
-    if (!v || busy) return;
+    if (
+      !v ||
+      busy ||
+      (path === "analyze" && (retry ? !canRun || !confirm : !v.can_recheck))
+    )
+      return;
     showSaved("");
     setConfirm(false);
     setIssue("");
@@ -492,7 +535,15 @@ export function DecisionBrief({
       {
         signature: v.signature,
         consent: true,
-        ...(retry ? { retry_paid: true } : {}),
+        ...(path === "analyze"
+          ? {
+              intent: retry ? paid : "read_saved",
+              ...(dispatch?.attempt
+                ? { previous_attempt: dispatch.attempt }
+                : {}),
+              ...(retry ? { confirmation_id: dispatch.confirmation_id } : {}),
+            }
+          : {}),
       },
       (r) => {
         update(r);
@@ -522,6 +573,9 @@ export function DecisionBrief({
         { method: "POST", body: { key: value }, key: crypto.randomUUID() },
       );
       ready(reply.data.configured);
+      update(null);
+      setConfirm(false);
+      read.retry();
       open(false);
     } catch (e) {
       setIssue((e as Error).message);
@@ -530,12 +584,24 @@ export function DecisionBrief({
     }
   }
   return (
-    <section className="card mb-review" aria-busy={busy}>
+    <section
+      className="card mb-review yv-review"
+      aria-busy={busy}
+      ref={root}
+      tabIndex={-1}
+    >
       <div className="mb-cap">
         <div className="mb-meta">
           <Sparkles size={16} />
           {text ? "DeepSeek Flash" : t("单笔 AI 复盘", "Trade review")} ·{" "}
-          {labels[scene.kind]}
+          {labels[scene.kind]} · {scene.symbol}
+          {!!win?.sequence?.length && (
+            <span>
+              {t("第 ", "Step ")}
+              {win.sequence.length}
+              {t(" 步", "")}
+            </span>
+          )}
         </div>
         {win?.realized != null && (
           <div className="mb-gain">
@@ -558,292 +624,246 @@ export function DecisionBrief({
           </div>
         )}
       </div>
-      {checked && scene.trace && (
-        <div className="dp-jump">
+      <div className="yv-id">
+        <span>
+          {p.name} · {asDate(scene.cut, true)} ET
+        </span>
+        {win?.quantity_before != null && win.quantity_after != null && (
           <span>
-            {t("已保存原答 · 未重新生成", "Saved reply · No new generation")}
+            {t("持股 ", "Shares ")}
+            {Number(win.quantity_before)} → {Number(win.quantity_after)}
           </span>
+        )}
+        {identity?.frame?.retained_of_pre_sale && (
+          <span>
+            {t("保留卖出前的 ", "Retained vs pre-sale ")}
+            {identity.frame.retained_of_pre_sale}
+          </span>
+        )}
+      </div>
+      {(processing || dispatch?.status === "unknown") && (
+        <div role="status" className="yv-info">
+          {processing
+            ? t(
+                "本次请求正在处理，稍后可查结果。",
+                "Request in progress. Check again shortly.",
+              )
+            : t(
+                "上次请求可能已计费，结果未知。不会自动重发。",
+                "The previous call might have been billed. No automatic resend.",
+              )}
           <button
-            type="button"
             className="textlink"
-            onClick={() => replyRef.current?.scrollIntoView({ block: "start" })}
+            onClick={() => {
+              setConfirm(false);
+              update(null);
+              read.retry();
+            }}
           >
-            {t("跳到模型原文与核查", "Go to reply and checks")} ↓
+            {t("查询状态 · 免费", "Check status · Free")}
           </button>
         </div>
       )}
-      {!text && localContext}
-      {text ? (
-        <>
-          <Assessment
-            text={text}
-            extra={
-              <>
-                <PositionContext v={v} />
-                {habits}
-                <DecisionEvidence view={v} />
-              </>
-            }
-          />
-          <div className="mb-cap">
-            <small>
-              <Check size={14} />
-              {t(
-                "已保存 · 中英文切换免费",
-                "Saved · Free to switch language",
-              )}{" "}
-              · {asDate(memo?.created, true)} ET
-            </small>
-            {!p.archived_at && (
-              <button
-                className="textlink"
-                onClick={() =>
-                  draft(
-                    [
-                      text.verdict,
-                      text.strength,
-                      text.mistake,
-                      text.why,
-                      text.habit,
-                      text.counter,
-                      text.alternative,
-                      text.reconsider,
-                      text.lesson,
-                    ]
-                      .filter(Boolean)
-                      .join("\n\n"),
-                  )
-                }
-              >
-                {t("放进复盘笔记草稿", "Use in journal draft")} →
-              </button>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          {(!checked ||
-            (!memo && problem !== "uncited") ||
-            problem === "conflict" ||
-            blocked ||
-            w.busy) && (
-            <div
-              className={
-                "mb-state" + (problem && !older ? " needs-attention" : "")
-              }
-              role={problem && !older ? "alert" : "status"}
-            >
-              <h2>
-                {busy && w.busy
-                  ? t("正在处理这笔交易…", "Processing this trade…")
-                  : header}
-              </h2>
-              {problem && <p>{replyProblems[problem]}</p>}
-              {warnings.map((code) => (
-                <p key={code}>
-                  {code === "add_direction"
-                    ? t(
-                        "模型误判了加仓方向。前后两次买价为 ",
-                        "The add direction conflicts with these two buys: ",
-                      ) +
-                      (win?.earlier_buy && win.recent_buy
-                        ? money(Number(win.earlier_buy)) +
-                          " → " +
-                          money(Number(win.recent_buy))
-                        : "—")
-                    : code === "unknown_risk_budget"
-                      ? t(
-                          "回答断言应该留底仓，但没有风险预算和持仓计划支持。",
-                          "The recommendation to retain shares lacks a documented risk budget or holding plan.",
-                        )
-                      : t(
-                          "模型把没有记录的动机当成了事实。",
-                          "The answer assumed a motive the trades cannot establish.",
-                        )}
-                </p>
-              ))}
-              {blocked ? (
+      {!text &&
+        (!checked ||
+          (!memo && problem !== "uncited") ||
+          problem === "conflict") && (
+          <div className="mb-state" role="status">
+            <h2>{header}</h2>
+            {problem ? (
+              <p>
+                {replyProblems[problem] ??
+                  t(
+                    "原答暂未通过检查。",
+                    "The original answer requires review.",
+                  )}
+              </p>
+            ) : (
+              !pack &&
+              !blocked && (
                 <p>
                   {t(
-                    "仓位起点或成交顺序尚未核实。为避免错误归因，已暂停付费生成。",
-                    "The opening balance or sequence is incomplete. Paid generation is disabled.",
+                    "先免费查询当时已公开的资料，核对后再决定是否生成。",
+                    "Check historical evidence for free before deciding whether to generate.",
                   )}
                 </p>
-              ) : (
-                !problem && (
-                  <p>
-                    {pack
-                      ? t(
-                          "已核对可用资料。确认生成后，DeepSeek 会结合下单前的证据和历史行为评价这次操作。",
-                          "DeepSeek can now assess this trade against the available evidence and your prior behavior.",
-                        )
-                      : t(
-                          "先免费查询当时的行情、财报和公告。只有确认生成时才调用 DeepSeek。",
-                          "Look up earlier market data, filings and news first. DeepSeek runs only on confirmation.",
-                        )}
-                  </p>
-                )
-              )}
-            </div>
+              )
+            )}
+          </div>
+        )}
+      {warnings.length > 0 && (
+        <p className="yv-info">
+          {t(
+            "原答对操作方向、仓位限制或交易动机的描述缺少依据。",
+            "The direction, position limit or motive requires verification.",
           )}
-          {checked ? (
-            <div className="dp-reply" ref={replyRef}>
-              {scene.trace && (
+        </p>
+      )}
+      {(checked || text) && <CheckedReply view={v} jump={jump} />}
+      {text && !p.archived_at && (
+        <button
+          className="textlink yv-draft"
+          onClick={() =>
+            draft(
+              [
+                text.verdict,
+                text.strength,
+                text.mistake,
+                text.why,
+                text.habit,
+                text.counter,
+                text.alternative,
+                text.reconsider,
+                text.lesson,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+            )
+          }
+        >
+          {t("放进复盘笔记草稿", "Use in journal draft")} →
+        </button>
+      )}
+      {reason &&
+        blocks[reason] &&
+        (!!pack || blocked || reason !== "stock_or_earnings") && (
+          <p className="yv-info">{blocks[reason]}</p>
+        )}
+      {!p.archived_at && !processing && (
+        <div className="yv-tools">
+          {!blocked &&
+            !confirm &&
+            (!pack ||
+              !!pack.flags?.length ||
+              scene.trace?.needs_bars ||
+              reason === "stock_or_earnings") && (
+              <div className="yv-query">
                 <button
-                  type="button"
-                  className="textlink"
-                  onClick={() =>
-                    contextRef.current?.scrollIntoView({ block: "start" })
-                  }
-                >
-                  {t("回到当时行情与个人习惯", "Back to context and habits")} ↑
-                </button>
-              )}
-              <CheckedReply view={v} habits={habits} />
-            </div>
-          ) : (
-            <>
-              <PositionContext v={v} />
-              {habits}
-              <DecisionEvidence view={v} />
-            </>
-          )}
-          {pack && (
-            <div className="mb-found">
-              {Object.entries(icons).map(([k, Icon]) => {
-                const source = pack.sources?.find((x) => x.kind === k);
-                const status = !source
-                  ? t("缺少", "Missing")
-                  : source.provider.startsWith("Google News")
-                    ? t("仅标题", "Headline only")
-                    : source.provider.startsWith("AlphaQuery")
-                      ? t("仅 EPS", "EPS only")
-                      : "";
-                return (
-                  <span key={k} className={status ? "missing" : ""}>
-                    <Icon size={15} />
-                    {labels[k]} {status || "✓"}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-          {pack && !canRun && !blocked && (
-            <p>
-              {t(
-                "需要至少一项可核实的行情或业绩资料。仅有新闻标题时不能生成。",
-                "Verified market or earnings data is required. Headlines alone are insufficient.",
-              )}
-            </p>
-          )}
-          {!p.archived_at && !blocked && (
-            <div className="mb-actions">
-              {!pack ? (
-                <button
-                  className="primary"
+                  className={pack ? "" : "primary"}
                   disabled={busy}
                   onClick={() => run("sources")}
                 >
-                  {t("获取当时资料 · 免费", "Get historical sources · Free")}
+                  {pack
+                    ? t("补查资料 · 免费", "Retry missing sources · Free")
+                    : t("获取当时资料 · 免费", "Get historical sources · Free")}
                 </button>
-              ) : (
-                <>
-                  {v.can_recheck && (
-                    <button disabled={busy} onClick={() => run("analyze")}>
-                      {t("本机复查原回答 · 免费", "Recheck saved reply · Free")}
-                    </button>
+                <small>
+                  {scene.symbol} · {t("查至 ", "Through ")}
+                  {asDate(scene.cut)} · {t("行情回查 ", "Price history ")}
+                  {v.chart_days ?? 49}
+                  {t(
+                    " 天，公告按年度查询。",
+                    " days. Annual disclosure archives.",
                   )}
-                  {canRun && !configured && (
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => open(true)}
-                    >
-                      {t("设置 DeepSeek 密钥", "Set DeepSeek key")}
-                    </button>
-                  )}
-                  {canRun &&
-                    configured &&
-                    !settings &&
-                    (!confirm ? (
-                      <button
-                        className="primary"
-                        disabled={busy}
-                        onClick={() => setConfirm(true)}
-                      >
-                        <Sparkles size={16} />
-                        {problem
-                          ? t("查看重新生成选项", "Review regeneration options")
-                          : t("生成本笔 AI 复盘", "Generate trade review")}
-                      </button>
-                    ) : (
-                      <div className="mb-checkout">
-                        <strong>
-                          {problem
-                            ? t(
-                                "上一次调用可能已扣费。再次生成将单独计费。",
-                                "The earlier request may have been billed. This is a new paid request.",
-                              )
-                            : t(
-                                "只生成这一笔，中英文共用一次请求。",
-                                "One request covers both languages for this trade.",
-                              )}
-                        </strong>
-                        <p>
-                          {t(
-                            "发送交易间隔、相对仓位与盈亏贡献占比、开仓前全账户分组统计、近期同股统计和当时的公开资料摘要。如有补充，也会发送交易意图选项、计划、百分比和行业参考。摘要可能识别公司。不发送账户、笔记、成交价或股数。思考模式已关闭。",
-                            "Sends order intervals, relative exposure, contribution shares, pre-entry account comparisons, recent same-stock statistics and public excerpts that may identify the issuer. Includes any supplied intent, style, percentages and sector selection. No account ID, journal, fill prices or share counts. Thinking off.",
-                          )}
-                        </p>
-                        <div className="mb-actions">
-                          <button
-                            className="primary"
-                            disabled={busy}
-                            onClick={() => run("analyze", !!problem)}
-                          >
-                            {problem
-                              ? t(
-                                  "确认重新生成 · 另计一次",
-                                  "Confirm another paid request",
-                                )
-                              : t(
-                                  "确认生成中英文复盘 · 计费一次",
-                                  "Confirm · One paid call",
-                                )}
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() => setConfirm(false)}
-                          >
-                            {t("取消", "Cancel")}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  {!confirm &&
-                    (!!pack.flags?.length || scene.trace?.needs_bars) && (
-                      <button disabled={busy} onClick={() => run("sources")}>
-                        {t("补查资料 · 免费", "Retry missing sources · Free")}
-                      </button>
+                </small>
+              </div>
+            )}
+          <div className="mb-actions">
+            {v.can_recheck && !confirm && (
+              <button disabled={busy} onClick={() => run("analyze")}>
+                {t("本机复查原回答 · 免费", "Recheck saved reply · Free")}
+              </button>
+            )}
+            {!configured && pack && !settings && !blocked && (
+              <button onClick={() => open(true)} disabled={busy}>
+                {t("设置 DeepSeek 密钥", "Set DeepSeek key")}
+              </button>
+            )}
+            {!settings && canRun && configured && !confirm && (
+              <button
+                className={text ? "textlink" : "primary"}
+                disabled={busy}
+                onClick={() => {
+                  if (!expired()) setConfirm(true);
+                }}
+              >
+                <Sparkles size={16} />{" "}
+                {retryPaid
+                  ? t("查看重新生成选项", "Review regeneration options")
+                  : t("生成本笔 AI 复盘", "Generate trade review")}
+              </button>
+            )}
+            {!confirm && configured && (
+              <button
+                className="textlink"
+                disabled={busy}
+                onClick={() => open(!settings)}
+              >
+                {settings
+                  ? t("收起设置", "Hide settings")
+                  : t("管理密钥", "Manage key")}
+              </button>
+            )}
+          </div>
+          {confirm && canRun && (
+            <section className="mb-checkout">
+              <strong>
+                {retryPaid
+                  ? t(
+                      "上一次调用可能已扣费。再次生成将单独计费。",
+                      "The earlier request may have been billed. This is a new paid request.",
+                    )
+                  : t(
+                      "仅此委托，中英文一次生成。",
+                      "One request covers both languages for this order.",
                     )}
-                  {!confirm && configured && (
-                    <button
-                      className="textlink"
-                      disabled={busy}
-                      onClick={() => open(!settings)}
-                    >
-                      {t("管理密钥", "Manage key")}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
+              </strong>
+              <p>
+                DeepSeek Flash · {dispatch.version} ·{" "}
+                {t("思考模式关闭", "Thinking off")}
+              </p>
+              <p>
+                {t("输入保守估算 ", "Conservative input estimate ")}
+                {dispatch.input_estimate} / {dispatch.input_limit} ·{" "}
+                {t("输出上限 ", "Max output ")}
+                {dispatch.output_limit} tokens
+              </p>
+              <p>
+                {t(
+                  "发送相对持股、执行比例、开仓前对照、已选回忆和公开资料摘要。摘要可能识别公司。不发送账户、笔记正文、股数或成交价。",
+                  "Shares relative to entry, comparisons, selected recollections and public excerpts that may identify the issuer. No account IDs, journal, quantities or fill prices.",
+                )}
+              </p>
+              <details>
+                <summary>
+                  {t("核对本次完整请求", "Inspect this request")}
+                </summary>
+                <pre>
+                  {dispatch.system_prompt}
+                  {"\n"}
+                  {v.preview_json}
+                </pre>
+              </details>
+              <div className="mb-actions">
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!expired()) run("analyze", true);
+                  }}
+                >
+                  {retryPaid
+                    ? t(
+                        "确认重新生成 · 另计一次",
+                        "Confirm another paid request",
+                      )
+                    : t(
+                        "确认生成中英文复盘 · 计费一次",
+                        "Confirm · One paid call",
+                      )}
+                </button>
+                <button onClick={() => setConfirm(false)}>
+                  {t("取消", "Cancel")}
+                </button>
+              </div>
+            </section>
           )}
-          {issue && !settings && (
-            <p className="mb-muted" role="status">
-              {issue}
+          {w.busy && (
+            <p role="status">
+              {t("正在处理当前委托…", "Processing this order…")}
             </p>
           )}
+          {issue && !settings && <p role="status">{issue}</p>}
           {settings && (
             <form
               className="mb-settings"
@@ -891,76 +911,141 @@ export function DecisionBrief({
               {t("重查保存状态 · 免费", "Check saved status · Free")}
             </button>
           )}
-          <p className="mb-muted">
-            {pack
-              ? t(
-                  "资料缺失会限制分析范围。这里只评估过去的决策，不提供实时交易信号。",
-                  "Missing evidence limits this historical assessment. No live trading signals.",
-                )
-              : t(
-                  "查询公开来源仅需股票代码和日期范围。",
-                  "Public lookups use the ticker and date range.",
-                )}
-          </p>
-        </>
+        </div>
       )}
-      {text && (
-        <>
-          {localContext}
-          {scene.trace?.needs_bars && !p.archived_at && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run("sources")}
-            >
-              {t("补查历史行情 · 免费", "Fetch missing daily prices · Free")}
-            </button>
-          )}
-          <ErrorNote error={w.error} />
-          {issue && <p role="status">{issue}</p>}
-        </>
-      )}
-      {pack && <Sources view={v} />}
-      {checked && v.previous_preview_json && (
-        <details className="mb-payload mb-original">
+      <div className="yv-drawers">
+        <details className="yv-drawer" data-drawer="steps">
           <summary>
-            {t("查看当时发送给模型的资料", "View the original model input")}
+            {t("逐步证据与交易意图", "Evidence and intent by step")} ·{" "}
+            {win?.sequence?.length ?? 0}
           </summary>
-          <pre>{v.previous_preview_json}</pre>
-        </details>
-      )}
-      {v.preview_json && (
-        <details className="mb-payload">
-          <summary>
-            {text
-              ? t("模型输入与用量", "Model input and usage")
-              : checked
-                ? t(
-                    "查看新版拟发送资料与上次用量",
-                    "Next request preview and previous usage",
-                  )
-                : t("预览模型输入", "Preview model input")}
-          </summary>
-          {!!v.attempts && (
-            <p>
+          {v.changed && (
+            <p className="yv-info">
               {t(
-                "这笔已保存的模型请求次数",
-                "Recorded requests for this order",
-              )}{" "}
-              · {v.attempts}
+                "以下为当前资料。旧报告的依据请看原始输入。",
+                "Current evidence only. See original input for the earlier report.",
+              )}
             </p>
           )}
-          {(memo || v.reply_at) && (
-            <p>
-              {memo?.model ?? "DeepSeek"} ·{" "}
-              {memo?.input_tokens ?? v.reply_input ?? "—"} /{" "}
-              {memo?.output_tokens ?? v.reply_output ?? "—"}{" "}
-              {t("输入 / 输出 tokens", "input / output tokens")}
-            </p>
-          )}
-          <pre>{v.preview_json}</pre>
+          {localContext}
+          {pack && <Sources view={v} />}
+          <button className="textlink" onClick={back}>
+            {t("返回报告", "Back to review")} ↑
+          </button>
         </details>
-      )}
+        <details className="yv-drawer" data-drawer="history">
+          <summary>
+            {t("个人习惯与反例", "Habits and counterexamples")}
+            {win?.account && (
+              <>
+                {" "}
+                · {win.account.closed}
+                {t(" 轮开仓前历史", " prior rounds")}
+              </>
+            )}
+          </summary>
+          {win?.account && (
+            <AccountHabits
+              key={v.signature}
+              p={p}
+              profile={win.account}
+              legacy={checked && !v.used_account_history}
+            />
+          )}
+          {habits}
+          {!win?.account && !habits && (
+            <p>
+              {t("暂无可靠的开仓前对照。", "No reliable pre-entry comparison.")}
+            </p>
+          )}
+          <button className="textlink" onClick={back}>
+            {t("返回报告", "Back to review")} ↑
+          </button>
+        </details>
+        {win?.complete && (
+          <details className="yv-drawer">
+            <summary>
+              {t("成交明细与盈亏核对", "Fills and realized results")}
+            </summary>
+            <PositionContext v={v} />
+            <DecisionEvidence view={v} />
+          </details>
+        )}
+        {(v.previous_preview_json ||
+          v.raw ||
+          v.history?.length ||
+          v.preview_json) && (
+          <details
+            className="yv-drawer mb-payload mb-original"
+            data-drawer="original"
+          >
+            <summary>
+              {v.previous_preview_json
+                ? t("查看当时发送给模型的资料", "View the original model input")
+                : t(
+                    "原始输入与双语回答",
+                    "Original request and bilingual reply",
+                  )}
+            </summary>
+            <pre>
+              {v.previous_preview_json ??
+                (!v.changed ? v.preview_json : null) ??
+                t("未保存当时输入", "Original input unavailable")}
+            </pre>
+            {v.raw && <pre>{v.raw}</pre>}
+            {v.history?.map((q, i) => (
+              <details key={q.attempt ?? i}>
+                <summary>
+                  {q.version} · {asDate(q.at, true)} ET
+                </summary>
+                <pre>{q.preview_json}</pre>
+                <pre>{q.raw}</pre>
+                <p>
+                  {q.input_tokens ?? "—"} / {q.output_tokens ?? "—"} tokens
+                </p>
+              </details>
+            ))}
+            <button className="textlink" onClick={back}>
+              {t("返回报告", "Back to review")} ↑
+            </button>
+          </details>
+        )}
+        <details className="yv-drawer mb-payload">
+          <summary>{t("模型用量与评测", "Usage and evaluation")}</summary>
+          <p>
+            {v.report_version ?? dispatch?.version} ·{" "}
+            {t("已保存请求 ", "Recorded requests ")}
+            {v.attempts ?? 0} · {memo?.input_tokens ?? v.reply_input ?? "—"} /{" "}
+            {memo?.output_tokens ?? v.reply_output ?? "—"}{" "}
+            {t("输入 / 输出 tokens", "input / output tokens")}
+          </p>
+          <p>
+            {t("核查版本", "Review checks")} · {v.checker} ·{" "}
+            {v.findings?.length ?? 0}
+            {t(" 处待核实", " flagged")}
+          </p>
+          <fieldset disabled>
+            <legend>
+              {t("反馈预览 · 只读", "Feedback preview · Read only")}
+            </legend>
+            {[
+              t("有帮助", "Helpful"),
+              t("没有回答这笔", "Wrong trade"),
+              t("证据错误", "Incorrect evidence"),
+              t("建议无法执行", "Infeasible action"),
+              t("其他", "Other"),
+            ].map((label) => (
+              <button key={label}>{label}</button>
+            ))}
+          </fieldset>
+          <small>
+            {t(
+              "本页不会写入 TraceDance 或自动调用模型。",
+              "This view does not add TraceDance cases or send model requests.",
+            )}
+          </small>
+        </details>
+      </div>
     </section>
   );
 }

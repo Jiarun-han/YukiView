@@ -1,0 +1,233 @@
+.yv-review {
+  --hairline: color-mix(in srgb, var(--body) 13%, transparent);
+  --quiet: color-mix(in srgb, var(--body) 76%, transparent);
+  --wash: color-mix(in srgb, var(--blue) 5%, var(--surface));
+  container-type: inline-size;
+}
+.yv-id,
+.yv-provenance,
+.yv-query,
+.yv-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
+  color: var(--quiet);
+  line-height: 1.55;
+}
+.yv-id {
+  padding: 10px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.yv-provenance {
+  border-top: 1px solid var(--hairline);
+  padding: 16px 0 8px;
+  gap: 8px;
+}
+.yv-provenance span,
+.yv-id span + span {
+  background: var(--wash);
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+.yv-review .yv-story,
+.yv-review .yv-story .rv-sections {
+  display: block;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+}
+.yv-review .yv-story .yv-part {
+  display: grid;
+  grid-template-columns: clamp(170px, 25%, 250px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  padding: 20px 4px;
+  border-top: 1px solid var(--hairline);
+  max-width: 100%;
+}
+.yv-review .yv-story .yv-part-0 {
+  border-top: 0;
+  padding-top: 12px;
+}
+.yv-review .yv-story .yv-part-3 {
+  border: 1px solid color-mix(in srgb, var(--blue) 17%, transparent);
+  padding: 18px 16px;
+  border-radius: 12px;
+  background: var(--wash);
+  margin: 0 -12px;
+}
+.yv-review .yv-story .yv-part-4 {
+  border: 0;
+}
+.yv-part > div {
+  min-width: 0;
+  max-width: 78ch;
+}
+.yv-review .yv-story h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 0;
+  margin: 0;
+  letter-spacing: 0;
+  font-weight: 650;
+}
+.yv-review .yv-story h3 span {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--blue);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.yv-review .yv-story .rv-section,
+.yv-review .yv-story blockquote {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  min-width: 0;
+  letter-spacing: normal;
+  color: inherit;
+  line-height: 1.76;
+  font-size: 16px;
+  font-weight: 430;
+  white-space: pre-line;
+}
+.yv-review .yv-story .rv-section + .rv-section,
+.yv-review .yv-story .rv-correction,
+.yv-links {
+  margin-top: 10px;
+}
+.yv-review .yv-story .yv-part-0 blockquote {
+  font-size: clamp(19px, 2.1cqi, 23px);
+  line-height: 1.55;
+  font-weight: 650;
+}
+.yv-review .yv-story .yv-part-3 blockquote {
+  font-weight: 550;
+}
+.yv-review .yv-story .rv-correction,
+.yv-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: var(--body);
+  background: color-mix(in srgb, #e99918 12%, var(--surface));
+  font-size: 14px;
+  line-height: 1.6;
+}
+.yv-review .yv-story .rv-correction svg {
+  color: #bd7411;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.yv-tools,
+.yv-drawers {
+  margin-top: 14px;
+}
+.yv-tools:empty,
+.yv-review .mb-actions:empty {
+  display: none;
+}
+.yv-drawer {
+  padding: 0;
+  border-top: 1px solid var(--hairline);
+  scroll-margin-top: 70px;
+}
+.yv-drawer > summary {
+  padding: 16px 2px;
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.45;
+}
+.yv-drawer[open] > summary {
+  color: var(--blue);
+}
+.yv-drawer[open] {
+  padding-bottom: 14px;
+}
+.yv-review .yv-drawer > button {
+  margin-top: 16px;
+}
+.yv-review fieldset {
+  margin: 12px 0;
+  border: 1px solid var(--hairline);
+  min-width: 0;
+  border-radius: 8px;
+}
+.yv-review fieldset button {
+  font-size: 13px;
+  margin: 3px;
+}
+.yv-review pre,
+.cf-report pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-height: 300px;
+  overflow: auto;
+  max-width: 100%;
+  font-size: 12px;
+}
+.yv-review :is(summary, button):focus-visible,
+.cf-options button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.yv-review .mb-checkout {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.yv-review .mb-checkout summary,
+.cf-step summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.yv-review .mb-actions {
+  margin-top: 10px;
+}
+.yv-review .mb-actions button,
+.yv-review .mb-settings input,
+.yv-query button,
+.cf-step button {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width:680px) {
+  .yv-review .yv-story .yv-part {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 16px 0;
+  }
+  .yv-review .yv-story .yv-part-3 {
+    margin: 0 -6px;
+    padding: 13px 10px;
+  }
+  .yv-review .yv-story blockquote {
+    font-size: 15px;
+  }
+  .yv-review .yv-story .yv-part-0 blockquote {
+    font-size: 18px;
+  }
+  .yv-info {
+    flex-wrap: wrap;
+  }
+  .yv-id {
+    gap: 6px;
+  }
+}

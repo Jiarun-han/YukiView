@@ -154,8 +154,14 @@ export function AccountHabits({
   legacy?: boolean;
 }) {
   const [chosen, setChosen] = useState<Signal["comparison"]["topic"]>();
+  const signals =
+    d.primary?.selected_side === "others"
+      ? [d.primary, ...d.signals]
+      : d.signals;
   const s =
-    d.signals.find((x) => x.comparison.topic === chosen) ?? d.signals[0];
+    signals.find((x) => x.comparison.topic === chosen) ??
+    d.primary ??
+    d.signals[0];
   const names = s ? topics[s.comparison.topic] : null;
   const coach = route(
     p.id,
@@ -192,6 +198,25 @@ export function AccountHabits({
           {t("查看全部习惯", "All patterns")} <ArrowUpRight size={14} />
         </a>
       </div>
+      {d.primary ? (
+        <p>
+          {t("当前操作的主要对照", "Main comparison for this order")} ·{" "}
+          {topics[d.primary.comparison.topic][0]} /{" "}
+          {topics[d.primary.comparison.topic][1]} ·{" "}
+          {d.primary.selected_side === "others"
+            ? t("本次属于对照组", "This order is in the control group")
+            : t("本次属于同类组", "This order is in the matching group")}
+        </p>
+      ) : (
+        d.gap && (
+          <p>
+            {t(
+              "本步缺少可靠对照。下方历史仅说明其他步骤的背景。",
+              "No eligible comparison for this step. Other patterns below provide background only.",
+            )}
+          </p>
+        )
+      )}
       <div className="ah-count">
         {t("本轮开仓前 · ", "Before entry · ")}
         {d.orders.toLocaleString("en-US")} {t("笔委托 · ", "orders · ")}
@@ -251,9 +276,9 @@ export function AccountHabits({
         </p>
       ) : (
         <>
-          {d.signals.length > 1 && (
+          {signals.length > 1 && (
             <div className="ah-tabs">
-              {d.signals.map((x) => (
+              {signals.map((x) => (
                 <button
                   type="button"
                   key={x.comparison.topic}
@@ -267,7 +292,8 @@ export function AccountHabits({
           )}
           <div className="ah-read" aria-live="polite">
             <h3>
-              {t("第 " + s.step + " 步", "Step " + s.step)} · {names[0]}
+              {t("第 " + s.step + " 步", "Step " + s.step)} ·{" "}
+              {names[s.selected_side === "others" ? 1 : 0]}
             </h3>
             {d.lower_path &&
               ["lower", "repeat_lower", "later_lower"].includes(

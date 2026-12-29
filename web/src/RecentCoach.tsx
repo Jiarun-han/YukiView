@@ -24,9 +24,12 @@ type Sample = Schema["Group"];
 export function RecentCoach({ p, params }: Screen) {
   const day = params.get("day") || "";
   const q = useRead<Data>(
-    base(p.id) + "/coach/focus" + query({ day }),
+    base(p.id) +
+      "/coach/focus" +
+      query({ day, topic: params.get("topic") || "" }),
     p.id,
     p.data_version,
+    true,
   );
   if (!q.data) return <Pending error={q.error} retry={q.retry} />;
   return (
@@ -67,7 +70,11 @@ function GroupBar({
         <b>{label}</b>
         <span>
           {g.count} {t("轮", "rounds")} · {g.losses} {t("亏", "losses")}
-          {g.symbols ? " · " + g.symbols + t(" 只股票", " stocks") : ""}
+          {g.symbols
+            ? " · " +
+              g.symbols +
+              t(" 只股票", g.symbols === 1 ? " stock" : " stocks")
+            : ""}
         </span>
       </div>
       <div className="cf-axis" aria-hidden="true">
@@ -101,7 +108,7 @@ function Focus({
   setup: boolean;
   onReady: () => void;
 }) {
-  const [chosen, setChosen] = useState<Topic | undefined>(initial);
+  const chosen = d.topic ?? initial;
   const [answer, setAnswer] = useState(d.report);
   const [confirm, ask] = useState(false);
   const w = useWrite(p.id);
@@ -133,9 +140,11 @@ function Focus({
       savingKey(false);
     }
   }
+  const freshTicket = () =>
+    !d.dispatch?.expires_at || Date.parse(d.dispatch.expires_at) > Date.now();
   const report = answer?.report;
   const reading = report?.[language];
-  const groups = d.groups.filter((g) => g.matches.count);
+  const groups = d.groups.filter((g) => g.matches.count || g.topic === chosen);
   const active =
     groups.find((g) => g.topic === (chosen ?? report?.topic)) ?? groups[0];
   const kind = active?.topic;
@@ -145,14 +154,9 @@ function Focus({
     ? [matches[0], ...(otherSign ? [otherSign] : matches.slice(1, 2))]
     : [];
   function selectGroup(topic: Topic) {
-    setChosen(topic);
-    const u = new URLSearchParams(location.hash.split("?")[1] || "");
-    u.set("topic", topic);
-    history.replaceState(
-      history.state,
-      "",
-      route(p.id, "coach?" + u.toString()),
-    );
+    ask(false);
+    if (w.busy || saving) return;
+    location.hash = route(p.id, "coach" + query({ day, topic }));
   }
   const [name, reference] = kind ? topics[kind] : ["", ""];
   const max = active
@@ -168,14 +172,25 @@ function Focus({
       "review" + query({ decision: id, from: "coach", day, topic: kind }),
     );
   const days = day ? query({ day }) : "";
+  const cutoffTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(d.through));
+  const rounds = d.closed_count ?? d.examples.length;
   return (
     <div className="cf">
       <div className="cf-toolbar">
         <div className="gc-day">
-          {day || asDate(d.through)} · {t("全账户", "All history")} {d.orders}{" "}
-          {t("笔委托", "orders")} · {d.closed_count ?? d.examples.length}{" "}
-          {t("轮完整交易", "closed rounds")}
-          {d.symbols ? " · " + d.symbols + t(" 只股票", " stocks") : ""}
+          {day || asDate(d.through)} {cutoffTime} ET ·{" "}
+          {t("全账户", "All history")} {d.orders}{" "}
+          {t("笔委托", d.orders === 1 ? "order" : "orders")} · {rounds}{" "}
+          {t("轮完整交易", rounds === 1 ? "closed round" : "closed rounds")}
+          {d.symbols
+            ? " · " +
+              d.symbols +
+              t(" 只股票", d.symbols === 1 ? " stock" : " stocks")
+            : ""}
         </div>
         <div>
           <input
@@ -185,11 +200,16 @@ function Focus({
             onChange={(e) => {
               location.hash = route(
                 p.id,
-                "coach" + query({ day: e.target.value }),
+                "coach" + query({ day: e.target.value, topic: chosen || "" }),
               );
             }}
           />
           {day && <a href={route(p.id, "coach")}>{t("回到最近", "Latest")}</a>}
+          {chosen && (
+            <a href={route(p.id, "coach" + query({ day }))}>
+              {t("查看全部习惯", "All habits")}
+            </a>
+          )}
           {configured && !p.archived_at && (
             <button
               className="textlink"
@@ -251,7 +271,10 @@ function Focus({
         <>
           <section className="card cf-report">
             <div className="cf-eyebrow">
-              <Sparkles size={16} /> DeepSeek Flash{" "}
+              <Sparkles size={16} /> DeepSeek Flash ·{" "}
+              {chosen
+                ? topics[chosen][0]
+                : t("全部可比习惯", "All comparable habits")}{" "}
               <span>
                 {reading
                   ? t("已保存", "Saved")
@@ -302,10 +325,12 @@ function Focus({
                               "上次回答缺少可核实的对照或行动建议",
                               "Incomplete comparison or action",
                             )
-                        : t(
-                            "哪些习惯最值得调整？",
-                            "Which habit deserves attention?",
-                          )}
+                        : chosen
+                          ? topics[chosen][0]
+                          : t(
+                              "哪些习惯最值得调整？",
+                              "Which habit deserves attention?",
+                            )}
                   </h2>
                   <p>
                     {!d.eligible
@@ -327,12 +352,14 @@ function Focus({
                 {d.eligible &&
                   !p.archived_at &&
                   !confirm &&
+                  !w.error &&
+                  (!configured || !!d.dispatch?.confirmation_id) &&
                   !settings &&
                   (configured ? (
                     <button
                       disabled={w.busy}
                       className="primary"
-                      onClick={() => ask(true)}
+                      onClick={() => (freshTicket() ? ask(true) : onReady())}
                     >
                       {w.busy
                         ? t("分析中…", "Analyzing…")
@@ -347,6 +374,36 @@ function Focus({
             )}
             {confirm && (
               <div className="cf-step">
+                <strong>
+                  {chosen
+                    ? topics[chosen][0]
+                    : t("全部可比习惯", "All comparable habits")}{" "}
+                  · {d.dispatch.version}
+                </strong>
+                <p>
+                  {t("输入保守估算 ", "Conservative input estimate ")}
+                  {d.dispatch.input_estimate} / {d.dispatch.input_limit} ·{" "}
+                  {t("输出上限 ", "Max output ")}
+                  {d.dispatch.output_limit} tokens
+                </p>
+                {answer?.issue && (
+                  <p>
+                    {t(
+                      "前一次请求可能已计费。这次将单独计费。",
+                      "The last call may have been billed. This is a separate paid request.",
+                    )}
+                  </p>
+                )}
+                <details>
+                  <summary>
+                    {t("核对本次完整请求", "Inspect this request")}
+                  </summary>
+                  <pre>
+                    {d.dispatch.system_prompt}
+                    {"\n"}
+                    {d.preview_json}
+                  </pre>
+                </details>
                 <p>
                   {t(
                     "只发送有对照的分组统计和样本数，不发个股、金额或成交记录。中英文一次生成，关闭思考模式。",
@@ -359,23 +416,27 @@ function Focus({
                     className="primary"
                     onClick={() => {
                       ask(false);
+                      if (!freshTicket()) {
+                        onReady();
+                        return;
+                      }
                       void w.send<Schema["CoachAnswer"]>(
                         base(p.id) + "/coach/focus/analyze",
                         {
                           signature: d.signature,
                           consent: true,
                           ...(day ? { day } : {}),
-                          ...(answer?.issue
-                            ? {
-                                retry_paid: true,
-                                previous_attempt: answer.attempt,
-                              }
+                          ...(chosen ? { topic: chosen } : {}),
+                          intent: answer ? "regenerate" : "generate",
+                          confirmation_id: d.dispatch.confirmation_id,
+                          ...(answer
+                            ? { previous_attempt: answer.attempt }
                             : {}),
                         },
                         (r) => {
                           if (r.signature === d.signature) {
                             setAnswer(r);
-                            setChosen(undefined);
+                            if (r.issue) onReady();
                           }
                         },
                       );
@@ -393,6 +454,21 @@ function Focus({
                   </button>
                 </div>
               </div>
+            )}
+            {d.dispatch?.status === "processing" && (
+              <button className="textlink" onClick={onReady}>
+                {t("处理中 · 免费查询状态", "In progress · Check status")}
+              </button>
+            )}
+            {["over_budget", "estimate_unavailable"].includes(
+              d.dispatch?.blocked ?? "",
+            ) && (
+              <p>
+                {t(
+                  "本次输入无法在预算内发送，请选定一个习惯。",
+                  "Input cannot be bounded within budget. Choose a single habit.",
+                )}
+              </p>
             )}
             {!settings && <ErrorNote error={w.error} />}
             {w.error && (
@@ -434,11 +510,18 @@ function Focus({
                   )}
                 </span>
               </div>
+              <p>
+                {t(
+                  "以下对照截至所选日期。打开单笔时只看该轮开仓前已结束的交易。",
+                  "These figures use the selected cutoff. Each order uses only rounds closed before its entry.",
+                )}
+              </p>
               <div className="cf-options">
                 {groups.map((g) => (
                   <button
                     key={g.topic}
-                    aria-pressed={kind === g.topic}
+                    disabled={w.busy || saving}
+                    aria-pressed={chosen === g.topic}
                     onClick={() => selectGroup(g.topic)}
                   >
                     {topics[g.topic][0]}

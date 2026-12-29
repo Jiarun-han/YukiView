@@ -23,6 +23,10 @@ function renderCoach(mode: "empty" | "fresh" | "cached" | "interrupted") {
     report: { topic: "reopen", en: note, zh: note },
   };
   const data = {
+    dispatch: {
+      confirmation_id: "ticket",
+      actions: [mode === "interrupted" ? "regenerate" : "generate"],
+    },
     through: at,
     signature: "preview",
     orders: mode === "empty" ? 0 : 5,
@@ -62,9 +66,9 @@ function renderCoach(mode: "empty" | "fresh" | "cached" | "interrupted") {
         expect(JSON.parse(String(options.body))).toEqual({
           signature: "preview",
           consent: true,
-          ...(mode === "interrupted"
-            ? { retry_paid: true, previous_attempt: "old" }
-            : {}),
+          intent: mode === "interrupted" ? "regenerate" : "generate",
+          confirmation_id: "ticket",
+          ...(mode === "interrupted" ? { previous_attempt: "old" } : {}),
         });
       return new Response(
         JSON.stringify({

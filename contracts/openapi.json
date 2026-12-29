@@ -12,6 +12,17 @@
             "title": "Closed",
             "type": "integer"
           },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
           "interpretation": {
             "anyOf": [
               {
@@ -36,6 +47,21 @@
             "title": "Orders",
             "type": "integer"
           },
+          "primary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_id": {
+            "default": "",
+            "title": "Profile Id",
+            "type": "string"
+          },
           "recurring": {
             "items": {
               "$ref": "#/components/schemas/Recurrence"
@@ -54,6 +80,11 @@
               }
             ],
             "title": "Related Note At"
+          },
+          "rule": {
+            "default": "pre-entry-2",
+            "title": "Rule",
+            "type": "string"
           },
           "sensitivity": {
             "anyOf": [
@@ -192,10 +223,48 @@
       "Approval": {
         "additionalProperties": false,
         "properties": {
+          "confirmation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Id"
+          },
           "consent": {
             "const": true,
             "title": "Consent",
             "type": "boolean"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "read_saved",
+                  "generate",
+                  "regenerate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "previous_attempt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Attempt"
           },
           "retry_paid": {
             "default": false,
@@ -212,6 +281,85 @@
           "consent"
         ],
         "title": "Approval",
+        "type": "object"
+      },
+      "ArchivedAnswer": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "preview_json": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Json"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ArchivedAnswer",
         "type": "object"
       },
       "Ask": {
@@ -698,15 +846,40 @@
             "title": "Can Recheck",
             "type": "boolean"
           },
+          "changed": {
+            "default": false,
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "chart_days": {
+            "default": 49,
+            "title": "Chart Days",
+            "type": "integer"
+          },
+          "checker": {
+            "default": "decision-checks-7",
+            "title": "Checker",
+            "type": "string"
+          },
           "configured": {
             "title": "Configured",
             "type": "boolean"
+          },
+          "dispatch": {
+            "$ref": "#/components/schemas/Dispatch"
           },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Finding"
             },
             "title": "Findings",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ArchivedAnswer"
+            },
+            "title": "History",
             "type": "array"
           },
           "issue": {
@@ -729,6 +902,11 @@
                 "type": "null"
               }
             ]
+          },
+          "old_version": {
+            "default": false,
+            "title": "Old Version",
+            "type": "boolean"
           },
           "pack": {
             "anyOf": [
@@ -773,6 +951,29 @@
             ],
             "title": "Previous Preview Json"
           },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
           "recovered": {
             "default": false,
             "title": "Recovered",
@@ -812,6 +1013,17 @@
             ],
             "title": "Reply Output"
           },
+          "report_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Version"
+          },
           "scene": {
             "$ref": "#/components/schemas/Scene"
           },
@@ -831,6 +1043,7 @@
           }
         },
         "required": [
+          "dispatch",
           "scene",
           "pack",
           "memo",
@@ -1355,6 +1568,9 @@
             "title": "Configured",
             "type": "boolean"
           },
+          "dispatch": {
+            "$ref": "#/components/schemas/Dispatch"
+          },
           "eligible": {
             "title": "Eligible",
             "type": "boolean"
@@ -1437,6 +1653,27 @@
             "format": "date-time",
             "title": "Through",
             "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lower",
+                  "reopen",
+                  "quick",
+                  "trim",
+                  "overnight",
+                  "add",
+                  "repeat_lower",
+                  "later_lower"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [
@@ -1446,6 +1683,7 @@
           "groups",
           "latest",
           "symbol",
+          "dispatch",
           "configured",
           "signature",
           "report",
@@ -1971,6 +2209,132 @@
           "batch"
         ],
         "title": "Detail",
+        "type": "object"
+      },
+      "Dispatch": {
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "enum": [
+                "read_saved",
+                "generate",
+                "regenerate"
+              ],
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "confirmation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Id"
+          },
+          "counter": {
+            "default": "flash-utf8-ceiling-v1",
+            "title": "Counter",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "input_estimate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Estimate"
+          },
+          "input_limit": {
+            "default": 4000,
+            "title": "Input Limit",
+            "type": "integer"
+          },
+          "may_be_charged": {
+            "default": false,
+            "title": "May Be Charged",
+            "type": "boolean"
+          },
+          "model": {
+            "default": "deepseek-flash",
+            "title": "Model",
+            "type": "string"
+          },
+          "output_limit": {
+            "default": 1800,
+            "title": "Output Limit",
+            "type": "integer"
+          },
+          "status": {
+            "default": "unread",
+            "enum": [
+              "unavailable",
+              "unread",
+              "ready",
+              "processing",
+              "completed",
+              "unknown",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "system_prompt": {
+            "default": "",
+            "title": "System Prompt",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "Dispatch",
         "type": "object"
       },
       "Do": {
@@ -3098,6 +3462,11 @@
           "comparison": {
             "$ref": "#/components/schemas/Comparison"
           },
+          "comparison_id": {
+            "default": "",
+            "title": "Comparison Id",
+            "type": "string"
+          },
           "consistency": {
             "enum": [
               "limited",
@@ -3139,6 +3508,31 @@
               }
             ]
           },
+          "grouped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grouped_id": {
+            "default": "",
+            "title": "Grouped Id",
+            "type": "string"
+          },
+          "grouped_matched": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchedCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "matched": {
             "anyOf": [
               {
@@ -3155,6 +3549,11 @@
           },
           "outside": {
             "$ref": "#/components/schemas/Comparison"
+          },
+          "paired_id": {
+            "default": "",
+            "title": "Paired Id",
+            "type": "string"
           },
           "rebound_after": {
             "anyOf": [
@@ -3188,6 +3587,15 @@
               }
             ],
             "title": "Recent Gap"
+          },
+          "selected_side": {
+            "default": "matches",
+            "enum": [
+              "matches",
+              "others"
+            ],
+            "title": "Selected Side",
+            "type": "string"
           },
           "size_change": {
             "anyOf": [
@@ -4345,6 +4753,18 @@
             ],
             "title": "Input Tokens"
           },
+          "judgment": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judgment"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -4531,6 +4951,13 @@
             ],
             "title": "Earnings In"
           },
+          "evidence_state": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Evidence State",
+            "type": "object"
+          },
           "market": {
             "anyOf": [
               {
@@ -4541,6 +4968,22 @@
               }
             ],
             "title": "Market"
+          },
+          "mean_direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up",
+                  "flat",
+                  "down"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Direction"
           },
           "note_before": {
             "default": false,
@@ -4660,6 +5103,28 @@
               }
             ],
             "title": "Stock"
+          },
+          "stock_age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Age Days"
+          },
+          "vs_mean_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Mean Before"
           },
           "vs_previous_close": {
             "anyOf": [
@@ -5303,6 +5768,17 @@
             "default": 0,
             "title": "Additions Seen",
             "type": "integer"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
           },
           "comparable": {
             "default": 0,
@@ -7252,6 +7728,17 @@
       "RequestFocus": {
         "additionalProperties": false,
         "properties": {
+          "confirmation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Id"
+          },
           "consent": {
             "const": true,
             "title": "Consent",
@@ -7268,6 +7755,22 @@
               }
             ],
             "title": "Day"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "read_saved",
+                  "generate",
+                  "regenerate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
           },
           "previous_attempt": {
             "anyOf": [
@@ -7288,6 +7791,27 @@
           "signature": {
             "title": "Signature",
             "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lower",
+                  "reopen",
+                  "quick",
+                  "trim",
+                  "overnight",
+                  "add",
+                  "repeat_lower",
+                  "later_lower"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [
@@ -9175,6 +9699,16 @@
             "title": "Kind",
             "type": "string"
           },
+          "ledger_version": {
+            "default": 0,
+            "title": "Ledger Version",
+            "type": "integer"
+          },
+          "local_scope": {
+            "default": "",
+            "title": "Local Scope",
+            "type": "string"
+          },
           "previous": {
             "title": "Previous",
             "type": "string"
@@ -9528,6 +10062,22 @@
       },
       "Source": {
         "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "comparable": {
+            "default": true,
+            "title": "Comparable",
+            "type": "boolean"
+          },
           "event": {
             "anyOf": [
               {
@@ -9590,6 +10140,26 @@
             ],
             "title": "Opening Gap"
           },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "precision": {
+            "default": "instant",
+            "enum": [
+              "instant",
+              "date"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
           "provider": {
             "title": "Provider",
             "type": "string"
@@ -9613,6 +10183,11 @@
           "url": {
             "title": "Url",
             "type": "string"
+          },
+          "verified": {
+            "default": true,
+            "title": "Verified",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11771,6 +12346,32 @@
                 }
               ],
               "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "lower",
+                    "reopen",
+                    "quick",
+                    "trim",
+                    "overnight",
+                    "add",
+                    "repeat_lower",
+                    "later_lower"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Topic"
             }
           }
         ],

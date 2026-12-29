@@ -93,6 +93,18 @@ export const messages: Record<string, string> = {
     "未找到成交前可核实的资料，模型没有运行。稍后可免费重试。",
     "No sources were available before the trade. No model call was made. Retry for free.",
   ),
+  invalid_time: say(
+    "成交时间不完整或先后顺序异常，请核对原始流水。",
+    "Check missing or invalid execution times in the statement.",
+  ),
+  unknown_opening: say(
+    "缺少期初持仓，请补齐开仓时的流水。",
+    "Import the records showing the opening balance.",
+  ),
+  quantity_gap: say(
+    "相邻委托股数无法衔接，请核对遗漏成交。",
+    "Reconcile the share counts between orders.",
+  ),
   insufficient_evidence: say(
     "交易依据不足，暂时无法解读。",
     "Not enough verified evidence to analyze.",
@@ -280,10 +292,16 @@ export async function request<T>(
     );
   return result;
 }
-export function useRead<T>(url: string, owner?: string, revision = 0) {
+export function useRead<T>(
+  url: string,
+  owner?: string,
+  revision = 0,
+  strictRevision = false,
+) {
   const [state, set] = useState<{
     url: string;
     owner?: string;
+    revision?: number;
     data?: T;
     meta?: Schema["Meta"];
     error?: string;
@@ -295,15 +313,19 @@ export function useRead<T>(url: string, owner?: string, revision = 0) {
 
     request<T>(url, owner, undefined, c.signal)
       .then((result) => {
-        if (!c.signal.aborted) set({ url, owner, ...result });
+        if (!c.signal.aborted) set({ url, owner, revision, ...result });
       })
       .catch((e) => {
-        if (!c.signal.aborted) set({ url, owner, error: e.message });
+        if (!c.signal.aborted) set({ url, owner, revision, error: e.message });
       });
     return () => c.abort();
   }, [url, owner, seq, revision]);
   return {
-    ...(url === state.url && owner === state.owner ? state : {}),
+    ...(url === state.url &&
+    owner === state.owner &&
+    (!strictRevision || revision === state.revision)
+      ? state
+      : {}),
     retry: () => reload((v) => v + 1),
   };
 }

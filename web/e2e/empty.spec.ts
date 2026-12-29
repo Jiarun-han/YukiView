@@ -40,7 +40,9 @@ test("First launch has no ledgers, transactions, reports or evaluation cases", a
   ).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 850 });
   await page.getByRole("link", { name: "AI review", exact: true }).click();
-  await expect(page.getByText("No matching orders.")).toBeVisible();
+  await expect(
+    page.getByText("No trades in this portfolio yet.", { exact: false }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Use light theme" }).click();
   await page.getByRole("link", { name: "TraceDance", exact: true }).click();
   await expect(page.getByText("Start with a real review")).toBeVisible();

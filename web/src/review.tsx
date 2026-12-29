@@ -790,7 +790,26 @@ export function Assistant({ p, params }: Screen) {
         {!list.data ? (
           <Pending error={list.error} retry={list.retry} />
         ) : !list.data.items.length ? (
-          <Empty>{localize("没有匹配的委托。", "No matching orders.")}</Empty>
+          <Empty>
+            {symbol || day || cursor ? (
+              <>
+                {localize("没有匹配的委托。", "No matching orders.")}{" "}
+                <a href={route(p.id, "review")} onClick={() => setSymbol("")}>
+                  {localize("查看全部委托", "Show all orders")}
+                </a>
+              </>
+            ) : (
+              <>
+                {localize(
+                  "这个组合还没有交易。",
+                  "No trades in this portfolio yet.",
+                )}{" "}
+                <a href={route(p.id, "imports")}>
+                  {localize("导入交易记录", "Import trades")} →
+                </a>
+              </>
+            )}
+          </Empty>
         ) : (
           list.data.items.map((x) => (
             <div

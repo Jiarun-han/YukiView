@@ -4,13 +4,14 @@ from uuid import UUID
 from fastapi import Request
 from sqlalchemy import Integer, func, select
 
-from app.domain.csv_import import NY
+from app.domain.csv_import import NY, digest
 from app.errors import Problem
 from app.models import Portfolio, Receipt
 from app.models.memory import Item
 from app.schemas import Response
 from app.schemas import coach as s
 from app.services import coach, coach_focus, filings, review_history
+from app.services import review_dispatch as rd
 from app.services.habits import study
 from app.services.history import scope
 from app.services.transactions import respond, write
@@ -24,13 +25,22 @@ ROOT = "/{portfolio_id}/coach"
 
 
 def current_focus(
-    req: Request, db: Db, portfolio_id: UUID, day: date | None
+    req: Request,
+    db: Db,
+    portfolio_id: UUID,
+    day: date | None,
+    topic: review_history.Topic | None = None,
 ) -> tuple[Portfolio, coach_focus.CoachView]:
     p, ledger = access(req, db, portfolio_id)
     now = req.app.state.clock()
     cut = coach.boundary(day, now) if day else now
     data = review_history.focus(db, ledger, cut)
-    item = coach_focus.prepare(data, [p.id, ledger.id], bool(req.app.state.deepseek_key))
+    item = coach_focus.prepare(
+        data,
+        [p.id, ledger.id, p.data_version, day or cut.astimezone(NY).date()],
+        bool(req.app.state.deepseek_key),
+        topic,
+    )
     path = req.url.path.removesuffix("/analyze") + "/analyze"
     previous = db.scalar(
         select(Receipt)
@@ -45,14 +55,36 @@ def current_focus(
     )
     if previous:
         item.report = coach_focus.CoachAnswer.model_validate(previous.response["data"])
+    marker = rd.latest(db, p.owner_id, digest(["coach", item.signature]))
+    last = item.report
+    rd.present(
+        item.dispatch,
+        item.signature,
+        now,
+        last.attempt if last else None,
+        last.issue if last else None,
+        marker,
+        complete=bool(last and not last.issue),
+    )
+    if marker and item.dispatch.attempt != (last.attempt if last else None):
+        item.report = coach_focus.CoachAnswer(
+            signature=item.signature,
+            attempt=marker.response["attempt"],
+            issue="uncertain",
+            sequence=marker.response["sequence"],
+        )
     return p, item
 
 
 @router.get(ROOT + "/focus", operation_id="R65")
 def recent_focus(
-    req: Request, db: Db, portfolio_id: UUID, day: date | None = None
+    req: Request,
+    db: Db,
+    portfolio_id: UUID,
+    day: date | None = None,
+    topic: review_history.Topic | None = None,
 ) -> Response[coach_focus.CoachView]:
-    p, item = current_focus(req, db, portfolio_id, day)
+    p, item = current_focus(req, db, portfolio_id, day, topic)
     return respond(req, item, p)
 
 
@@ -65,18 +97,29 @@ def analyze_focus(
     def act(now: datetime) -> Response[coach_focus.CoachAnswer]:
         if not db.scalar(select(func.pg_try_advisory_xact_lock(int(portfolio_id.hex[:15], 16)))):
             raise Problem(409, "in_progress")
-        p, view = current_focus(req, db, portfolio_id, body.day)
+        p, view = current_focus(req, db, portfolio_id, body.day, body.topic)
         if p.archived_at:
             raise Problem(409, "archived")
         if view.signature != body.signature:
             raise Problem(409, "brief_changed")
         if not view.eligible:
             raise Problem(409, "insufficient_evidence")
-        if view.report and (not view.report.issue or not body.retry_paid):
+        if view.report and body.intent in ("generate", None, "read_saved"):
+            if body.intent == "read_saved" and body.previous_attempt != view.report.attempt:
+                raise Problem(409, "brief_changed")
             return respond(req, view.report, p)
-        if body.retry_paid and (not view.report or body.previous_attempt != view.report.attempt):
-            raise Problem(409, "brief_changed")
-        return respond(req, coach_focus.analyze(view, req.app.state.deepseek_key), p)
+        attempt = rd.reserve(
+            db,
+            p.owner_id,
+            digest(["coach", view.signature]),
+            now,
+            view.signature,
+            view.dispatch,
+            body.intent,
+            body.confirmation_id,
+            body.previous_attempt,
+        )
+        return respond(req, coach_focus.analyze(view, req.app.state.deepseek_key, attempt), p)
 
     return write(req, db, key, body, 200, coach_focus.CoachAnswer, act, portfolio_id)
 

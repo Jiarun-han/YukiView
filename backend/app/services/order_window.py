@@ -21,6 +21,7 @@ from app.services.valuation import dollars
 
 
 class OrderWindow(BaseModel):
+    blocked_reason: str | None = None
     prior_note_steps: list[int] = Field(default_factory=list)
     account: account_habits.AccountHabits | None = None
     sequence: list[rr.Step] = Field(default_factory=list)
@@ -125,9 +126,29 @@ def valid(x: Revision) -> bool:
     )
 
 
+def chain_issue(chain: list[Revision]) -> str | None:
+    # The 101st predecessor is a sentinel, never part of a reconstructed position.
+    if len(chain) > 101:
+        return "history_limit"
+    for i, x in enumerate(chain):
+        if not x.first_at or not x.last_at or x.first_at > x.last_at or x.avg_price <= 0:
+            return "invalid_time" if x.avg_price > 0 else "quantity_gap"
+        previous = chain[i - 1].last_at if i else None
+        if x.interleaved or x.sequence_uncertain or (previous and previous >= x.first_at):
+            return "overlap"
+        if x.before_quantity is None:
+            return "unknown_opening"
+        if not valid(x) or (
+            i and (not x.before_quantity or chain[i - 1].after_quantity != x.before_quantity)
+        ):
+            return "quantity_gap"
+    return None if chain and chain[0].before_quantity == 0 else "unknown_opening"
+
+
 def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindow:
     out = OrderWindow()
     if not valid(r) or not r.first_at:
+        out.blocked_reason = chain_issue([r])
         return out
     from app.services.memory import notes
 
@@ -162,7 +183,6 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
             Revision.portfolio_id == ledger.portfolio_id,
             Revision.ledger_id == ledger.id,
             Decision.symbol == d.symbol,
-            Revision.last_at < r.first_at,
             Revision.decision_id != d.id,
             ~select(newer.id)
             .where(
@@ -174,6 +194,23 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
         )
         .order_by(Revision.last_at.desc(), Revision.id.desc())
     )
+    if r.cycle_id:
+        suspect = db.scalar(
+            base.where(
+                Revision.cycle_id == r.cycle_id,
+                (Revision.first_at.is_(None))
+                | (
+                    (Revision.first_at <= r.first_at)
+                    & ((Revision.last_at.is_(None)) | (Revision.last_at >= r.first_at))
+                ),
+            ).limit(1)
+        )
+        if suspect:
+            out.blocked_reason = (
+                "overlap" if suspect.first_at and suspect.last_at else "invalid_time"
+            )
+            return out
+    base = base.where(Revision.last_at < r.first_at)
     # One extra neighbor establishes the context of the oldest sample.
     window = list(db.scalars(base.limit(25)))
     prior = window[0] if window and valid(window[0]) else None
@@ -245,6 +282,8 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
     if not r.cycle_id:
         # A confirmed flat opening needs no earlier basis. Never infer one for a sale.
         out.complete = bool(r.before_quantity == 0)
+        if not out.complete:
+            out.blocked_reason = "unknown_opening"
         if out.complete:
             out.prior_note_steps = planned([r])
             out.sequence = rr.timeline([r])
@@ -253,19 +292,12 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
             )
         return out
     cycle = [x for x in window if x.cycle_id == r.cycle_id]
-    if cycle and cycle[-1].before_quantity != 0 and len(window) == 25:
-        cycle = list(db.scalars(base.where(Revision.cycle_id == r.cycle_id).limit(100)))
+    if len(window) == 25 and r.before_quantity and (not cycle or cycle[-1].before_quantity != 0):
+        cycle = list(db.scalars(base.where(Revision.cycle_id == r.cycle_id).limit(101)))
     chain = [*reversed(cycle), r]
-    if chain[0].before_quantity != 0 or any(not valid(x) for x in chain):
+    out.blocked_reason = chain_issue(chain)
+    if out.blocked_reason:
         return out
-    for earlier, later in zip(chain, chain[1:], strict=False):
-        if (
-            not earlier.last_at
-            or not later.first_at
-            or earlier.last_at >= later.first_at
-            or earlier.after_quantity != later.before_quantity
-        ):
-            return out
     out.prior_note_steps = planned(chain)
     out.sequence = rr.timeline(chain)
     first = chain[0]
@@ -315,6 +347,8 @@ def inspect(db: Session, ledger: Ledger, d: Decision, r: Revision) -> OrderWindo
         if v is not None:
             amounts[rid] = amounts.get(rid, D(0)) + abs(D(v))
     if rows and any(quantities.get(x.id) != x.filled_quantity for x in chain):
+        out.blocked_reason = "quantity_gap"
+        out.complete = False
         return out
     out.statement = statement
     cost = Fraction()

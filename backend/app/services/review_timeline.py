@@ -59,6 +59,10 @@ class ReviewSettings(BaseModel):
 class Moment(BaseModel):
     step: int
     role: str
+    vs_mean_before: str | None = None
+    mean_direction: Literal["up", "flat", "down"] | None = None
+    stock_age_days: int | None = None
+    evidence_state: dict[str, str] = Field(default_factory=dict)
     prior_day: date | None = None
     stock: str | None = None
     market: str | None = None
@@ -113,7 +117,7 @@ def bar(
     """Take a previous completed bar, never the trading day's later close.
     Legacy snapshots can contain a previous-close pair but no earlier return.
     """
-    if not source:
+    if not source or not source.verified or not source.comparable:
         return None, None, None, None
     day = at.astimezone(NY).date()
     prev = None
@@ -156,13 +160,65 @@ def pct(x: D) -> str:
     return f"{x * 100:+.2f}%"
 
 
+def status(src: pc.Source, sources: list[pc.Source], at: datetime) -> str:
+    day = at.astimezone(NY).date()
+
+    def visible(item: pc.Source) -> bool:
+        return item.published.timestamp() < at.timestamp() and (
+            item.precision != "date" or item.published.astimezone(NY).date() < day
+        )
+
+    if (
+        not src.verified
+        or src.provider.startswith("Google News")
+        or src.extract.startswith("Unverified")
+    ):
+        return "unverified"
+    if not src.comparable:
+        return "conflict"
+    if src.kind in ("market", "benchmark"):
+        if not src.sessions and not visible(src):
+            return "not_yet_public"
+        prior, move, close, _ = bar(src, at, day)
+        if not prior or not (move or close):
+            return "stale"
+        for other in sources:
+            if other is src or other.kind != src.kind or not other.verified or not other.comparable:
+                continue
+            d, ret, price, _ = bar(other, at, day)
+            if d == prior and (
+                (ret and move and move != ret) or (price and close and price != close)
+            ):
+                return "conflict"
+        return "usable"
+    if not visible(src):
+        return "not_yet_public"
+    if (day - src.published.astimezone(NY).date()).days > (10 if src.kind == "news" else 185):
+        return "stale"
+    if src.kind == "calendar" and (not src.event or src.event < day):
+        return "stale"
+    if src.kind == "earnings":
+        if not src.extract.strip() or src.extract == src.title:
+            return "unverified"
+        # Do not silently reconcile incompatible filings or unlabelled revisions.
+        for other in sources:
+            if other is src or other.kind != src.kind or not visible(other) or not other.verified:
+                continue
+            same = (
+                src.period == other.period
+                if src.period and other.period
+                else src.title == other.title or src.published == other.published
+            )
+            if same and (src.basis != other.basis or src.extract.strip() != other.extract.strip()):
+                return "conflict"
+    return "usable"
+
+
 def build(w: OrderWindow, pack: pc.Evidence | None, settings: ReviewSettings) -> Trace | None:
     if not w.sequence or not w.complete:
         return None
     target = w.sequence[-1].at.astimezone(NY).date()
     sources = pack.sources if pack else []
-    market = next((x for x in sources if x.kind == "market"), None)
-    benchmark = next((x for x in sources if x.kind == "benchmark"), None)
     sector = (
         pack.sector if pack and pack.sector_symbol == settings.sector and settings.sector else None
     )
@@ -207,16 +263,35 @@ def build(w: OrderWindow, pack: pc.Evidence | None, settings: ReviewSettings) ->
             role = "reduce"
         if purchase:
             last_buy = trade
+        states = {str(i): status(src, sources, step.at) for i, src in enumerate(sources, 1)}
+        valid_sources = [x for i, x in enumerate(sources, 1) if states[str(i)] == "usable"]
+        market = next((x for x in valid_sources if x.kind == "market"), None)
+        benchmark = next(
+            (
+                x
+                for x in valid_sources
+                if x.kind == "benchmark" and market and x.basis == market.basis
+            ),
+            None,
+        )
         prev, move, close, opening = bar(market, step.at, target)
         bench_day, broad, _, _ = bar(benchmark, step.at, target)
         sector_day, peer, _, _ = bar(sector, step.at, target)
         row = Moment(
             step=step.ordinal,
             role=role,
+            evidence_state=states,
+            stock_age_days=(day - prev).days if prev else None,
+            vs_mean_before=pct(trade / old_cost - 1) if old_cost else None,
+            mean_direction=("up" if trade > old_cost else "down" if trade < old_cost else "flat")
+            if old_cost and purchase
+            else None,
             prior_day=prev,
             stock=move,
             market=broad if bench_day == prev and prev else None,
-            sector=peer if sector_day == prev and prev else None,
+            sector=peer
+            if sector_day == prev and prev and sector and market and sector.basis == market.basis
+            else None,
             vs_previous_close=pct(trade / close - 1)
             if close and abs(trade / close - 1) <= D("0.4")
             else None,
@@ -232,11 +307,7 @@ def build(w: OrderWindow, pack: pc.Evidence | None, settings: ReviewSettings) ->
             row.rebound_before = pct(old_cost / trade - 1)
             row.rebound_after = pct(cost / trade - 1)
         for i, src in enumerate(sources, 1):
-            if src.kind in ("market", "benchmark") or src.published >= step.at:
-                continue
-            if src.kind == "news" and (
-                src.provider.startswith("Google News") or src.extract.startswith("Unverified")
-            ):
+            if src.kind in ("market", "benchmark") or states[str(i)] != "usable":
                 continue
             row.sources.append(i)
             row.public_days[str(i)] = (day - src.published.astimezone(NY).date()).days
@@ -266,7 +337,7 @@ def build(w: OrderWindow, pack: pc.Evidence | None, settings: ReviewSettings) ->
         missing.append("open")
     if not any(x.kind == "earnings" and i in rows[-1].sources for i, x in enumerate(sources, 1)):
         missing.append("earnings")
-    if not any(x.earnings_in is not None for x in rows):
+    if rows[-1].earnings_in is None:
         missing.append("calendar")
     if not any(x.kind == "news" and i in rows[-1].sources for i, x in enumerate(sources, 1)):
         missing.append("verified_news")
@@ -285,7 +356,17 @@ def for_model(trace: Trace, order: dict[str, Any]) -> dict[str, Any]:
             continue
         point = row.model_dump(
             exclude_none=True,
-            exclude={"prior_day", "note_before", "stated", "opening_relative", "sources"},
+            exclude={
+                "evidence_state",
+                "mean_direction",
+                "stock_age_days",
+                "vs_mean_before",
+                "prior_day",
+                "note_before",
+                "stated",
+                "opening_relative",
+                "sources",
+            },
         )
         if row.stated:
             point["recollection"] = row.stated.model_dump(exclude={"step"}, exclude_none=True)

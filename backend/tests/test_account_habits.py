@@ -40,8 +40,8 @@ def test_all_history_includes_earliest_orders_excludes_future_and_current_episod
     profile = ah.profile(idx, seq, "NOW", False)
     assert profile.orders == 181 and profile.closed == 60 and profile.symbols == 5
     assert profile.smaller_openings == 60 and profile.recurring[0].topic == "lower"
-    assert profile.signals[0].comparison.topic == "lower"
-    lower = profile.signals[0]
+    assert profile.primary is None or profile.primary.comparison.topic == "trim"
+    lower = next(x for x in profile.signals if x.comparison.topic == "lower")
     assert lower.step == 2 and lower.comparison.matches.count == 30
     assert lower.comparison.others.count == 30
     assert lower.comparison.matches.losses == 29 and lower.example_win and lower.example_loss
@@ -51,7 +51,7 @@ def test_all_history_includes_earliest_orders_excludes_future_and_current_episod
     )
     assert ah.profile(idx, seq[:1], "NOW", False).signals == []
     assert ah.profile(idx, seq[:1], "NOW", False).recurring == profile.recurring
-    assert ah.profile(idx, seq[:2], "NOW", False).signals[0] == lower
+    assert lower in ah.profile(idx, seq[:2], "NOW", False).signals
     payload = json.dumps(ah.for_model(profile))
     assert "rise_to_gross_cost_before_after" in payload and "33.33%" in payload
     for private in [

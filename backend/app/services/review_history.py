@@ -122,7 +122,7 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
             continue
         # For entries at the left edge we may be missing an earlier sale that day.
         if r.before_quantity == 0 and (
-            r.first_at.astimezone(NY).date() > window_start
+            (not prev and r.first_at.astimezone(NY).date() > window_start)
             or (
                 prev
                 and valid(prev)

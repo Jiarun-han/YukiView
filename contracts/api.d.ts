@@ -1059,14 +1059,27 @@ export interface components {
             before: string;
             /** Closed */
             closed: number;
+            /** Gap */
+            gap?: string | null;
             interpretation?: components["schemas"]["OrderGrouping"] | null;
             lower_path?: components["schemas"]["AddPath"] | null;
             /** Orders */
             orders: number;
+            primary?: components["schemas"]["HabitSignal"] | null;
+            /**
+             * Profile Id
+             * @default
+             */
+            profile_id: string;
             /** Recurring */
             recurring: components["schemas"]["Recurrence"][];
             /** Related Note At */
             related_note_at?: string | null;
+            /**
+             * Rule
+             * @default pre-entry-2
+             */
+            rule: string;
             sensitivity?: components["schemas"]["Sensitivity"] | null;
             /** Signals */
             signals: components["schemas"]["HabitSignal"][];
@@ -1110,11 +1123,17 @@ export interface components {
         };
         /** Approval */
         Approval: {
+            /** Confirmation Id */
+            confirmation_id?: string | null;
             /**
              * Consent
              * @constant
              */
             consent: true;
+            /** Intent */
+            intent?: ("read_saved" | "generate" | "regenerate") | null;
+            /** Previous Attempt */
+            previous_attempt?: string | null;
             /**
              * Retry Paid
              * @default false
@@ -1122,6 +1141,23 @@ export interface components {
             retry_paid: boolean;
             /** Signature */
             signature: string;
+        };
+        /** ArchivedAnswer */
+        ArchivedAnswer: {
+            /** At */
+            at?: string | null;
+            /** Attempt */
+            attempt?: string | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Preview Json */
+            preview_json?: string | null;
+            /** Raw */
+            raw?: string | null;
+            /** Version */
+            version: string;
         };
         /** Ask */
         Ask: {
@@ -1327,13 +1363,36 @@ export interface components {
              * @default false
              */
             can_recheck: boolean;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+            /**
+             * Chart Days
+             * @default 49
+             */
+            chart_days: number;
+            /**
+             * Checker
+             * @default decision-checks-7
+             */
+            checker: string;
             /** Configured */
             configured: boolean;
+            dispatch: components["schemas"]["Dispatch"];
             /** Findings */
             findings?: components["schemas"]["Finding"][];
+            /** History */
+            history?: components["schemas"]["ArchivedAnswer"][];
             /** Issue */
             issue?: string | null;
             memo: components["schemas"]["Memo"] | null;
+            /**
+             * Old Version
+             * @default false
+             */
+            old_version: boolean;
             pack: components["schemas"]["Evidence"] | null;
             /** Partial */
             partial?: {
@@ -1345,6 +1404,10 @@ export interface components {
             preview_json: string | null;
             /** Previous Preview Json */
             previous_preview_json?: string | null;
+            /** Raw */
+            raw?: string | null;
+            /** Recorded At */
+            recorded_at?: string | null;
             /**
              * Recovered
              * @default false
@@ -1356,6 +1419,8 @@ export interface components {
             reply_input?: number | null;
             /** Reply Output */
             reply_output?: number | null;
+            /** Report Version */
+            report_version?: string | null;
             scene: components["schemas"]["Scene"];
             /** Signature */
             signature: string;
@@ -1538,6 +1603,7 @@ export interface components {
             closed_count?: number | null;
             /** Configured */
             configured: boolean;
+            dispatch: components["schemas"]["Dispatch"];
             /** Eligible */
             eligible: boolean;
             /** Examples */
@@ -1566,6 +1632,8 @@ export interface components {
              * Format: date-time
              */
             through: string;
+            /** Topic */
+            topic?: ("lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower") | null;
         };
         /** Coaching */
         Coaching: {
@@ -1756,6 +1824,62 @@ export interface components {
             items: components["schemas"]["RowOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** Dispatch */
+        Dispatch: {
+            /**
+             * Actions
+             * @default []
+             */
+            actions: ("read_saved" | "generate" | "regenerate")[];
+            /** Attempt */
+            attempt?: string | null;
+            /** Blocked */
+            blocked?: string | null;
+            /** Confirmation Id */
+            confirmation_id?: string | null;
+            /**
+             * Counter
+             * @default flash-utf8-ceiling-v1
+             */
+            counter: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Input Estimate */
+            input_estimate?: number | null;
+            /**
+             * Input Limit
+             * @default 4000
+             */
+            input_limit: number;
+            /**
+             * May Be Charged
+             * @default false
+             */
+            may_be_charged: boolean;
+            /**
+             * Model
+             * @default deepseek-flash
+             */
+            model: string;
+            /**
+             * Output Limit
+             * @default 1800
+             */
+            output_limit: number;
+            /**
+             * Status
+             * @default unread
+             * @enum {string}
+             */
+            status: "unavailable" | "unread" | "ready" | "processing" | "completed" | "unknown" | "failed";
+            /**
+             * System Prompt
+             * @default
+             */
+            system_prompt: string;
+            /** Version */
+            version: string;
         };
         /** Do */
         Do: {
@@ -2190,6 +2314,11 @@ export interface components {
         HabitSignal: {
             comparison: components["schemas"]["Comparison"];
             /**
+             * Comparison Id
+             * @default
+             */
+            comparison_id: string;
+            /**
              * Consistency
              * @enum {string}
              */
@@ -2198,16 +2327,34 @@ export interface components {
             earlier_gap?: number | null;
             example_loss?: components["schemas"]["HabitCase"] | null;
             example_win?: components["schemas"]["HabitCase"] | null;
+            grouped?: components["schemas"]["Comparison"] | null;
+            /**
+             * Grouped Id
+             * @default
+             */
+            grouped_id: string;
+            grouped_matched?: components["schemas"]["MatchedCheck"] | null;
             matched?: components["schemas"]["MatchedCheck"] | null;
             /** Occurrences */
             occurrences: number;
             outside: components["schemas"]["Comparison"];
+            /**
+             * Paired Id
+             * @default
+             */
+            paired_id: string;
             /** Rebound After */
             rebound_after?: number | null;
             /** Rebound Before */
             rebound_before?: number | null;
             /** Recent Gap */
             recent_gap?: number | null;
+            /**
+             * Selected Side
+             * @default matches
+             * @enum {string}
+             */
+            selected_side: "matches" | "others";
             /** Size Change */
             size_change?: number | null;
             /** Step */
@@ -2587,6 +2734,10 @@ export interface components {
             focus_step?: number | null;
             /** Input Tokens */
             input_tokens?: number | null;
+            /** Judgment */
+            judgment?: {
+                [key: string]: unknown;
+            } | null;
             /** Model */
             model: string;
             /** Output Tokens */
@@ -2653,8 +2804,14 @@ export interface components {
             budget: "unknown" | "exceeded" | "within";
             /** Earnings In */
             earnings_in?: number | null;
+            /** Evidence State */
+            evidence_state?: {
+                [key: string]: string;
+            };
             /** Market */
             market?: string | null;
+            /** Mean Direction */
+            mean_direction?: ("up" | "flat" | "down") | null;
             /**
              * Note Before
              * @default false
@@ -2687,6 +2844,10 @@ export interface components {
             step: number;
             /** Stock */
             stock?: string | null;
+            /** Stock Age Days */
+            stock_age_days?: number | null;
+            /** Vs Mean Before */
+            vs_mean_before?: string | null;
             /** Vs Previous Close */
             vs_previous_close?: string | null;
         };
@@ -2890,6 +3051,8 @@ export interface components {
              * @default 0
              */
             additions_seen: number;
+            /** Blocked Reason */
+            blocked_reason?: string | null;
             /**
              * Comparable
              * @default 0
@@ -3549,6 +3712,8 @@ export interface components {
         };
         /** RequestFocus */
         RequestFocus: {
+            /** Confirmation Id */
+            confirmation_id?: string | null;
             /**
              * Consent
              * @constant
@@ -3556,6 +3721,8 @@ export interface components {
             consent: true;
             /** Day */
             day?: string | null;
+            /** Intent */
+            intent?: ("read_saved" | "generate" | "regenerate") | null;
             /** Previous Attempt */
             previous_attempt?: string | null;
             /**
@@ -3565,6 +3732,8 @@ export interface components {
             retry_paid: boolean;
             /** Signature */
             signature: string;
+            /** Topic */
+            topic?: ("lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower") | null;
         };
         /** ResponseNote */
         ResponseNote: {
@@ -4228,6 +4397,16 @@ export interface components {
             identity: string;
             /** Kind */
             kind: string;
+            /**
+             * Ledger Version
+             * @default 0
+             */
+            ledger_version: number;
+            /**
+             * Local Scope
+             * @default
+             */
+            local_scope: string;
             /** Previous */
             previous: string;
             /** Price */
@@ -4335,6 +4514,13 @@ export interface components {
         };
         /** Source */
         Source: {
+            /** Basis */
+            basis?: string | null;
+            /**
+             * Comparable
+             * @default true
+             */
+            comparable: boolean;
             /** Event */
             event?: string | null;
             /** Extract */
@@ -4350,6 +4536,14 @@ export interface components {
             opening_at?: string | null;
             /** Opening Gap */
             opening_gap?: string | null;
+            /** Period */
+            period?: string | null;
+            /**
+             * Precision
+             * @default instant
+             * @enum {string}
+             */
+            precision: "instant" | "date";
             /** Provider */
             provider: string;
             /**
@@ -4363,6 +4557,11 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+            /**
+             * Verified
+             * @default true
+             */
+            verified: boolean;
         };
         /** Start */
         Start: {
@@ -5543,6 +5742,7 @@ export interface operations {
         parameters: {
             query?: {
                 day?: string | null;
+                topic?: ("lower" | "reopen" | "quick" | "trim" | "overnight" | "add" | "repeat_lower" | "later_lower") | null;
             };
             header?: never;
             path: {
