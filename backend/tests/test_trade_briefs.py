@@ -153,6 +153,15 @@ def example_api(api):
 @pytest.mark.parametrize("bad_reference", [False, True])
 def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, bad_reference):
     base = example_api(api)
+    listing = base.rsplit("/", 2)[0]
+
+    def record():
+        page = api.c.get(listing).json()["data"]["items"]
+        entry = next(row for row in page if row["id"] == base.split("/")[-2])
+        assert not {"reports", "memo", "raw", "saved", "context"}.intersection(entry)
+        return entry["review_record"]
+
+    assert record() == "none"
     requests = []
 
     def collect(symbol, cut, price, existing):
@@ -269,6 +278,9 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
         post("analyze", first_signature, intent="generate", confirmation_id=ticket).status_code
         == 409
     )
+    assert requests == ["public", "model"]
+    # Even rejected responses must be locatable without implying they passed review.
+    assert record() == "saved"
     assert requests == ["public", "model"]
     if bad_reference:
         assert api.c.get(base).json()["data"]["issue"] == "quality"

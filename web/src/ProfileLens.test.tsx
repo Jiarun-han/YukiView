@@ -84,14 +84,16 @@ it("never labels an earlier answer as newly generated, even when its metadata fa
     old_version: true,
     report_version: "decision-8",
     scene: {},
-    partial: { en: { habit: "path.same" } },
+    partial: { en: { verdict: "Unverified conclusion", habit: "path.same" } },
     findings: [{ code: "prior_frequency", field: "habit", verified: "6/9" }],
   } as unknown as Schema["BriefView"];
   render(<CheckedReply view={v} jump={vi.fn()} />);
   expect(screen.getByText(/V8 · Saved answer/)).toBeTruthy();
   expect(screen.getByText(/6\/9 comparable situations/)).toBeTruthy();
   expect(screen.queryByText("path.same")).toBeNull();
+  expect(screen.queryByText("Unverified conclusion")).toBeNull();
   fireEvent.click(screen.getByText(/Read original and checks/));
   expect(screen.getByText("path.same")).toBeTruthy();
+  expect(screen.getByText("Unverified conclusion")).toBeTruthy();
   expect(fetch).not.toHaveBeenCalled();
 });

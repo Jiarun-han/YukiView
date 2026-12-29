@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { ArrowUpRight, ChartNoAxesColumn } from "lucide-react";
 import { route, type Schema } from "./api";
 import { PriceDirection } from "./BehaviorPath";
 import { names } from "./pathNames";
 import { topics } from "./orderReview";
-import { say as t } from "./language";
+import { language, say as t } from "./language";
 import "./profile9.css";
 
 type Base = Schema["HabitProfile"];
@@ -57,11 +58,13 @@ export function ProfileLens({
   chosen,
   select,
   busy,
+  examples,
 }: {
   profile: Base;
   chosen?: Topic;
   select: (topic: Topic) => void;
   busy: boolean;
+  examples?: ReactNode;
 }) {
   const featured =
     profile.trends.find((x) => x.topic === chosen) ?? profile.trends[0];
@@ -81,87 +84,102 @@ export function ProfileLens({
         </small>
       </div>
       <div className="pf-grid">
-        <div>
+        <div className="pf-focus" aria-live="polite">
           <h2>{topics[x.topic][0]}</h2>
-          <p>
-            {t(
-              "共 " +
-                x.eligible +
-                " 个" +
-                pools[x.topic] +
-                "，其中 " +
-                x.count +
-                " 轮出现这种操作，涉及 " +
-                x.stocks +
-                " 只股票。",
-              "In " +
-                x.count +
-                " of " +
-                x.eligible +
-                " " +
-                pools[x.topic] +
-                ", this occurred across " +
-                x.stocks +
-                " stocks.",
+          <p className="pf-observation">
+            {!x.eligible ? (
+              t("暂无符合条件的轮次。", "No eligible rounds yet.")
+            ) : language === "zh" ? (
+              <>
+                在 {x.eligible} 个{pools[x.topic]}中，<b>{x.count} 轮</b>出现
+                {topics[x.topic][0]}，其中 <b>{x.losses} 轮</b>整轮毛亏。
+              </>
+            ) : (
+              <>
+                Of {x.eligible} {pools[x.topic]}, <b>{x.count}</b> matched this
+                pattern. <b>{x.losses}</b> of those ended in a gross loss.
+              </>
             )}
           </p>
-          <div className="pf-stats">
-            <div>
-              <strong>{ratio(x.count, x.eligible)}</strong>
-              {t("出现比例", "Frequency")}
+          {x.count > 0 && (
+            <div className="pf-outcome-band">
+              <div aria-hidden="true">
+                <i style={{ width: ratio(x.losses, x.count) }} />
+              </div>
+              <div>
+                <span>
+                  {t("毛亏", "Gross loss")} <b>{x.losses}</b>
+                </span>
+                <span>
+                  {t("持平或盈利", "Flat or profitable")}{" "}
+                  <b>{x.count - x.losses}</b>
+                </span>
+              </div>
             </div>
-            <div>
-              <strong>
-                {x.losses} / {x.count || "—"}
-              </strong>
-              {t("其中整轮毛亏", "Gross losses among matches")}
-            </div>
-          </div>
-          <p>
-            {x.comparable
-              ? t(
-                  "最近 30 轮中，符合比较条件的 " +
-                    x.recent_eligible +
-                    " 轮里出现 " +
-                    x.recent +
-                    " 次（" +
-                    ratio(x.recent, x.recent_eligible) +
-                    "），此前为 " +
-                    ratio(x.previous, x.previous_eligible) +
-                    "。",
-                  "In the last 30 rounds, " +
-                    x.recent +
-                    " of " +
-                    x.recent_eligible +
-                    " eligible rounds matched (" +
-                    ratio(x.recent, x.recent_eligible) +
-                    "), versus " +
-                    ratio(x.previous, x.previous_eligible) +
-                    " earlier.",
-                )
-              : t(
-                  "近期或更早的可比样本不足，暂不判断习惯是否改变。",
-                  "Too little comparable history to assess a recent shift.",
-                )}
-          </p>
-          {grouped && (
-            <p>
-              {t(
-                "合并可能的拆单后为 ",
-                "Grouping potential split fills gives ",
-              )}
-              {x.grouped_count} / {x.grouped_eligible}
-              {t("。", ".")}
-            </p>
           )}
           <small>
             {t(
-              "同一轮可有多种行为。整轮亏损不能归因于其中一次操作。",
-              "Patterns overlap. A losing round cannot establish which decision caused the loss.",
+              "整轮盈亏无法归因于单次操作。",
+              "A round’s outcome cannot be attributed to one decision.",
             )}
           </small>
+          {examples}
+          <details className="profile-method">
+            <summary>
+              {t("样本范围与近期变化", "Coverage and recent shifts")}
+            </summary>
+            <p>
+              {t(
+                "涉及 " + x.stocks + " 只股票，同一轮可能出现多种行为。",
+                "Across " +
+                  x.stocks +
+                  " stocks. One round can include multiple patterns.",
+              )}
+            </p>
+            <p>
+              {x.comparable
+                ? t(
+                    "最近 30 轮中，符合比较条件的 " +
+                      x.recent_eligible +
+                      " 轮里出现 " +
+                      x.recent +
+                      " 次（" +
+                      ratio(x.recent, x.recent_eligible) +
+                      "），此前为 " +
+                      ratio(x.previous, x.previous_eligible) +
+                      "。",
+                    "In the last 30 rounds, " +
+                      x.recent +
+                      " of " +
+                      x.recent_eligible +
+                      " eligible rounds matched (" +
+                      ratio(x.recent, x.recent_eligible) +
+                      "), versus " +
+                      ratio(x.previous, x.previous_eligible) +
+                      " earlier.",
+                  )
+                : t(
+                    "近期或更早的可比样本不足，暂不判断习惯是否改变。",
+                    "Too little comparable history to assess a recent shift.",
+                  )}
+            </p>
+            {grouped && (
+              <p>
+                {t(
+                  "合并可能的拆单后为 ",
+                  "Grouping potential split fills gives ",
+                )}
+                {x.grouped_count} / {x.grouped_eligible}
+                {t("。", ".")}
+              </p>
+            )}
+          </details>
         </div>
-        <div className="pf-select">
+        <div
+          className="pf-select"
+          role="group"
+          aria-label={t("选择交易习惯", "Select a trading habit")}
+        >
           {profile.trends.map((z) => (
             <button
               type="button"
@@ -179,24 +197,17 @@ export function ProfileLens({
   );
 }
 
-function Match({ x }: { x: Hit }) {
+function MatchDetails({ x }: { x: Hit }) {
   const alt = x.contrast;
   const skipped = alt ? x.situations - x.same - alt.other : 0;
+  if (!x.same) return null;
   return (
-    <div className="pf-match">
-      <small>
+    <div className="matched-choice">
+      <b>
         {t("第 ", "Step ")}
         {x.step}
         {t(" 步", "")} · {names[x.action]}
-      </small>
-      <div>
-        <strong>{x.situations ? x.same + " / " + x.situations : "—"}</strong>
-        <span>
-          {x.situations
-            ? t("相似情境中做了相同操作", "same choice in comparable rounds")
-            : t("没有可比记录", "No comparable rounds")}
-        </span>
-      </div>
+      </b>
       {x.same > 0 && (
         <small>
           {t(
@@ -247,6 +258,31 @@ function Match({ x }: { x: Hit }) {
   );
 }
 
+function Match({ x }: { x: Hit }) {
+  return (
+    <div className="pf-match">
+      {x.situations > 0 && (
+        <span className="sample-track" aria-hidden="true">
+          {x.same > 0 && <i style={{ width: ratio(x.same, x.situations) }} />}
+        </span>
+      )}
+      <small>
+        {t("第 ", "Step ")}
+        {x.step}
+        {t(" 步", "")} · {names[x.action]}
+      </small>
+      <div>
+        <strong>{x.situations ? x.same + " / " + x.situations : "—"}</strong>
+        <span>
+          {x.situations
+            ? t("相似情境中做了相同操作", "same choice in comparable rounds")
+            : t("没有可比记录", "No comparable rounds")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function TradeLens({
   account,
   pid,
@@ -272,7 +308,7 @@ export function TradeLens({
         : prev && repeated && focus === prev
           ? x.repeat
             ? t(
-                "两步都曾反复出现，尚不能认定为连续习惯",
+                "两步都出现过，未证实是连续习惯",
                 "Both actions recur, but the sequence is unconfirmed",
               )
             : t(
@@ -342,38 +378,6 @@ export function TradeLens({
         {prev && <Match x={prev} />}
         <Match x={x} />
       </div>
-      {joint && (
-        <p>
-          <b>
-            {t(
-              "这两个动作是否经常连在一起？",
-              "Do the two actions recur together? ",
-            )}
-          </b>
-          {joint.eligible
-            ? t(
-                "按相同的加仓和卖出情境筛选，" +
-                  joint.eligible +
-                  " 轮中有 " +
-                  joint.count +
-                  " 轮也这样卖出，其中 " +
-                  joint.losses +
-                  " 轮最终毛亏。",
-                "Given the same add and sale conditions, " +
-                  joint.count +
-                  " of " +
-                  joint.eligible +
-                  " rounds matched the sale, with " +
-                  joint.losses +
-                  " ending in a gross loss.",
-              )
-            : t(
-                "没有找到同时满足两步条件的历史轮次，不能把各自出现的次数算作连续行为。",
-                "No earlier round matches both contexts. Separate counts cannot establish a recurring sequence.",
-              )}
-        </p>
-      )}
-      <PriceDirection x={x} />
       <div className="pf-outcome">
         <b>{t("能认定是重复犯错吗？", "Evidence of a repeated error? ")}</b>
         {tied
@@ -393,7 +397,7 @@ export function TradeLens({
                 )
               : alternatives?.state === "limited"
                 ? t(
-                    "这一操作或其他选择的可比样本不足，无法据此认定反复失误。",
+                    "可比记录不足，无法认定你在重复犯错。",
                     "Too few similar examples on one or both sides to identify a repeated mistake.",
                   )
                 : null}
@@ -402,41 +406,89 @@ export function TradeLens({
             "相邻买入可能是拆单，分组会影响判断。",
             " Nearby buys may be split orders, making the comparison sensitive to grouping.",
           )}{" "}
-        {sample
-          ? t(
-              "第 " +
-                sample.step +
-                " 步的相似操作中，随后没有再买的 " +
-                sample.measured +
-                " 轮里，卖出均价高于该笔成交价 " +
-                sample.above +
-                " 轮、低于 " +
-                sample.below +
-                " 轮" +
-                (sample.measured - sample.above - sample.below
-                  ? "，其余持平"
-                  : "") +
-                "。",
-              "After similar step " +
-                sample.step +
-                " actions with no further buys, the average sale price finished higher in " +
-                sample.above +
-                " and lower in " +
-                sample.below +
-                " of " +
-                sample.measured +
-                " rounds.",
-            )
-          : x.action === "exit"
-            ? t(
-                "清仓后没有继续持有的成交结果。无法凭整轮盈亏判断卖早了。",
-                "No holding outcome is observed after an exit. Whole-round P&L cannot establish an early sale.",
-              )
-            : t(
-                "成交能核实操作，缺少独立证据判断它是否反复造成损失。",
-                "Fills establish the action. Its effect on losses is not established.",
-              )}
+        {(!alternatives ||
+          alternatives.state === "sensitive" ||
+          x.action === "possible_split") &&
+          !tied &&
+          t(
+            "成交只能确认操作，暂时无法判断它是否造成损失。",
+            "The fills confirm the choice. Its effect on losses remains unclear.",
+          )}
       </div>
+      <details className="pf-evidence">
+        <summary>{t("对照条件与反例", "Comparisons and exceptions")}</summary>
+        {prev && <MatchDetails x={prev} />}
+        <MatchDetails x={x} />
+        {joint && (
+          <p>
+            <b>
+              {t(
+                "这两个动作是否经常连在一起？",
+                "Do the two actions recur together? ",
+              )}
+            </b>
+            {joint.eligible
+              ? t(
+                  "按相同的加仓和卖出情境筛选，" +
+                    joint.eligible +
+                    " 轮中有 " +
+                    joint.count +
+                    " 轮也这样卖出，其中 " +
+                    joint.losses +
+                    " 轮最终毛亏。",
+                  "Given the same add and sale conditions, " +
+                    joint.count +
+                    " of " +
+                    joint.eligible +
+                    " rounds matched the sale, with " +
+                    joint.losses +
+                    " ending in a gross loss.",
+                )
+              : t(
+                  "没有找到同时满足两步条件的历史轮次，不能把各自出现的次数算作连续行为。",
+                  "No earlier round matches both contexts. Separate counts cannot establish a recurring sequence.",
+                )}
+          </p>
+        )}
+        <PriceDirection x={x} />
+        <p>
+          {" "}
+          {sample
+            ? t(
+                "第 " +
+                  sample.step +
+                  " 步的相似操作中，随后没有再买的 " +
+                  sample.measured +
+                  " 轮里，卖出均价高于该笔成交价 " +
+                  sample.above +
+                  " 轮、低于 " +
+                  sample.below +
+                  " 轮" +
+                  (sample.measured - sample.above - sample.below
+                    ? "，其余持平"
+                    : "") +
+                  "。",
+                "After similar step " +
+                  sample.step +
+                  " actions with no further buys, the average sale price finished higher in " +
+                  sample.above +
+                  " and lower in " +
+                  sample.below +
+                  " of " +
+                  sample.measured +
+                  " rounds.",
+              )
+            : x.action === "exit"
+              ? t(
+                  "清仓后没有继续持有的成交结果。无法凭整轮盈亏判断卖早了。",
+                  "No holding outcome is observed after an exit. Whole-round P&L cannot establish an early sale.",
+                )
+              : t(
+                  "成交能核实操作，缺少独立证据判断它是否反复造成损失。",
+                  "Fills establish the action. Its effect on losses is not established.",
+                )}
+        </p>
+      </details>
       <div className="pf-links">
         <button className="textlink" onClick={more}>
           {t("查看匹配依据与反例", "Inspect matches and exceptions")} ↓

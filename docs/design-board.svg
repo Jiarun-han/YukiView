@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="690" viewBox="0 0 1200 690" role="img" aria-labelledby="title description">
+<title id="title">YukiView · 交易工作台视觉方向</title><desc id="description">墨色索引栏、白底图表、交易记录、个人习惯对照与带出处的决策复盘。抽象示意图不含交易数据。</desc>
+<style>text{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;font-size:16px;fill:#132c30}.sub{fill:#506568;font-size:15px}.big{font-size:30px;font-weight:650}.mid{font-weight:600;font-size:19px}.light{fill:#fff}.mint{fill:#9ee6d7}.rule{stroke:#dbe5e2;stroke-width:1}</style>
+<rect width="1200" height="690" fill="#f5f7f6"/><path fill="#112b30" d="M0 0h220v690H0z"/>
+<g transform="translate(30 55)"><text class="big light">YukiView</text><text y="46" class="mint">工作台视觉方向</text>
+<path d="M0 74h160" stroke="#39615f"/><text y="123" class="light">01　盈亏与时间</text><text y="175" class="light">02　行为对照</text><text y="227" class="light">03　判断与依据</text>
+<text y="548" class="mint">Inter Variable</text><text y="577" class="light">中文系统字体</text></g>
+<g transform="translate(265 56)"><text class="big">看清变化，定位交易，核对判断。</text><text class="sub" y="36">交易报告的对齐方式  /  单笔复盘的阅读顺序  /  保留清楚的时间与来源</text>
+<g transform="translate(0 76)"><rect width="542" height="270" rx="8" fill="#fff"/><text x="22" y="36" class="mid">曲线与选择点</text><text x="22" y="64" class="sub">TradingView　从期间变化进入一个交易日</text>
+<path d="M24 111h490m-490 52h490m-490 52h490" class="rule" stroke-dasharray="4 4"/><path d="M24 202l42 -15 12 4 25 -15 23 10 34 -43 34 8 24 -17 22 17 28 -12 20 24 30 -9 36 -20 11 8 27 -26 22 7 28 -20 32 20 40 -16" stroke="#087d76" stroke-width="3" fill="none"/><path d="M392 84v150" stroke="#087d76" stroke-dasharray="3 4"/><circle cx="392" cy="116" r="6" fill="#087d76" stroke="#fff" stroke-width="2"/></g>
+<g transform="translate(560 76)"><rect width="327" height="270" rx="8" fill="#fff"/><text x="20" y="36" class="mid">同一标尺，保留分母</text><text x="20" y="64" class="sub">Portfolio Performance　数值对齐</text>
+<path stroke="#dbe5e2" stroke-width="6" d="M20 110h282m-282 58h282m-282 58h282"/><path stroke="#087d76" stroke-width="6" d="M20 110h183M20 168h94M20 226h242"/><g fill="#087d76"><circle cx="203" cy="110" r="6"/><circle cx="114" cy="168" r="6"/><circle cx="262" cy="226" r="6"/></g></g>
+<path d="M0 383h886" class="rule"/><text y="422" class="mid">交易与笔记</text><text x="195" y="422">当次决定　→　开仓前的历史对照　→　支持与反对的证据</text><text x="195" y="454" class="sub">Tradervue　区分当日观察、单笔笔记与事后解释</text>
+<g transform="translate(0 508)"><path fill="#112b30" d="M0 0h157v46H0z"/><path fill="#fff" d="M174 0h157v46H174z"/><path fill="#06675f" d="M348 0h157v46H348z"/><path fill="#08734f" d="M522 0h157v46H522z"/><path fill="#b3343d" d="M696 0h190v46H696z"/>
+<text y="76" class="sub">导航　112B30</text><text x="174" y="76" class="sub">纸面　FFFFFF</text><text x="348" y="76" class="sub">操作　06675F</text><text x="522" y="76" class="sub">盈利　08734F</text><text x="696" y="76" class="sub">亏损　B3343D</text></g></g></svg>

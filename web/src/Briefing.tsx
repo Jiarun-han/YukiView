@@ -106,7 +106,7 @@ function EquityCurve({
       </div>
       <div className="chart-head">
         <div>
-          <div className="amount">
+          <div className={"amount " + tint(periodNet)}>
             {periodNet > 0 ? "+" : ""}
             {money(periodNet)} <span>USD</span>
           </div>
@@ -160,7 +160,7 @@ function EquityCurve({
         >
           <defs>
             <linearGradient id="equityShade" x2="0" y2="1">
-              <stop stopColor="var(--plot)" stopOpacity=".24" />
+              <stop stopColor="var(--plot)" stopOpacity=".15" />
               <stop offset="1" stopColor="var(--plot)" stopOpacity=".015" />
             </linearGradient>
           </defs>
@@ -271,7 +271,7 @@ function EquityCurve({
           </span>
         </b>
       </div>
-      <div className="equity-axis">
+      <div className="equity-axis" data-ticks={Math.min(days.length, 5)}>
         {Array.from(
           { length: Math.min(5, days.length) },
           (_, i) =>
@@ -282,7 +282,10 @@ function EquityCurve({
               )
             ],
         ).map((d) => (
-          <span key={d[0]}>{asDate(d[0]).split(",")[0]}</span>
+          <time dateTime={d[0]} title={asDate(d[0])} key={d[0]}>
+            {d[0].slice(0, 7).replace("-", "/")}
+            <span>/{d[0].slice(8)}</span>
+          </time>
         ))}
       </div>
       <div className="equity-stats">
@@ -452,47 +455,24 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
     choose(d[0]);
   };
   return (
-    <>
-      <div className="briefing">
-        <EquityCurve
-          range={range}
-          setRange={setRange}
-          report={report}
-          day={selected}
-          choose={select}
-        />
-        <Calendar days={report.days} day={selected} choose={select} />
-      </div>
+    <div className="briefing">
+      <EquityCurve
+        range={range}
+        setRange={setRange}
+        report={report}
+        day={selected}
+        choose={select}
+      />
+      <Calendar days={report.days} day={selected} choose={select} />
       <section
         className="day-strip"
         aria-label={localize("当日复盘", "Session review")}
       >
-        <svg
-          className="contours"
-          aria-hidden="true"
-          viewBox="0 0 640 120"
-          preserveAspectRatio="none"
-        >
-          {Array.from({ length: 24 }, (_, i) => (
-            <path
-              key={i}
-              d={
-                "M0 " +
-                (i * 3 + 100) +
-                "Q145 " +
-                (i * -6 + 185) +
-                " 290 " +
-                (i * 5 + 40) +
-                "T640 " +
-                (i * 5 - 36)
-              }
-            />
-          ))}
-        </svg>
         <div className="session-summary" aria-live="polite">
+          <span className="session-marker" aria-hidden="true" />
           <small>
             {asDate(date)}
-            {localize(" · 美东", " · ET")}
+            {localize(" · 当日", " · Day")}
           </small>
           <b className={tint(Number(net))}>
             {Number(net) > 0 ? "+" : ""}
@@ -501,11 +481,7 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
         </div>
         <div className="session-driver">
           <small>
-            {count}{" "}
-            {count === 1
-              ? localize("笔成交", "trade")
-              : localize("笔成交", "trades")}{" "}
-            · {symbols}{" "}
+            {symbols}{" "}
             {symbols === 1
               ? localize("个标的", "symbol")
               : localize("个标的", "symbols")}
@@ -523,10 +499,6 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
           )}
         </div>
         <div className="day-actions">
-          <a href={dayHistory(pid, date)}>
-            <ListFilter />
-            {localize("成交", "Trades")}
-          </a>
           <a href={route(pid, "pipeline?day=" + date)}>
             <Database />
             {localize("数据管道", "Pipeline")}
@@ -537,11 +509,18 @@ export function Briefing({ report, pid }: { report: Report; pid: string }) {
           </a>
           <a href={route(pid, "review?day=" + date)}>
             <Sparkles />
-            {localize(" AI 复盘 ", " AI review ")}
+            {localize("AI 复盘", "AI review")}
+          </a>
+          <a href={dayHistory(pid, date)}>
+            <ListFilter />
+            {localize(
+              "查看 " + count + " 笔成交",
+              "View " + count + (count === 1 ? " Trade" : " Trades"),
+            )}
             <ArrowUpRight />
           </a>
         </div>
       </section>
-    </>
+    </div>
   );
 }

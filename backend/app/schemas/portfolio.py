@@ -67,6 +67,8 @@ class Overview(BaseModel):
 
 
 class Event(BaseModel):
+    # List-only storage indicator. It says nothing about validity or the current revision.
+    review_record: Literal["saved", "attempt", "none"] | None = None
     id: UUID
     version: int
     data_version: int

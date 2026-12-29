@@ -2659,6 +2659,22 @@
             ],
             "title": "Order Id"
           },
+          "review_record": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "attempt",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Record"
+          },
           "sequence_uncertain": {
             "title": "Sequence Uncertain",
             "type": "boolean"
@@ -11847,6 +11863,22 @@
               }
             ],
             "title": "Order Id"
+          },
+          "review_record": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "attempt",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Record"
           },
           "sequence_uncertain": {
             "title": "Sequence Uncertain",

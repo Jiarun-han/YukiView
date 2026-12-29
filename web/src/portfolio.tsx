@@ -1,7 +1,7 @@
 import { displayCode } from "./language";
 import { say as localize } from "./language";
 import { PositionTabs } from "./PositionTabs";
-import { usePositionGroup, positionGroup } from "./positionView";
+import { usePositionGroup, positionGroup, tradeName } from "./positionView";
 import { useMemo, useState, type PointerEvent } from "react";
 import {
   ArrowRight,
@@ -18,7 +18,6 @@ import {
   base,
   asDate,
   money,
-  pretty,
   shares,
   useRead,
   query,
@@ -927,7 +926,7 @@ export function History({ p, params }: Screen) {
           </p>
         </div>
       </div>
-      <section className="card tablecard">
+      <section className="card tablecard trade-ledger">
         <form
           className="filters"
           key={[symbol, from, to].join()}
@@ -1031,15 +1030,19 @@ export function History({ p, params }: Screen) {
                                 query({ symbol: r.symbol, cycle: r.cycle_id }),
                             )}
                           >
-                            {pretty(r.action)}
+                            {tradeName(r)}
                           </a>
                         ) : (
-                          pretty(r.action)
+                          tradeName(r)
                         )}
                       </td>
-                      <td>{shares(r.filled_quantity)}</td>
-                      <td>{money(Number(r.avg_price))}</td>
-                      <td>
+                      <td data-label={localize("股数", "Shares")}>
+                        {shares(r.filled_quantity)}
+                      </td>
+                      <td data-label={localize("均价", "Avg. price")}>
+                        {money(Number(r.avg_price))}
+                      </td>
+                      <td data-label={localize("持仓变化", "Position")}>
                         {shares(r.before_quantity)} → {shares(r.after_quantity)}
                       </td>
                       <td>

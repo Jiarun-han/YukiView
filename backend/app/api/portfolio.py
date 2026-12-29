@@ -12,7 +12,7 @@ from app.domain.csv_import import HEADERS, NY
 from app.errors import Problem
 from app.models import Ledger, Portfolio, Receipt
 from app.models.imports import Batch, Fill, RawRow
-from app.models.positions import Decision, Part, Revision
+from app.models.positions import Decision, Part, Revision, TradeBrief
 from app.models.quality import Checkpoint, Issue, IssueCheck, Snapshot
 from app.repositories.ledger import page, resolve
 from app.schemas import BatchOut, Confirmation, Page, Response
@@ -211,6 +211,35 @@ def decisions(
     data: Page[Event] = page(
         db, q, event, limit, cursor, [p.id, p.data_version, symbol, cycle_id, start, to]
     )
+    # Only the visible page. Do not fetch replies, reconstruct history, or run review checks.
+    if data.items:
+        reports = TradeBrief.reports
+        records = {
+            decision_id: saved
+            for decision_id, saved in db.execute(
+                select(
+                    TradeBrief.decision_id,
+                    func.bool_or(
+                        or_(
+                            func.length(reports["saved"].astext) > 0,
+                            reports["zh"].astext.is_not(None),
+                            reports["en"].astext.is_not(None),
+                        )
+                    ),
+                )
+                .filter_by(**scope(lgr))
+                .where(
+                    TradeBrief.decision_id.in_([item.id for item in data.items]),
+                    reports != {},
+                )
+                .group_by(TradeBrief.decision_id)
+            )
+        }
+        for item in data.items:
+            if item.id not in records:
+                item.review_record = "none"
+            else:
+                item.review_record = "saved" if records[item.id] else "attempt"
     return respond(req, data, p)
 
 

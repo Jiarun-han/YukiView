@@ -494,7 +494,9 @@ export function App() {
         <div className="foot">
           <span className="dot" />
           {localize("本机工作台", "Local workspace")}
-          <small>PostgreSQL · USD</small>
+          <small>
+            {localize("美元账本 · 美东时间", "USD ledger · New York time")}
+          </small>
         </div>
       </aside>
       <main>
@@ -517,6 +519,7 @@ export function App() {
             {compact ? <PanelLeft /> : <PanelLeftClose />}
           </button>
           <button
+            aria-expanded={mobile}
             aria-label={localize("切换导航", "Toggle navigation")}
             className="menu icon"
             onClick={() => setMobile(!mobile)}
@@ -532,7 +535,9 @@ export function App() {
               <span className="wallet">
                 <Wallet />
               </span>
-              {current?.name || localize("选择组合", "Choose portfolio")}
+              <span className="account-name">
+                {current?.name || localize("选择组合", "Choose portfolio")}
+              </span>
               <ChevronDown />
             </button>
             {picker && (
@@ -607,7 +612,11 @@ export function App() {
             {dark ? <Sun /> : <Moon />}
           </button>
           {p && !readOnly && page !== "imports" && (
-            <a href={route(p.id, "imports")} className="primary">
+            <a
+              href={route(p.id, "imports")}
+              aria-label={localize("导入交易", "Import trades")}
+              className="primary"
+            >
               <Upload />
               {localize("导入交易", "Import trades")}
             </a>
@@ -624,7 +633,7 @@ export function App() {
               </a>
             </Empty>
           ) : (
-            <div key={page}>
+            <div key={page} data-screen={page}>
               {page === "overview" &&
                 (sum.data ? (
                   <Overview {...props} summary={sum.data} />

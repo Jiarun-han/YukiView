@@ -172,39 +172,88 @@ function Focus({
       p.id,
       "review" + query({ decision: id, from: "coach", day, topic: kind }),
     );
+  const caseLinks = examples.length ? (
+    <div className="cf-examples">
+      <b>
+        {t(
+          "查看对应成交 · 整轮毛回报",
+          "Review trades · Gross return per round",
+        )}
+      </b>
+      {examples.map((x, i) => (
+        <a
+          key={x.decision}
+          href={order(x.triggers?.[kind]?.decision ?? x.decision)}
+        >
+          <span>
+            <b>{x.symbol}</b>
+            <small>
+              {i === 0
+                ? t("最近", "Latest")
+                : otherSign
+                  ? t("相反结果", "Opposite outcome")
+                  : t("上一次", "Previous")}{" "}
+              · {asDate(x.triggers?.[kind]?.at ?? x.at)}
+            </small>
+          </span>
+          <strong
+            className={x.change < 0 ? "red" : x.change > 0 ? "green" : ""}
+          >
+            {pct(x.change)}
+          </strong>
+          <ArrowUpRight size={15} />
+        </a>
+      ))}
+    </div>
+  ) : (
+    <small>
+      {t("这项习惯暂无可定位的成交。", "No linked trades for this pattern.")}
+    </small>
+  );
   const days = day ? query({ day }) : "";
   const cutoffTime = new Intl.DateTimeFormat("en-GB", {
     timeZone: "America/New_York",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(d.through));
+  const throughDay = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/New_York",
+  }).format(new Date(d.through));
   const rounds = d.closed_count ?? d.examples.length;
   return (
     <div className="cf">
       <div className="cf-toolbar">
         <div className="gc-day">
-          {day || asDate(d.through)} {cutoffTime} ET ·{" "}
-          {t("全账户", "All history")} {d.orders}{" "}
-          {t("笔委托", d.orders === 1 ? "order" : "orders")} · {rounds}{" "}
-          {t("轮完整交易", rounds === 1 ? "closed round" : "closed rounds")}
-          {d.symbols
-            ? " · " +
-              d.symbols +
-              t(" 只股票", d.symbols === 1 ? " stock" : " stocks")
-            : ""}
+          <span>
+            {day || asDate(throughDay)} {cutoffTime} ET
+          </span>{" "}
+          <span>
+            {t("全账户", "All history")} {d.orders.toLocaleString("en-US")}{" "}
+            {t("笔委托", d.orders === 1 ? "order" : "orders")} · {rounds}{" "}
+            {t("轮完整交易", rounds === 1 ? "closed round" : "closed rounds")}
+            {d.symbols
+              ? " · " +
+                d.symbols +
+                t(" 只股票", d.symbols === 1 ? " stock" : " stocks")
+              : ""}
+          </span>
         </div>
         <div>
-          <input
-            aria-label={t("复盘截止日", "Review through")}
-            type="date"
-            value={day}
-            onChange={(e) => {
-              location.hash = route(
-                p.id,
-                "coach" + query({ day: e.target.value, topic: chosen || "" }),
-              );
-            }}
-          />
+          <label className="cf-date">
+            {t("截至", "Through")}
+            <input
+              lang={t("zh-CN", "en")}
+              aria-label={t("复盘截止日", "Review through")}
+              type="date"
+              value={day || throughDay}
+              onChange={(e) => {
+                location.hash = route(
+                  p.id,
+                  "coach" + query({ day: e.target.value, topic: chosen || "" }),
+                );
+              }}
+            />
+          </label>
           {day && <a href={route(p.id, "coach")}>{t("回到最近", "Latest")}</a>}
           {chosen && (
             <a href={route(p.id, "coach" + query({ day }))}>
@@ -273,6 +322,7 @@ function Focus({
           {d.profile && (
             <ProfileLens
               profile={d.profile}
+              examples={caseLinks}
               chosen={kind}
               select={selectGroup}
               busy={w.busy || saving}
@@ -335,7 +385,10 @@ function Focus({
                               "Incomplete comparison or action",
                             )
                         : chosen
-                          ? topics[chosen][0]
+                          ? t(
+                              "这项习惯影响了哪些决定？",
+                              "Which decisions did this habit affect?",
+                            )
                           : t(
                               "哪些习惯最值得调整？",
                               "Which habit deserves attention?",
@@ -353,8 +406,8 @@ function Focus({
                             "No advice is shown. The previous request may have been billed. No automatic retry.",
                           )
                         : t(
-                            "先从全账户看哪些操作在不同股票上反复出现。点开下方盈利和亏损的实例，查看对应交易的哪一步可能受这种习惯影响。",
-                            "Check which behaviors recur across stocks. Open a winning or losing example to find the step where a habit may have influenced the decision.",
+                            "结合样本和对照，检查这种习惯如何影响你的交易决定。",
+                            "Examine how the pattern relates to your choices across comparable trades.",
                           )}
                   </p>
                 </div>
@@ -543,7 +596,9 @@ function Focus({
               {kind === "repeat_lower" && d.sensitivity && (
                 <GroupCheck data={d.sensitivity} />
               )}
-              <div className="cf-columns">
+              <div
+                className={"cf-columns" + (d.profile ? " cf-compare-only" : "")}
+              >
                 <div>
                   <GroupBar label={name} g={active.matches} max={max} />
                   <GroupBar label={reference} g={active.others} max={max} />
@@ -564,40 +619,7 @@ function Focus({
                           )}
                   </small>
                 </div>
-                <div className="cf-examples">
-                  <b>
-                    {t(
-                      "打开对应的成交 · 右侧为整轮毛回报",
-                      "Review the decision · Gross return for the whole round",
-                    )}
-                  </b>
-                  {examples.map((x, i) => (
-                    <a
-                      key={x.decision}
-                      href={order(x.triggers?.[kind]?.decision ?? x.decision)}
-                    >
-                      <span>
-                        <b>{x.symbol}</b>
-                        <small>
-                          {i === 0
-                            ? t("最近", "Latest")
-                            : otherSign
-                              ? t("相反结果", "Opposite outcome")
-                              : t("上一次", "Previous")}{" "}
-                          · {asDate(x.triggers?.[kind]?.at ?? x.at)}
-                        </small>
-                      </span>
-                      <strong
-                        className={
-                          x.change < 0 ? "red" : x.change > 0 ? "green" : ""
-                        }
-                      >
-                        {pct(x.change)}
-                      </strong>
-                      <ArrowUpRight size={15} />
-                    </a>
-                  ))}
-                </div>
+                {!d.profile && caseLinks}
               </div>
               <details>
                 <summary>

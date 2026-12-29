@@ -1105,14 +1105,6 @@ export function CheckedReply({
                 : t("查看原答与逐段核对", "Read original and checks")}
             </button>
           </div>
-          {!original &&
-            story.verdict &&
-            !notes.some((n) => n.field === "verdict") && (
-              <p className="pf-quote">
-                {t("原答结论", "Saved verdict")} ·{" "}
-                <q lang={lang}>{story.verdict}</q>
-              </p>
-            )}
           {keyChecks.length > 0 && (
             <ul>
               {keyChecks.map((n) => (

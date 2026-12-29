@@ -817,20 +817,9 @@ export function Assistant({ p, params }: Screen) {
               key={x.id}
               data-review-row={x.id}
             >
-              <SymbolTag symbol={x.symbol} />
-              <div>
-                <b className={x.side === "BUY" ? "green" : "red"}>
-                  {displayCode(x.side)}
-                </b>{" "}
-                {shares(x.filled_quantity)}
-                {localize(
-                  " 股",
-                  Number(x.filled_quantity) === 1 ? " share" : " shares",
-                )}{" "}
-                <span>
-                  {localize("· ", "at ")}
-                  {money(Number(x.avg_price))}
-                </span>
+              <div className="review-symbol">
+                <SymbolTag symbol={x.symbol} />
+                <span className="rv-action">{tradeName(x)}</span>
               </div>
               <div className="execution-date">
                 {asDate(x.first_at || x.trade_date, !!x.first_at)}
@@ -844,27 +833,41 @@ export function Assistant({ p, params }: Screen) {
                           : ""
                     }
                   >
-                    {localize("本笔", "This fill · ")}
                     {idx.data.statement
-                      ? localize("净", "net ")
-                      : localize("毛", "gross ")}
-                    {localize("盈亏", "P&L")}{" "}
+                      ? localize("本笔净盈亏", "Net P&L")
+                      : localize("本笔毛盈亏", "Gross P&L")}{" "}
                     {money(Number(idx.data.realized[x.id]))}
                   </small>
-                ) : (
-                  <small>
-                    {tradeName(x)}
-                    {x.side !== "BUY" &&
-                      idx.data &&
-                      localize(" · 盈亏待核对", " · P&L pending")}
-                  </small>
-                )}
+                ) : x.side !== "BUY" && idx.data ? (
+                  <small>{localize("盈亏待核对", "P&L pending")}</small>
+                ) : null}
+              </div>
+              <div className="review-execution">
+                <b className={x.side === "BUY" ? "green" : "red"}>
+                  {displayCode(x.side)}
+                </b>{" "}
+                {shares(x.filled_quantity)}
+                {localize(
+                  " 股",
+                  Number(x.filled_quantity) === 1 ? " share" : " shares",
+                )}{" "}
+                <span>× {money(Number(x.avg_price))}</span>
               </div>
               <div className="position-delta">
-                <small>
-                  {localize("成交前后股数", "Shares before / after")}
-                </small>
+                <small>{localize("持仓", "Position")}</small>
                 {shares(x.before_quantity)} → {shares(x.after_quantity)}
+              </div>
+              <div
+                className="review-record"
+                data-state={x.review_record ?? "unavailable"}
+              >
+                {x.review_record === "saved"
+                  ? localize("有历史原答", "Saved reply")
+                  : x.review_record === "attempt"
+                    ? localize("有请求记录", "Request on file")
+                    : x.review_record === "none"
+                      ? localize("暂无原答", "No reply")
+                      : null}
               </div>
               <a
                 className="button"
@@ -883,7 +886,7 @@ export function Assistant({ p, params }: Screen) {
                   "review" + query({ decision: x.id, day, symbol, cursor }),
                 )}
               >
-                {localize("复盘与习惯 ", "Review & habits ")}
+                {localize("复盘", "Review")}
                 <ArrowUpRight />
               </a>
             </div>
@@ -1133,7 +1136,7 @@ function Inspect({
     e = packet.data;
   if (!o) return <Pending error={order.error} retry={order.retry} />;
   return (
-    <div className="research">
+    <div className="research order-sheet">
       <div className="heading">
         <div>
           <a className="textlink" href={back}>
@@ -1156,8 +1159,10 @@ function Inspect({
             {o.before_quantity != null && o.after_quantity != null && (
               <>
                 {" "}
-                · {localize("持仓", "Position")} {shares(o.before_quantity)} →{" "}
-                {shares(o.after_quantity)} {localize("股", "shares")}
+                <span className="hold-move">
+                  {localize("持仓", "Position")} {shares(o.before_quantity)} →{" "}
+                  {shares(o.after_quantity)} {localize("股", "shares")}
+                </span>
               </>
             )}
           </p>

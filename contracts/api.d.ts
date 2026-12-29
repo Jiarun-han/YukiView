@@ -1995,6 +1995,8 @@ export interface components {
             last_at: string | null;
             /** Order Id */
             order_id: string | null;
+            /** Review Record */
+            review_record?: ("saved" | "attempt" | "none") | null;
             /** Sequence Uncertain */
             sequence_uncertain: boolean;
             /** Side */
@@ -5199,6 +5201,8 @@ export interface components {
             last_at: string | null;
             /** Order Id */
             order_id: string | null;
+            /** Review Record */
+            review_record?: ("saved" | "attempt" | "none") | null;
             /** Sequence Uncertain */
             sequence_uncertain: boolean;
             /** Side */

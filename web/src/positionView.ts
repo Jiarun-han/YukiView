@@ -28,11 +28,17 @@ export function usePositionGroup(keys: Shelf[]) {
   return { active, set, counts };
 }
 export function tradeName(
-  o: Pick<Schema["EventDetail"], "before_quantity" | "after_quantity" | "side">,
+  o: Pick<
+    Schema["EventDetail"],
+    "before_quantity" | "after_quantity" | "side"
+  > &
+    Partial<Pick<Schema["EventDetail"], "sequence_uncertain" | "interleaved">>,
 ) {
+  if (o.sequence_uncertain || o.interleaved)
+    return localize("顺序待核对", "Check sequence");
   if (o.side === "BUY")
     return o.before_quantity == null
-      ? localize("买入", "Buy ")
+      ? localize("买入", "Buy")
       : Number(o.before_quantity) === 0
         ? localize("开仓", "Entry")
         : localize("加仓", "Additional buy");

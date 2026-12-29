@@ -606,8 +606,7 @@ function ReviewOrder({
       <div className="mb-cap">
         <div className="mb-meta">
           <Sparkles size={16} />
-          {text ? "DeepSeek Flash" : t("单笔 AI 复盘", "Trade review")} ·{" "}
-          {labels[scene.kind]} · {scene.symbol}
+          {text ? "DeepSeek Flash" : t("单笔 AI 复盘", "Trade review")}
           {!!win?.sequence?.length && (
             <span>
               {t("第 ", "Step ")}
@@ -637,23 +636,14 @@ function ReviewOrder({
           </div>
         )}
       </div>
-      <div className="yv-id">
-        <span>
-          {p.name} · {asDate(scene.cut, true)} ET
-        </span>
-        {win?.quantity_before != null && win.quantity_after != null && (
+      {identity?.frame?.retained_of_pre_sale && scene.kind !== "close" && (
+        <div className="yv-id">
           <span>
-            {t("持股 ", "Shares ")}
-            {Number(win.quantity_before)} → {Number(win.quantity_after)}
-          </span>
-        )}
-        {identity?.frame?.retained_of_pre_sale && (
-          <span>
-            {t("保留卖出前的 ", "Retained vs pre-sale ")}
+            {t("卖出后保留原持仓的 ", "Position retained ")}
             {identity.frame.retained_of_pre_sale}
           </span>
-        )}
-      </div>
+        </div>
+      )}
       {(processing || dispatch?.status === "unknown") && (
         <div role="status" className="yv-info">
           {processing
@@ -677,277 +667,277 @@ function ReviewOrder({
           </button>
         </div>
       )}
-      {win?.account?.baseline && !text && (
-        <TradeLens
-          account={win.account}
-          pid={p.id}
-          more={() => jump("history")}
-        />
-      )}
-      {!text &&
-        !(checked && v.checker === "decision-checks-9") &&
-        (!checked ||
-          (!memo && problem !== "uncited") ||
-          problem === "conflict") && (
-          <div className="mb-state" role="status">
-            <h2>{header}</h2>
-            {problem ? (
-              <p>
-                {checked && problem === "sections"
-                  ? t(
-                      "原答的操作选项或样本格式没有通过校验。以下为保存的模型原文，疑点标在相应段落旁。",
-                      "The action or sample fields failed validation. Saved text follows with checks alongside each section.",
-                    )
-                  : (replyProblems[problem] ??
-                    t(
-                      "原答暂未通过检查。",
-                      "The original answer requires review.",
-                    ))}
-              </p>
-            ) : (
-              !pack &&
-              !blocked && (
-                <p>
-                  {t(
-                    "先免费查询当时已公开的资料，核对后再决定是否生成。",
-                    "Check historical evidence for free before deciding whether to generate.",
-                  )}
-                </p>
-              )
-            )}
-          </div>
-        )}
-      {warnings.length > 0 && (
-        <p className="yv-info">
-          {t(
-            "原答对操作方向、仓位限制或交易动机的描述缺少依据。",
-            "The direction, position limit or motive requires verification.",
-          )}
-        </p>
-      )}
-      {(checked || text) && (
-        <CheckedReply key={v.signature} view={v} jump={jump} />
-      )}
-      {win?.account?.baseline && text && (
-        <TradeLens
-          account={win.account}
-          pid={p.id}
-          more={() => jump("history")}
-        />
-      )}
-      {text && !p.archived_at && (
-        <button
-          className="textlink yv-draft"
-          onClick={() =>
-            draft(
-              [
-                text.verdict,
-                text.strength,
-                text.mistake,
-                text.why,
-                text.habit,
-                text.counter,
-                text.alternative,
-                text.reconsider,
-                text.lesson,
-              ]
-                .filter(Boolean)
-                .join("\n\n"),
-            )
-          }
-        >
-          {t("放进复盘笔记草稿", "Use in journal draft")} →
-        </button>
-      )}
-      {reason &&
-        blocks[reason] &&
-        (!!pack || blocked || reason !== "stock_or_earnings") && (
-          <p className="yv-info">{blocks[reason]}</p>
-        )}
-      {!p.archived_at && !processing && (
-        <div className="yv-tools">
-          {!blocked &&
-            !confirm &&
-            (!pack ||
-              !!pack.flags?.length ||
-              scene.trace?.needs_bars ||
-              reason === "stock_or_earnings") && (
-              <div className="yv-query">
-                <button
-                  className={pack ? "" : "primary"}
-                  disabled={busy}
-                  onClick={() => run("sources")}
-                >
-                  {pack
-                    ? t("补查资料 · 免费", "Retry missing sources · Free")
-                    : t("获取当时资料 · 免费", "Get historical sources · Free")}
-                </button>
-                <small>
-                  {scene.symbol} · {t("查至 ", "Through ")}
-                  {asDate(scene.cut)} · {t("行情回查 ", "Price history ")}
-                  {v.chart_days ?? 49}
-                  {t(
-                    " 天，公告按年度查询。",
-                    " days. Annual disclosure archives.",
-                  )}
-                </small>
-              </div>
-            )}
-          <div className="mb-actions">
-            {v.can_recheck && !confirm && (
-              <button disabled={busy} onClick={() => run("analyze")}>
-                {t("本机复查原回答 · 免费", "Recheck saved reply · Free")}
-              </button>
-            )}
-            {!configured && pack && !settings && !blocked && (
-              <button onClick={() => open(true)} disabled={busy}>
-                {t("设置 DeepSeek 密钥", "Set DeepSeek key")}
-              </button>
-            )}
-            {!settings && canRun && configured && !confirm && (
-              <button
-                className={text ? "textlink" : "primary"}
-                disabled={busy}
-                onClick={() => {
-                  if (!expired()) setConfirm(true);
-                }}
-              >
-                <Sparkles size={16} />{" "}
-                {retryPaid
-                  ? t("查看重新生成选项", "Review regeneration options")
-                  : t("生成本笔 AI 复盘", "Generate trade review")}
-              </button>
-            )}
-            {!confirm && configured && (
-              <button
-                className="textlink"
-                disabled={busy}
-                onClick={() => open(!settings)}
-              >
-                {settings
-                  ? t("收起设置", "Hide settings")
-                  : t("管理密钥", "Manage key")}
-              </button>
-            )}
-          </div>
-          {confirm && canRun && (
-            <section className="mb-checkout">
-              <strong>
-                {retryPaid
-                  ? t(
-                      "上一次调用可能已扣费。再次生成将单独计费。",
-                      "The earlier request may have been billed. This is a new paid request.",
-                    )
-                  : t(
-                      "仅此委托，中英文一次生成。",
-                      "One request covers both languages for this order.",
-                    )}
-              </strong>
-              <p>
-                DeepSeek Flash · {dispatch.version} ·{" "}
-                {t("思考模式关闭", "Thinking off")}
-              </p>
-              <p>
-                {t("输入保守估算 ", "Conservative input estimate ")}
-                {dispatch.input_estimate} / {dispatch.input_limit} ·{" "}
-                {t("输出上限 ", "Max output ")}
-                {dispatch.output_limit} tokens
-              </p>
-              <p>
-                {t(
-                  "发送相对持股、执行比例、开仓前对照、已选回忆和公开资料摘要。摘要可能识别公司。不发送账户、笔记正文、股数或成交价。",
-                  "Shares relative to entry, comparisons, selected recollections and public excerpts that may identify the issuer. No account IDs, journal, quantities or fill prices.",
-                )}
-              </p>
-              <details>
-                <summary>
-                  {t("核对本次完整请求", "Inspect this request")}
-                </summary>
-                <pre>
-                  {dispatch.system_prompt}
-                  {"\n"}
-                  {v.preview_json}
-                </pre>
-              </details>
-              <div className="mb-actions">
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!expired()) run("analyze", true);
-                  }}
-                >
-                  {retryPaid
-                    ? t(
-                        "确认重新生成 · 另计一次",
-                        "Confirm another paid request",
-                      )
-                    : t(
-                        "确认生成中英文复盘 · 计费一次",
-                        "Confirm · One paid call",
+      <div className="yv-reading" data-check={checked ? "verify" : undefined}>
+        <div className="yv-column">
+          {!text &&
+            !(checked && v.checker === "decision-checks-9") &&
+            (!checked ||
+              (!memo && problem !== "uncited") ||
+              problem === "conflict") && (
+              <div className="mb-state" role="status">
+                <h2>{header}</h2>
+                {problem ? (
+                  <p>
+                    {checked && problem === "sections"
+                      ? t(
+                          "原答的操作选项或样本格式没有通过校验。以下为保存的模型原文，疑点标在相应段落旁。",
+                          "The action or sample fields failed validation. Saved text follows with checks alongside each section.",
+                        )
+                      : (replyProblems[problem] ??
+                        t(
+                          "原答暂未通过检查。",
+                          "The original answer requires review.",
+                        ))}
+                  </p>
+                ) : (
+                  !pack &&
+                  !blocked && (
+                    <p>
+                      {t(
+                        "先免费查询当时已公开的资料，核对后再决定是否生成。",
+                        "Check historical evidence for free before deciding whether to generate.",
                       )}
-                </button>
-                <button onClick={() => setConfirm(false)}>
-                  {t("取消", "Cancel")}
-                </button>
+                    </p>
+                  )
+                )}
               </div>
-            </section>
-          )}
-          {w.busy && (
-            <p role="status">
-              {t("正在处理当前委托…", "Processing this order…")}
+            )}
+          {warnings.length > 0 && (
+            <p className="yv-info">
+              {t(
+                "原答对操作方向、仓位限制或交易动机的描述缺少依据。",
+                "The direction, position limit or motive requires verification.",
+              )}
             </p>
           )}
-          {issue && !settings && <p role="status">{issue}</p>}
-          {settings && (
-            <form
-              className="mb-settings"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void setKey();
-              }}
-            >
-              <input
-                type="password"
-                autoComplete="off"
-                ref={key}
-                aria-label="DeepSeek API key"
-                placeholder="DeepSeek API key"
-                required
-              />
-              <button disabled={busy}>
-                {v.persistent
-                  ? t("本机加密保存", "Save encrypted")
-                  : t("本次使用", "Use this session")}
-              </button>
-              {configured && (
-                <button
-                  disabled={busy}
-                  type="button"
-                  onClick={() => void setKey(true)}
-                >
-                  {t("清除", "Forget")}
-                </button>
-              )}
-              <ErrorNote error={issue} />
-            </form>
+          {(checked || text) && (
+            <CheckedReply key={v.signature} view={v} jump={jump} />
           )}
-          <ErrorNote error={w.error} />
-          {w.error && (
+          {text && !p.archived_at && (
             <button
-              className="textlink"
-              onClick={() => {
-                update(null);
-                setConfirm(false);
-                w.clearError();
-                read.retry();
-              }}
+              className="textlink yv-draft"
+              onClick={() =>
+                draft(
+                  [
+                    text.verdict,
+                    text.strength,
+                    text.mistake,
+                    text.why,
+                    text.habit,
+                    text.counter,
+                    text.alternative,
+                    text.reconsider,
+                    text.lesson,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n"),
+                )
+              }
             >
-              {t("重查保存状态 · 免费", "Check saved status · Free")}
+              {t("放进复盘笔记草稿", "Use in journal draft")} →
             </button>
           )}
+          {reason &&
+            blocks[reason] &&
+            (!!pack || blocked || reason !== "stock_or_earnings") && (
+              <p className="yv-info">{blocks[reason]}</p>
+            )}
+          {!p.archived_at && !processing && (
+            <div className="yv-tools">
+              {!blocked &&
+                !confirm &&
+                (!pack ||
+                  !!pack.flags?.length ||
+                  scene.trace?.needs_bars ||
+                  reason === "stock_or_earnings") && (
+                  <div className="yv-query">
+                    <button
+                      className={pack ? "" : "primary"}
+                      disabled={busy}
+                      onClick={() => run("sources")}
+                    >
+                      {pack
+                        ? t("补查资料 · 免费", "Retry missing sources · Free")
+                        : t(
+                            "获取当时资料 · 免费",
+                            "Get historical sources · Free",
+                          )}
+                    </button>
+                    <small>
+                      {scene.symbol} · {t("查至 ", "Through ")}
+                      {asDate(scene.cut)} · {t("行情回查 ", "Price history ")}
+                      {v.chart_days ?? 49}
+                      {t(
+                        " 天，公告按年度查询。",
+                        " days. Annual disclosure archives.",
+                      )}
+                    </small>
+                  </div>
+                )}
+              <div className="mb-actions">
+                {v.can_recheck && !confirm && (
+                  <button disabled={busy} onClick={() => run("analyze")}>
+                    {t("本机复查原回答 · 免费", "Recheck saved reply · Free")}
+                  </button>
+                )}
+                {!configured && pack && !settings && !blocked && (
+                  <button onClick={() => open(true)} disabled={busy}>
+                    {t("设置 DeepSeek 密钥", "Set DeepSeek key")}
+                  </button>
+                )}
+                {!settings && canRun && configured && !confirm && (
+                  <button
+                    className={text ? "textlink" : "primary"}
+                    disabled={busy}
+                    onClick={() => {
+                      if (!expired()) setConfirm(true);
+                    }}
+                  >
+                    <Sparkles size={16} />{" "}
+                    {retryPaid
+                      ? t("查看重新生成选项", "Review regeneration options")
+                      : t("生成本笔 AI 复盘", "Generate trade review")}
+                  </button>
+                )}
+                {!confirm && configured && (
+                  <button
+                    className="textlink"
+                    disabled={busy}
+                    onClick={() => open(!settings)}
+                  >
+                    {settings
+                      ? t("收起设置", "Hide settings")
+                      : t("管理密钥", "Manage key")}
+                  </button>
+                )}
+              </div>
+              {confirm && canRun && (
+                <section className="mb-checkout">
+                  <strong>
+                    {retryPaid
+                      ? t(
+                          "上一次调用可能已扣费。再次生成将单独计费。",
+                          "The earlier request may have been billed. This is a new paid request.",
+                        )
+                      : t(
+                          "仅此委托，中英文一次生成。",
+                          "One request covers both languages for this order.",
+                        )}
+                  </strong>
+                  <p>
+                    DeepSeek Flash · {dispatch.version} ·{" "}
+                    {t("思考模式关闭", "Thinking off")}
+                  </p>
+                  <p>
+                    {t("输入保守估算 ", "Conservative input estimate ")}
+                    {dispatch.input_estimate} / {dispatch.input_limit} ·{" "}
+                    {t("输出上限 ", "Max output ")}
+                    {dispatch.output_limit} tokens
+                  </p>
+                  <p>
+                    {t(
+                      "发送相对持股、执行比例、开仓前对照、已选回忆和公开资料摘要。摘要可能识别公司。不发送账户、笔记正文、股数或成交价。",
+                      "Shares relative to entry, comparisons, selected recollections and public excerpts that may identify the issuer. No account IDs, journal, quantities or fill prices.",
+                    )}
+                  </p>
+                  <details>
+                    <summary>
+                      {t("核对本次完整请求", "Inspect this request")}
+                    </summary>
+                    <pre>
+                      {dispatch.system_prompt}
+                      {"\n"}
+                      {v.preview_json}
+                    </pre>
+                  </details>
+                  <div className="mb-actions">
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!expired()) run("analyze", true);
+                      }}
+                    >
+                      {retryPaid
+                        ? t(
+                            "确认重新生成 · 另计一次",
+                            "Confirm another paid request",
+                          )
+                        : t(
+                            "确认生成中英文复盘 · 计费一次",
+                            "Confirm · One paid call",
+                          )}
+                    </button>
+                    <button onClick={() => setConfirm(false)}>
+                      {t("取消", "Cancel")}
+                    </button>
+                  </div>
+                </section>
+              )}
+              {w.busy && (
+                <p role="status">
+                  {t("正在处理当前委托…", "Processing this order…")}
+                </p>
+              )}
+              {issue && !settings && <p role="status">{issue}</p>}
+              {settings && (
+                <form
+                  className="mb-settings"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void setKey();
+                  }}
+                >
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    ref={key}
+                    aria-label="DeepSeek API key"
+                    placeholder="DeepSeek API key"
+                    required
+                  />
+                  <button disabled={busy}>
+                    {v.persistent
+                      ? t("本机加密保存", "Save encrypted")
+                      : t("本次使用", "Use this session")}
+                  </button>
+                  {configured && (
+                    <button
+                      disabled={busy}
+                      type="button"
+                      onClick={() => void setKey(true)}
+                    >
+                      {t("清除", "Forget")}
+                    </button>
+                  )}
+                  <ErrorNote error={issue} />
+                </form>
+              )}
+              <ErrorNote error={w.error} />
+              {w.error && (
+                <button
+                  className="textlink"
+                  onClick={() => {
+                    update(null);
+                    setConfirm(false);
+                    w.clearError();
+                    read.retry();
+                  }}
+                >
+                  {t("重查保存状态 · 免费", "Check saved status · Free")}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      )}
+        {win?.account?.baseline && (
+          <TradeLens
+            account={win.account}
+            pid={p.id}
+            more={() => jump("history")}
+          />
+        )}
+      </div>
       <div className="yv-drawers">
         <details className="yv-drawer" data-drawer="steps">
           <summary>

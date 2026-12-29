@@ -1,0 +1,950 @@
+/* The shared ledger. Amounts keep the same alignment across the workspace. */
+:root {
+  font-family:
+    "Inter Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC",
+    sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+html:lang(zh) :is(h1, h2, h3, .heading, .caption, nav a) {
+  letter-spacing: normal;
+}
+.shell h1 {
+  font-size: clamp(23px, 2vw, 27px);
+  line-height: 1.28;
+}
+article .heading {
+  margin-bottom: 20px;
+  gap: 12px;
+}
+article .heading p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+article .heading :is(.button, button) {
+  min-height: 36px;
+}
+.shell .card {
+  border-radius: 10px;
+  box-shadow: none;
+}
+.shell :is(button, .button, .primary, .icon, input, select) {
+  border-radius: 6px;
+}
+.shell :is(button, .button, .primary, nav a) {
+  transition:
+    background-color 0.14s,
+    color 0.14s,
+    border-color 0.14s;
+}
+.shell :is(button, .button, .primary):active:not(:disabled) {
+  /* A filter or transform would move the full-row link's hit area on pointer-down. */
+  opacity: 0.84;
+}
+.shell :is(button, .button, .primary):disabled {
+  cursor: not-allowed;
+}
+.shell :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--plot);
+  outline-offset: 2px;
+}
+.shell aside :focus-visible {
+  outline-color: #a1ecda;
+}
+.shell header {
+  gap: 12px;
+}
+.shell header .wallet {
+  background: none;
+  border: none;
+  color: var(--blue);
+}
+.shell header .primary {
+  min-height: 36px;
+  font-weight: 600;
+}
+.shell header .launch {
+  min-width: 215px;
+  justify-content: space-between;
+}
+.shell header .launch kbd {
+  color: var(--muted);
+}
+.shell article .ticker {
+  border-radius: 5px;
+  background: var(--subtle);
+  color: var(--body);
+  font-weight: 620;
+}
+.shell article .scroll thead th {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.shell article .scroll tbody td {
+  font-variant-numeric: tabular-nums;
+}
+.shell .more button {
+  box-shadow: none;
+}
+.shell .heading .segments,
+.shell .cf-modes {
+  background: none;
+  border: 0;
+  gap: 2px;
+  padding: 0;
+}
+.shell .heading .segments button,
+.shell .cf-modes .button {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  color: var(--muted);
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.shell .heading .segments .chosen,
+.shell .cf-modes a[aria-current="page"] {
+  background: var(--surface);
+  border-color: var(--stroke);
+  color: var(--blue);
+}
+.shell .textlink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shell .pf-up {
+  color: var(--green);
+}
+.shell .pf-down {
+  color: var(--red);
+}
+/* One report, with an attached session instead of a separate promotional strip. */
+.briefing {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px 10px 0 0;
+  background: var(--surface);
+  border-bottom: 0;
+}
+.briefing .equity,
+.briefing .calendar.card {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+}
+.briefing .calendar.card {
+  border-inline-start: 1px solid var(--border);
+  padding: 23px;
+}
+.briefing .equity {
+  padding: 21px 26px;
+}
+.briefing h2 {
+  font-size: 16px;
+}
+.briefing .equity-title > div,
+.briefing .chart-mode {
+  background: none;
+  padding: 0;
+  gap: 2px;
+}
+.briefing .equity-title button,
+.briefing .chart-mode button {
+  font-size: 12px;
+  min-height: 32px;
+}
+.briefing .equity :is(.equity-title, .chart-mode) button[aria-pressed="true"] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--blue);
+}
+.briefing .amount {
+  letter-spacing: -0.04em;
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: 620;
+}
+.briefing .amount.loss {
+  color: var(--red);
+}
+.briefing .amount.gain {
+  color: var(--green);
+}
+.briefing .amount span {
+  letter-spacing: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.briefing .equity-plot {
+  min-height: clamp(176px, 14vw, 228px);
+  margin-top: 22px;
+}
+.equity-axis time {
+  white-space: nowrap;
+  line-height: 1.45;
+}
+.briefing .equity-plot em {
+  box-shadow: 0 0 0 4px var(--accent);
+}
+.briefing .equity-stats svg,
+.briefing .up-ring {
+  display: none;
+}
+.briefing .equity-stats > div + div {
+  padding-left: 5%;
+}
+.briefing .equity-stats > div > div:not(.up-ring) {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.briefing .equity-stats b {
+  font-weight: 600;
+  font-size: 18px;
+  margin: 0;
+}
+.briefing .month-grid span {
+  background: transparent;
+  color: var(--hint);
+}
+.briefing .month-grid .gain {
+  color: var(--green);
+  background: var(--positive);
+}
+.briefing .month-grid .loss {
+  color: var(--red);
+  background: var(--negative);
+}
+.briefing .month-grid .gain.intense {
+  background: color-mix(in srgb, var(--up) 28%, var(--surface));
+  color: var(--nav);
+}
+.briefing .month-grid .loss.intense {
+  background: color-mix(in srgb, var(--down) 26%, var(--surface));
+  color: var(--nav);
+}
+.briefing .month-grid button[aria-pressed="true"] {
+  outline: 2px solid var(--nav);
+  outline-offset: -1px;
+  font-weight: 680;
+}
+.briefing .month-grid button:hover {
+  outline: 2px solid var(--plot);
+  outline-offset: -1px;
+}
+.briefing .month-nav {
+  margin: 14px 0 9px;
+}
+.briefing .month-grid small {
+  font-size: 12px;
+}
+.briefing .month-total {
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+  padding-top: 15px;
+}
+.briefing .month-total strong {
+  font-size: 18px;
+}
+.briefing .day-strip {
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0;
+  border-radius: 0;
+  padding: 14px 23px;
+}
+.briefing {
+  margin-bottom: 20px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.briefing .day-actions a {
+  padding: 10px;
+  min-height: 39px;
+}
+.briefing .day-actions a:last-child {
+  padding-inline: 14px;
+}
+@media (max-width: 790px) {
+  .briefing .day-strip {
+    grid-row: 2;
+    background: var(--subtle);
+  }
+  .briefing .calendar.card {
+    grid-row: 3;
+  }
+  .briefing .day-actions {
+    justify-content: flex-start;
+  }
+  .briefing .day-actions a:last-child {
+    order: -1;
+  }
+}
+@media (max-width: 480px) {
+  .briefing .day-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .briefing .day-actions a {
+    justify-content: center;
+  }
+  .briefing .day-actions a:last-child {
+    grid-column: 1/-1;
+  }
+  .briefing .day-actions a:last-child svg {
+    display: none;
+  }
+  .briefing .session-driver {
+    flex: 1;
+  }
+  .briefing .session-driver :is(a, small) {
+    font-size: 12px;
+  }
+}
+.trade-ledger .filters {
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+.trade-ledger
+  table
+  :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(7)) {
+  text-align: right;
+}
+.trade-ledger td:last-child {
+  white-space: nowrap;
+}
+.trade-ledger tr .mb-trade-link {
+  padding: 6px 8px;
+}
+.trade-ledger .scroll tbody td {
+  padding-block: 12px;
+}
+.holdings .yv-positions-caption {
+  line-height: 1.65;
+}
+.valuation .account-result.pf-kpis {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 20px;
+  display: block;
+  padding: 0;
+}
+.cash-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 34px;
+  align-items: center;
+  padding: 22px;
+}
+.cash-comparison .pf-statement,
+.cash-comparison .pf-fill-result {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 0;
+  margin: 0;
+}
+.cash-comparison strong {
+  color: var(--nav);
+  display: block;
+  font-size: clamp(24px, 2.1vw, 33px);
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+  line-height: 1.28;
+}
+.cash-comparison p {
+  flex: 1 1 270px;
+  line-height: 1.65;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 70ch;
+}
+.pf-valuation-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 26px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  padding: 14px 22px;
+  font-size: 14px;
+}
+.pf-valuation-strip strong {
+  margin-inline-start: 10px;
+  font-size: 16px;
+}
+.pf-valuation-strip span {
+  font-size: 13px;
+}
+.valuation .pf-holdings > .pf-top {
+  padding-block: 18px;
+}
+.valuation .pf-method {
+  border: 0;
+  background: transparent;
+  padding: 16px 0;
+}
+.valuation .pf-method p {
+  line-height: 1.65;
+}
+.valuation .pf-method h2 {
+  font-size: 16px;
+}
+@media (max-width: 1190px) {
+  .shell header .launch {
+    min-width: 0;
+  }
+  .briefing .equity,
+  .briefing .calendar.card {
+    padding: 18px;
+  }
+  .briefing .equity-stats > div > div:not(.up-ring) {
+    display: block;
+  }
+  .briefing .equity-axis time:nth-child(2):not(:last-child),
+  .briefing .equity-axis time:nth-child(4):not(:last-child) {
+    display: none;
+  }
+}
+@media (max-width: 790px) {
+  .briefing .calendar.card {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  .briefing .month-grid :is(button, span) {
+    height: 38px;
+  }
+  .shell .day-strip {
+    gap: 12px 16px;
+    padding: 16px;
+  }
+  .shell .day-actions {
+    justify-content: space-between;
+    gap: 3px;
+    flex-wrap: wrap;
+    margin-left: 0;
+    width: 100%;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .shell .day-actions a {
+    font-size: 12px;
+    min-height: 38px;
+    padding: 7px 5px;
+  }
+  .shell .day-actions a:last-child {
+    padding-inline: 11px;
+    margin: 0;
+  }
+  .shell .session-driver {
+    padding-left: 14px;
+  }
+  .cash-comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px 10px;
+    padding: 15px;
+  }
+  .cash-comparison .pf-statement,
+  .cash-comparison .pf-fill-result {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .cash-comparison strong {
+    font-size: clamp(17px, 5.1vw, 23px);
+    overflow-wrap: anywhere;
+    letter-spacing: -0.025em;
+  }
+  .cash-comparison p {
+    grid-column: 1/-1;
+    font-size: 13px;
+  }
+  .pf-valuation-strip {
+    padding: 10px 15px;
+  }
+  .valuation .pf-holdings > .pf-top {
+    padding: 14px;
+  }
+  .valuation .pf-holdings > .pf-top p {
+    font-size: 13px;
+  }
+  .valuation .pf-holdings .pf-scroll td:last-child button {
+    min-height: 40px;
+  }
+  .valuation .pf-scroll td small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 750px) {
+  .shell header {
+    height: 56px;
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .shell header :is(.icon, .launch, .primary, .iv-language, .select) {
+    min-height: 38px;
+  }
+  .shell header .select {
+    min-width: 0;
+  }
+  .shell header .primary {
+    min-width: 38px;
+  }
+  .shell header .launch {
+    width: 38px;
+  }
+  .shell article {
+    padding: 20px 14px 38px;
+  }
+  .shell article > .heading,
+  .shell article .heading {
+    gap: 9px;
+    margin-bottom: 16px;
+  }
+  .shell article .heading p {
+    margin-top: 4px;
+    line-height: 1.55;
+  }
+  .shell .briefing .amount {
+    font-size: 30px;
+  }
+  .briefing .equity,
+  .briefing .calendar.card {
+    padding: 16px;
+  }
+  .briefing .equity-title button,
+  .briefing .chart-mode button {
+    padding-inline: 8px;
+    min-height: 36px;
+  }
+  .briefing .equity-plot {
+    min-height: 162px;
+  }
+  .briefing .equity-stats {
+    margin-top: 15px;
+    padding-top: 13px;
+  }
+  .briefing .equity-stats b {
+    font-size: 17px;
+    margin-top: 3px;
+  }
+  .briefing .equity-stats > div + div {
+    padding-left: 13px;
+  }
+}
+.trade-ledger {
+  container: history / inline-size;
+}
+@container history (max-width:900px) {
+  .trade-ledger .filters {
+    padding: 14px;
+    gap: 10px;
+  }
+  .trade-ledger .filters :is(input, button) {
+    min-height: 40px;
+    min-width: 0;
+  }
+  .trade-ledger .filters label {
+    min-width: 0;
+  }
+  .trade-ledger .scroll table,
+  .trade-ledger .scroll tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .trade-ledger .scroll thead {
+    position: absolute;
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .trade-ledger .scroll tr {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 10px 8px;
+    padding: 13px 15px 7px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .shell .trade-ledger .scroll tr td {
+    display: block;
+    text-align: left;
+    border: none;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    width: auto;
+    font-size: 13px;
+  }
+  .trade-ledger td:first-child .ticker {
+    display: none;
+  }
+  .trade-ledger td:first-child .symbol {
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .trade-ledger td:nth-child(2) {
+    grid-column: 1/3;
+    grid-row: 3;
+    color: var(--muted);
+  }
+  .trade-ledger td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .trade-ledger td:nth-child(4) {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .trade-ledger td:nth-child(4) a {
+    min-height: 32px;
+  }
+  .trade-ledger td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .shell .trade-ledger .scroll tr td:nth-child(7) {
+    text-align: right;
+  }
+  .shell .trade-ledger .scroll tr td:last-child {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    grid-column: 3;
+    grid-row: 3;
+  }
+  .trade-ledger td:last-child a,
+  .trade-ledger td:last-child button {
+    min-height: 39px;
+  }
+}
+@container valuation (max-width:950px) {
+  .valuation .pf-scroll[data-group="closed"] td:nth-child(2)::before {
+    content: "Last trade";
+  }
+  :lang(zh)
+    .valuation
+    .pf-scroll:not([data-group="closed"])
+    td:nth-child(2)::before {
+    content: "股价";
+  }
+  :lang(zh)
+    .valuation
+    .pf-scroll:not([data-group="closed"])
+    td:nth-child(3)::before {
+    content: "平均成本";
+  }
+  :lang(zh)
+    .valuation
+    .pf-scroll:not([data-group="closed"])
+    td:nth-child(4)::before {
+    content: "市值";
+  }
+  :lang(zh)
+    .valuation
+    .pf-scroll:not([data-group="closed"])
+    td:nth-child(5)::before {
+    content: "历次已实现";
+  }
+  :lang(zh)
+    .valuation
+    .pf-scroll:not([data-group="closed"])
+    td:nth-child(6)::before {
+    content: "浮动盈亏";
+  }
+  :lang(zh)
+    .valuation
+    .pf-scroll:not([data-group="closed"])
+    td:nth-child(7)::before {
+    content: "累计毛盈亏";
+  }
+  .valuation .pf-scroll[data-group="closed"] td:nth-child(3)::before {
+    content: "Realized at fills";
+  }
+  .valuation .pf-scroll[data-group="closed"] td:nth-child(4)::before {
+    content: "Statement realized";
+  }
+  .valuation .pf-scroll[data-group="closed"] td:last-child::before {
+    content: none;
+  }
+  :lang(zh) .valuation .pf-scroll[data-group="closed"] td:nth-child(2)::before {
+    content: "最后成交日";
+  }
+  :lang(zh) .valuation .pf-scroll[data-group="closed"] td:nth-child(3)::before {
+    content: "按成交价已实现";
+  }
+  :lang(zh) .valuation .pf-scroll[data-group="closed"] td:nth-child(4)::before {
+    content: "按报表已实现";
+  }
+}
+@media (max-width: 480px) {
+  .shell .briefing .equity-title button {
+    padding-inline: 7px;
+  }
+  .shell .day-actions a:not(:last-child) svg {
+    display: none;
+  }
+  .shell .day-actions a:last-child svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .shell header {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .briefing .equity-title {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .shell .briefing .equity-title button {
+    padding-inline: 6px;
+  }
+  .briefing .equity-axis time:not(:first-child, :last-child) {
+    display: none;
+  }
+  .shell .day-actions a {
+    font-size: 12px;
+    padding: 7px 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Review queue: one action, consistent execution and position context. */
+.research .review-list .review-order.review-pick-row {
+  grid-template-columns: minmax(135px, 1.05fr) minmax(136px, 1.3fr) minmax(
+      140px,
+      1.2fr
+    ) minmax(90px, 1fr) minmax(94px, 0.8fr) auto;
+  gap: 10px;
+  padding-block: 12px;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.review-pick-row .review-symbol,
+.review-pick-row .position-delta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.review-pick-row .review-symbol .symbol {
+  min-width: 0;
+}
+.review-pick-row .review-symbol .ticker {
+  display: none;
+}
+.review-pick-row .review-symbol .rv-action,
+.review-pick-row .position-delta small,
+.review-pick-row .review-record {
+  font-size: 12px;
+  color: var(--muted);
+}
+.review-pick-row .review-execution span {
+  color: var(--body);
+}
+.review-pick-row .review-record[data-state="saved"] {
+  color: var(--blue);
+  font-weight: 620;
+}
+.review-pick-row .review-record[data-state="saved"]:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--plot);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.review-pick-row .review-record[data-state="attempt"] {
+  color: light-dark(#87520e, #ffc984);
+}
+.research .review-list .review-order.review-pick-row .button {
+  min-height: 39px;
+  min-width: 48px;
+  color: var(--blue);
+  background: transparent;
+  padding: 5px;
+  width: auto;
+  gap: 5px;
+  border: none;
+  box-shadow: none;
+  font-size: 13px;
+  justify-self: end;
+}
+.research .review-list .review-order.review-pick-row:hover .button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.research .review-list .bar input {
+  margin: 0;
+  min-height: 38px;
+  min-width: 0;
+}
+.research .review-list .review-pick-row .position-delta {
+  display: flex;
+  align-items: center;
+}
+.research .review-list .position-delta small {
+  margin: 0;
+}
+.trade-ledger .scroll tr td:last-child :is(a, button) {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  min-height: 38px;
+}
+.trade-ledger .scroll tr td:last-child {
+  text-align: right;
+}
+@media (max-width: 1120px) {
+  .research .review-list .review-order.review-pick-row {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .review-pick-row .review-symbol {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .review-pick-row .execution-date {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 13px;
+  }
+  .review-pick-row .review-execution {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .review-pick-row .position-delta {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .review-pick-row .review-record {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .review-pick-row .button {
+    grid-column: 4;
+    grid-row: 1/3;
+  }
+}
+@media (max-width: 750px) {
+  .research .review-list .review-order.review-pick-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px 8px;
+    padding: 13px 0 7px;
+    font-size: 13px;
+    align-items: center;
+  }
+  .research .review-list .review-order.review-pick-row > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .review-pick-row .review-symbol .symbol {
+    font-size: 15px;
+  }
+  .review-pick-row .execution-date {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .review-pick-row .review-execution,
+  .review-pick-row .position-delta {
+    justify-self: end;
+    text-align: right;
+  }
+  .review-pick-row .review-record {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .review-pick-row .button {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .research .review-list .bar input {
+    width: calc(50% - 5px);
+    flex: 1 1 124px;
+  }
+  .research .review-list .bar h2 {
+    flex-basis: 100%;
+  }
+  .research .review-list.card {
+    padding: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .shell .trade-ledger .filters {
+    gap: 9px;
+  }
+  .shell .trade-ledger .filters label {
+    font-size: 12px;
+  }
+  .shell .trade-ledger .filters input[type="date"] {
+    padding-inline: 6px;
+  }
+  .shell .trade-ledger .scroll tr td:nth-child(3) {
+    justify-self: start;
+  }
+}
+
+.picker .account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.shell header .picker .select {
+  justify-content: flex-start;
+  padding-inline: 0;
+  gap: 7px;
+}
+@media (max-width: 375px) {
+  .shell header .picker .select {
+    font-size: 12px;
+    max-width: 32vw;
+    gap: 4px;
+  }
+  .shell header .picker .select > svg {
+    width: 12px;
+  }
+  .shell header .picker {
+    min-width: 0;
+  }
+  .shell .research .review-list input[type="date"] {
+    flex-basis: 135px;
+  }
+  .shell .research .review-list input:not([type="date"]) {
+    flex-basis: 100%;
+  }
+  .shell article .order-sheet .mb-navigation .button {
+    padding-inline: 7px;
+  }
+  .shell .review-list .bar input[type="date"] {
+    max-width: none;
+  }
+}

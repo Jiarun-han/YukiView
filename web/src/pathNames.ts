@@ -10,7 +10,7 @@ export const names: Record<Group["action"], string> = {
   ),
   add_lower: t("低于上笔买价追加", "Adding below the last buy"),
   add_other: t("按上次买价或更高价追加", "Adding at or above the last buy"),
-  restore: t("减回首次买入的股数", "Returning to the initial share count"),
+  restore: t("减至首次买入量", "Returning to the initial share count"),
   trim: t("部分卖出，未回到首笔股数", "Trimming to a different size"),
   exit: t("全部退出", "Exiting in full"),
 };

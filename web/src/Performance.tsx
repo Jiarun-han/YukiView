@@ -16,6 +16,7 @@ import {
   base,
   route,
   asDate,
+  money,
   pretty,
   shares,
   useRead,
@@ -273,14 +274,14 @@ export function Performance({ p, params }: Screen) {
     );
   const max = Math.max(1, ...sorted.map((r) => Math.abs(Number(r.total) || 0)));
   return (
-    <div className="pf">
+    <div className="pf valuation">
       <div className="heading">
         <div>
           <h1>{localize("收益表现", "Performance")}</h1>
           <p>
             {localize(
-              "全账户 · 美元 · 上方按成交价计算，报表实际收付单独列出",
-              "Account · USD · Fill prices above, statement cash below",
+              "全账户 · 美元 · 区分报表收付与成交价",
+              "Account · USD · Statement cash and fill prices",
             )}
           </p>
         </div>
@@ -342,65 +343,80 @@ export function Performance({ p, params }: Screen) {
         </div>
       ) : (
         <>
-          <div className="pf-kpis">
-            {(
-              [
-                [
-                  localize("总盈亏", "Total P&L"),
-                  "total",
-                  localize("已实现 + 浮动盈亏", "Realized + unrealized"),
-                ],
-                [
-                  localize("持仓市值", "Market value"),
-                  "market_value",
-                  localize("按最近录入的股价", "Latest recorded prices"),
-                ],
-                [
-                  localize("累计已实现", "Realized to date"),
-                  "realized",
-                  localize("按成交价计算", "At fill prices"),
-                ],
-                [
-                  localize("浮动盈亏", "Unrealized"),
-                  "unrealized",
-                  localize("仅当前持仓", "Current holdings only"),
-                ],
-              ] as const
-            ).map(([label, key, hint]) => (
-              <div key={key} className="card pf-kpi">
-                <div>{label}</div>
-                <strong className={key === "market_value" ? "" : tone(t[key])}>
-                  {dollars(t[key])}
-                </strong>
-                <small>
-                  {t[key] == null
-                    ? localize("缺少股价或成本", "Price or cost missing")
-                    : hint}
-                </small>
-              </div>
-            ))}
-          </div>
-          {d.statement_realized != null && (
-            <div className="card pf-statement">
-              <div>
-                <b>
+          <section className="account-result pf-kpis">
+            <div className="cash-comparison">
+              {d.statement_realized != null && (
+                <div className="pf-statement">
+                  <div>
+                    {localize(
+                      "已实现盈亏 · 报表收付",
+                      "Realized P&L · Statement cash",
+                    )}
+                  </div>
+                  <strong className={tone(d.statement_realized)}>
+                    {dollars(d.statement_realized)}
+                  </strong>
+                </div>
+              )}
+              <div className="pf-fill-result">
+                <div>
                   {localize(
-                    "按报表收付核算的累计已实现盈亏",
-                    "Cumulative realized P&L on statement cash",
+                    "已实现盈亏 · 成交价",
+                    "Realized P&L · Fill prices",
                   )}
-                </b>
-                <strong className={tone(d.statement_realized)}>
-                  {dollars(d.statement_realized)}
+                </div>
+                <strong className={tone(t.realized)}>
+                  {dollars(t.realized)}
                 </strong>
               </div>
-              <p>
-                {localize(
-                  "按买入实际支出和卖出实际到账计算，和交易复盘使用同一口径。与按成交价计算的差额可能包含舍入或费用。股息和转账不计入。",
-                  "Uses actual proceeds and outlays as in the journal. Gaps include rounding or fees. Dividends and transfers excluded.",
-                )}
-              </p>
+              {d.statement_realized != null && (
+                <p>
+                  {localize(
+                    "报表按买卖实际收付计算，与复盘口径一致。差额可能包含舍入或费用，不含股息和转账。",
+                    "Statement cash uses actual proceeds and outlays, as in reviews. The difference may include rounding or fees. Dividends and transfers excluded.",
+                  )}
+                </p>
+              )}
             </div>
-          )}
+            {!d.unresolved_rows && (
+              <div className="pf-valuation-strip">
+                {(
+                  [
+                    [localize("总盈亏", "Total P&L"), "total"],
+                    [localize("持仓市值", "Market value"), "market_value"],
+                    [localize("浮动盈亏", "Unrealized"), "unrealized"],
+                  ] as const
+                ).map(
+                  ([label, key]) =>
+                    t[key] != null && (
+                      <div key={key}>
+                        {label}{" "}
+                        <strong
+                          className={key === "market_value" ? "" : tone(t[key])}
+                        >
+                          {dollars(t[key])}
+                        </strong>
+                      </div>
+                    ),
+                )}
+                {(t.total == null ||
+                  t.market_value == null ||
+                  t.unrealized == null) && (
+                  <span>
+                    {complete < open.length
+                      ? localize(
+                          "部分持仓缺少股价或成本，相关估值暂缺。",
+                          "Some prices or costs are missing. Related valuations are unavailable.",
+                        )
+                      : localize(
+                          "账户尚未核对完整，相关估值暂缺。",
+                          "Complete reconciliation to see the remaining valuations.",
+                        )}
+                  </span>
+                )}
+              </div>
+            )}
+          </section>
           <div className="card pf-holdings">
             <div className="pf-top">
               <div>
@@ -416,9 +432,14 @@ export function Performance({ p, params }: Screen) {
                     <>
                       {localize("持仓 ", "Holdings ")}
                       {open.length}
-                      {localize(" 只 · 已估值 ", "  symbols · Priced  ")}
+                      {localize(
+                        " 只 · 已估值 ",
+                        open.length === 1
+                          ? " symbol · Priced "
+                          : " symbols · Priced ",
+                      )}
                       {complete}
-                      {localize(" 只", "  symbols")}
+                      {localize(" 只", complete === 1 ? " symbol" : " symbols")}
                       {dates.length
                         ? localize(" · 股价日期 ", " · Price date ") +
                           dates.join(" / ")
@@ -448,31 +469,25 @@ export function Performance({ p, params }: Screen) {
               </a>
             </div>
             <PositionTabs state={shelf} />
-            {shelf.active === "current" &&
-              (complete < open.length || stale > 0 || dates.length > 1) && (
-                <div className="pf-warning">
-                  <Info />
-                  <div>
-                    {complete < open.length &&
+            {shelf.active === "current" && (stale > 0 || dates.length > 1) && (
+              <div className="pf-warning">
+                <Info />
+                <div>
+                  {stale > 0 &&
+                    stale +
                       localize(
-                        "有仓位缺少股价或成本，暂不估算账户总盈亏。点击对应股票的「补充数据」即可录入。",
-                        "Some prices or costs are missing. Add the inputs to see total P&L.",
+                        " 只股票使用的是超过 4 天的历史价格。",
+                        "  symbols have prices older than four days.",
                       )}
-                    {stale > 0 &&
-                      stale +
-                        localize(
-                          " 只股票使用的是超过 4 天的历史价格。",
-                          "  symbols have prices older than four days.",
-                        )}
-                    {dates.length > 1 &&
-                      localize(
-                        "不同股票的估值日期不一致。",
-                        "Valuation dates differ across symbols.",
-                      )}
-                  </div>
+                  {dates.length > 1 &&
+                    localize(
+                      "不同股票的估值日期不一致。",
+                      "Valuation dates differ across symbols.",
+                    )}
                 </div>
-              )}
-            <div className="pf-scroll">
+              </div>
+            )}
+            <div className="pf-scroll" data-group={shelf.active}>
               {sorted.length === 0 ? (
                 <div className="yv-empty-position">
                   {localize("这一组暂无标的。", "No symbols in this group.")}
@@ -545,11 +560,18 @@ export function Performance({ p, params }: Screen) {
                             {localize(" 股 · ", " shares · ")}
                             {pretty(r.quality)}
                           </small>
-                          {r.problems.map((k) => (
-                            <small className="pf-problem" key={k}>
-                              {labels[k] || pretty(k)}
-                            </small>
-                          ))}
+                          {r.problems
+                            .filter(
+                              (k) =>
+                                k !== "missing_quote" ||
+                                r.problems.includes("missing_opening_cost") ||
+                                p.archived_at,
+                            )
+                            .map((k) => (
+                              <small className="pf-problem" key={k}>
+                                {labels[k] || pretty(k)}
+                              </small>
+                            ))}
                         </td>
                         <td>
                           {dollars(r.quote?.price)}
@@ -560,7 +582,20 @@ export function Performance({ p, params }: Screen) {
                           )}
                         </td>
                         <td>
-                          {dollars(r.average)}
+                          {r.average == null ? (
+                            "—"
+                          ) : dollars(r.average) ===
+                            money(Number(r.average)) ? (
+                            dollars(r.average)
+                          ) : (
+                            <details className="cost-precision">
+                              <summary>{money(Number(r.average))}</summary>
+                              <small>
+                                {localize("原始精度 ", "Full precision ")}
+                                {dollars(r.average)}
+                              </small>
+                            </details>
+                          )}
                           <small>
                             {localize("成本 ", "Cost ")}
                             {dollars(r.basis)}
@@ -605,7 +640,10 @@ export function Performance({ p, params }: Screen) {
                           >
                             {p.archived_at
                               ? localize("历史", "History")
-                              : localize("补充数据", "Add inputs")}
+                              : r.problems.includes("missing_quote") &&
+                                  !r.problems.includes("missing_opening_cost")
+                                ? localize("补录股价", "Add a quote")
+                                : localize("补充数据", "Add inputs")}
                             <ChevronRight />
                           </button>
                         </td>
