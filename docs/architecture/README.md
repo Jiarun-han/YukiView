@@ -8,7 +8,7 @@ This page describes the running version. [Proposed review requirements and accep
 
 ![Browser, API, ledger, leased worker and local analytics paths](system.svg)
 
-The application is a single-user workspace. The browser calls a typed FastAPI boundary. PostgreSQL holds the source ledger, review state and job queue. A leased worker processes queued work. Reading orders, generating selected reports and rebuilding warehouse data are separate operations.
+The application is a single-user workspace. The browser calls a typed FastAPI boundary. PostgreSQL holds the source ledger, review state and job queue. Celery delivers committed job IDs through Redis to a worker that claims each job under a database lease. The database worker can continue during a Redis outage. [Redis behavior and checks](../setup.md#redis-and-jobs) Reading orders, generating selected reports and rebuilding warehouse data are separate operations.
 
 | Follow a request | Start in the client | Follow the server |
 | --- | --- | --- |

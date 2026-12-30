@@ -49,7 +49,7 @@ For a partial sale, a useful answer explains both the amount sold and the exposu
 
 ![Browser, API, ledger, leased worker and local analytics paths](docs/architecture/system.svg)
 
-React and TypeScript use a [generated FastAPI contract](contracts/openapi.json). PostgreSQL stores the ledger and task queue. dbt builds reports in candidate schemas. FakeSnow checks Snowflake-style SQL locally. [Explore the code and diagrams](docs/architecture/README.md)
+React and TypeScript use a [generated FastAPI contract](contracts/openapi.json). PostgreSQL owns the ledger and durable jobs. Redis caches encrypted results, coordinates paid calls and delivers job IDs to Celery. dbt builds reports in candidate schemas. FakeSnow checks Snowflake-style SQL locally. [Explore the code and diagrams](docs/architecture/README.md)
 
 ## Scope and privacy
 

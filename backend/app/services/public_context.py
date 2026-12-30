@@ -72,6 +72,45 @@ _sec_next = 0.0
 
 
 def fetch(url: str, cap: int = 12_000_000) -> bytes:
+    from app.accelerator import public_bytes
+
+    host = urlsplit(url).hostname or ""
+    if host.endswith(".yahoo.com"):
+        kind, ttl = "market", 300
+    elif host in {"www.sec.gov", "data.sec.gov", "www.alphaquery.com"}:
+        kind, ttl = "filing", 21600
+    else:
+        kind, ttl = "news", 900
+
+    # Cache only the public resource. The time cut and price checks always run per decision.
+    def cacheable(raw: bytes) -> bool:
+        try:
+            if host == "news.google.com":
+                if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+                    return False
+                return ET.fromstring(raw).find("channel") is not None
+            if kind == "market" or host.endswith(".sec.gov") or "/feed/PressRelease" in url:
+                data = json.loads(raw)
+                if not isinstance(data, dict) or not data or data.get("error"):
+                    return False
+                if kind == "market":
+                    return bool(
+                        isinstance(data.get("chart"), dict)
+                        and data["chart"].get("result")
+                        and not data["chart"].get("error")
+                    )
+                return True
+            return not any(
+                x in raw[:8096].lower()
+                for x in (b"captcha", b"access denied", b"too many requests")
+            )
+        except (ValueError, ET.ParseError, LookupError):
+            return False
+
+    return public_bytes(kind, [url, cap], ttl, lambda: _download(url, cap), valid=cacheable)
+
+
+def _download(url: str, cap: int) -> bytes:
     global _sec_next
     if urlsplit(url).hostname in {"data.sec.gov", "www.sec.gov"}:
         with _sec_lock:

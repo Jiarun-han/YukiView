@@ -13,10 +13,23 @@ x-runtime: &runtime
     SEPARATE_WORKER: "1"
     AI_MODE: fixed
     ALLOW_CLOUD: "false"
+    YUKIVIEW_REDIS_PASSWORD_FILE: /run/secrets/yukiview_redis
+    YUKIVIEW_REDIS_PORT: "6379"
+  secrets: [yukiview_redis]
   security_opt: ["no-new-privileges:true"]
   depends_on:
     db: {condition: service_healthy}
+secrets:
+  yukiview_redis:
+    file: ../../private/redis/password
 services:
+  redis:
+    extends: {file: redis-service.yml, service: cache}
+    environment:
+      BIND_IP: "127.0.0.1"
+    network_mode: service:db
+    depends_on:
+      db: {condition: service_healthy}
   db:
     image: postgres:17-alpine
     environment:
@@ -44,6 +57,7 @@ services:
     <<: *runtime
     depends_on:
       migrate: {condition: service_completed_successfully}
+      redis: {condition: service_started}
     healthcheck:
       test: ["CMD","python","-c","import urllib.request as u;u.urlopen('http://127.0.0.1:8000/ready',timeout=3)"]
       interval: 5s

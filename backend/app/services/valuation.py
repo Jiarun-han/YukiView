@@ -264,6 +264,18 @@ def fetch(symbol: str) -> tuple[str, date]:
     key = os.getenv("ALPHAVANTAGE_API_KEY")
     if not key:
         raise Problem(409, "quote_disabled")
+    from app.accelerator import public_bytes
+
+    def load() -> bytes:
+        price, day = _download_quote(symbol, key)
+        return json.dumps([price, day.isoformat()]).encode()
+
+    # Keep the query string (which contains the API key) out of Redis.
+    price, day = json.loads(public_bytes("quote", ["GLOBAL_QUOTE", symbol], 60, load))
+    return str(price), date.fromisoformat(day)
+
+
+def _download_quote(symbol: str, key: str) -> tuple[str, date]:
     conn = http.client.HTTPSConnection("www.alphavantage.co", timeout=6)
     try:
         conn.request(

@@ -24,6 +24,14 @@ def download(cik: str) -> Data:
     ua = os.getenv("SEC_USER_AGENT", "")
     if not ua or "@" not in ua:
         raise Problem(409, "sec_not_configured")
+    from app.accelerator import public_bytes
+
+    raw = public_bytes("filing", ["submission", cik], 21600, lambda: _submission(cik, ua))
+    result: Data = json.loads(raw)
+    return result
+
+
+def _submission(cik: str, ua: str) -> bytes:
     conn = http.client.HTTPSConnection("data.sec.gov", timeout=8)
     try:
         conn.request(
@@ -37,7 +45,7 @@ def download(cik: str) -> Data:
         data = json.loads(r.read(6000000))
         if not isinstance(data, dict):
             raise ValueError
-        return data
+        return json.dumps(data).encode()
     finally:
         conn.close()
 

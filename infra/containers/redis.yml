@@ -1,0 +1,10 @@
+name: yukiview-cache
+services:
+  redis:
+    extends: {file: redis-service.yml, service: cache}
+    environment:
+      BIND_IP: "0.0.0.0"
+    ports: ["127.0.0.1:16379:6379"]
+secrets:
+  yukiview_redis:
+    file: ../../private/redis/password

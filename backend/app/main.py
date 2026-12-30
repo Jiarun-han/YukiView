@@ -67,6 +67,7 @@ def failure(req: Request, problem: Problem) -> JSONResponse:
                 "retryable": problem.status == 503 or problem.code == "in_progress",
             }
         },
+        headers={"Retry-After": "60"} if problem.code == "ai_rate_limit" else None,
         status_code=problem.status,
     )
 
@@ -188,6 +189,12 @@ def create_app(
         except Exception:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ready"})
+
+    from app.accelerator import runtime
+
+    @app.get("/api/v1/runtime", operation_id="R68")
+    def runtime_status() -> dict[str, str]:
+        return runtime(cfg)
 
     app.include_router(router)
     from pathlib import Path

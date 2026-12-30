@@ -15,6 +15,7 @@ from app.errors import Problem
 from app.models import Ledger
 from app.models.bench import CoachCase, CoachTrace, CoachVote
 from app.services import deepseek as ds
+from app.services import quota
 from app.services.coach_scoring import RUBRIC, Screening, Vote, direction, grade, topic
 from app.services.history import scope
 from app.services.replay import Facts
@@ -140,6 +141,7 @@ def play(
     expected: str,
     now: datetime,
     key: str,
+    operation: UUID,
 ) -> UUID:
     # Only the sealed, minimal public indicators can enter the adapter. No new ledger query.
     if not {"inputs", "cause", "lang"} <= case.manifest.keys():
@@ -161,6 +163,7 @@ def play(
         raise Problem(409, "deepseek_missing")
     if not db.scalar(select(func.pg_try_advisory_xact_lock(int(expected[:15], 16)))):
         raise Problem(409, "in_progress")
+    quota.reserve(db, ledger.owner_id, now, "pair:" + str(ledger.id), operation, 2)
     group = uuid4()
 
     def attempt(version: str) -> tuple[ds.Interpretation | None, Screening]:

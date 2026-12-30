@@ -8,12 +8,13 @@ from fastapi import Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import accelerator
 from app.domain.csv_import import NY, digest
 from app.errors import Problem
 from app.models import Ledger, Receipt
 from app.models.bench import CoachCase, CoachTrace, CoachVote
 from app.models.positions import Decision
-from app.schemas import Input, Response
+from app.schemas import Failure, Input, Response
 from app.services import coach_regression as lane
 from app.services import deepseek as ds
 from app.services.coach_scoring import RUBRIC, Probe, Screening, Vote, direction, topic
@@ -264,7 +265,7 @@ def restore(
     return write(req, db, key, body, 200, CoachChange, act, portfolio_id)
 
 
-@router.post(ROOT + "/play", operation_id="R59")
+@router.post(ROOT + "/play", operation_id="R59", responses={429: {"model": Failure}})
 def run_pair(
     req: Request, db: Db, portfolio_id: UUID, key: Key, body: ReplayCoach
 ) -> Response[CoachChange]:
@@ -276,7 +277,10 @@ def run_pair(
             raise Problem(409, "archived")
         case = own(db, ledger, CoachCase, body.case_id)
         source = own(db, ledger, CoachTrace, case.source_id)
-        round_id = lane.play(db, ledger, case, source, body.seal, now, req.app.state.deepseek_key)
+        with accelerator.lock(accelerator.for_db(db), [p.owner_id, "evaluation", case.id]):
+            round_id = lane.play(
+                db, ledger, case, source, body.seal, now, req.app.state.deepseek_key, key
+            )
         return respond(req, CoachChange(round_id=round_id), p)
 
     return write(req, db, key, body, 200, CoachChange, act, portfolio_id)

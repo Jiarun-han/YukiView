@@ -8,7 +8,7 @@ from threading import Event
 from time import monotonic
 from uuid import UUID, uuid4
 
-from sqlalchemy import Engine, and_, or_, select
+from sqlalchemy import ColumnElement, Engine, and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -22,18 +22,24 @@ from app.services.inference import Data, complete
 from app.services.memory import due, own
 
 
-def claim(db: Session, now: datetime) -> tuple[UUID, UUID] | None:
+def eligible(now: datetime, owner: UUID | None = None) -> ColumnElement[bool]:
+    due = or_(
+        and_(Job.status == "queued", Job.available_at <= now),
+        and_(Job.status == "running", Job.lease_until <= now),
+    )
+    if owner is None:
+        return due
+    return and_(due, Job.portfolio_id.in_(select(Portfolio.id).filter_by(owner_id=owner)))
+
+
+def claim(
+    db: Session, now: datetime, target: UUID | None = None, owner: UUID | None = None
+) -> tuple[UUID, UUID] | None:
+    query = select(Job).where(eligible(now, owner))
+    if target is not None:
+        query = query.where(Job.id == target)
     job = db.scalar(
-        select(Job)
-        .where(
-            or_(
-                and_(Job.status == "queued", Job.available_at <= now),
-                and_(Job.status == "running", Job.lease_until <= now),
-            )
-        )
-        .order_by(Job.available_at, Job.id)
-        .with_for_update(skip_locked=True)
-        .limit(1)
+        query.order_by(Job.available_at, Job.id).with_for_update(skip_locked=True).limit(1)
     )
     if not job:
         return None
@@ -45,10 +51,12 @@ def claim(db: Session, now: datetime) -> tuple[UUID, UUID] | None:
     return job.id, job.lease_token
 
 
-def tick(engine: Engine, settings: Settings, at: datetime | None = None) -> bool:
+def tick(
+    engine: Engine, settings: Settings, at: datetime | None = None, *, target: UUID | None = None
+) -> bool:
     now = at or datetime.now(UTC)
     with Session(engine) as db, db.begin():
-        task = claim(db, now)
+        task = claim(db, now, target, settings.owner_id)
         if not task:
             return False
         jid, token = task
@@ -185,6 +193,14 @@ def tick(engine: Engine, settings: Settings, at: datetime | None = None) -> bool
 
 
 def loop(engine: Engine, settings: Settings, stop: Event) -> None:
+    from app.accelerator import configured
+
+    store = configured(settings)
+    if store:
+        from app.job_queue import run
+
+        run(engine, settings, store, stop)
+        return
     while not stop.is_set():
         try:
             if not tick(engine, settings):

@@ -43,6 +43,11 @@ def build(index: rh.Index, before: datetime) -> rh.HabitProfile:
     key = end, orders
     with _lock:
         cache = index.profiles
+        store = index.store
+        shared = store.key("profile", [index.namespace, key]) if store else ""
+        if key not in cache and store and (hit := store.load(shared, rh.HabitProfile)):
+            if hit.orders == orders and hit.closed == end and hit.version == "profile-9":
+                cache[key] = hit
         if key not in cache:
             rows = index.before(before)
             trends = [_trend(rows, topic) for topic in rh.TOPICS]
@@ -54,7 +59,9 @@ def build(index: rh.Index, before: datetime) -> rh.HabitProfile:
                 orders=orders,
                 trends=trends,
             )
-            if len(cache) > 48:
-                cache.popitem(last=False)
+            if store:
+                store.put(shared, cache[key].model_dump_json().encode(), 3600)
+        if len(cache) > 48:
+            cache.popitem(last=False)
         cache.move_to_end(key)
         return cache[key].model_copy(deep=True)

@@ -8,11 +8,12 @@ from fastapi import Request
 from pydantic import BaseModel, SecretStr
 from sqlalchemy import func, select
 
+from app import accelerator
 from app.domain.csv_import import digest
 from app.errors import Problem
 from app.models import Portfolio, Receipt
-from app.schemas import Input, Response
-from app.services import coach, coach_regression, debrief, deepseek, replay, vault
+from app.schemas import Failure, Input, Response
+from app.services import coach, coach_regression, debrief, deepseek, quota, replay, vault
 from app.services.exposure import Breakdown, describe
 from app.services.habits import study
 from app.services.memory import order
@@ -146,7 +147,7 @@ def insights(
     return respond(req, item, p)
 
 
-@router.post(ROOT + "/generate", operation_id="R55")
+@router.post(ROOT + "/generate", operation_id="R55", responses={429: {"model": Failure}})
 def generate(
     req: Request, db: Db, portfolio_id: UUID, key: Key, body: Generation
 ) -> Response[Commentary]:
@@ -163,9 +164,13 @@ def generate(
         if not db.scalar(select(func.pg_try_advisory_xact_lock(int(item.signature[:15], 16)))):
             raise Problem(409, "in_progress")
         _, ledger = access(req, db, portfolio_id)
-        result = deepseek.interpret(
-            req.app.state.deepseek_key, {**item.facts, **item.breakdown.facts}, body.focus.lang
-        )
+        with accelerator.lock(accelerator.for_db(db), [p.owner_id, "insight", item.signature]):
+            if not req.app.state.deepseek_key:
+                raise Problem(409, "deepseek_missing")
+            quota.reserve(db, p.owner_id, now, req.url.path, key)
+            result = deepseek.interpret(
+                req.app.state.deepseek_key, {**item.facts, **item.breakdown.facts}, body.focus.lang
+            )
         coach_regression.record(
             db,
             ledger,

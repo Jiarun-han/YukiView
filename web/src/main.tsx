@@ -492,8 +492,7 @@ export function App() {
           </a>
         </nav>
         <div className="foot">
-          <span className="dot" />
-          {localize("本机工作台", "Local workspace")}
+          <RuntimeStatus />
           <small>
             {localize("美元账本 · 美东时间", "USD ledger · New York time")}
           </small>
@@ -657,5 +656,78 @@ export function App() {
         </article>
       </main>
     </div>
+  );
+}
+
+function RuntimeStatus() {
+  const [mode, setMode] = useState<
+    "local" | "active" | "offline" | "waiting" | "unknown"
+  >("local");
+  useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let controller: AbortController | undefined;
+    async function check() {
+      if (document.visibilityState === "visible") {
+        controller = new AbortController();
+        const timeout = setTimeout(() => controller?.abort(), 3000);
+        try {
+          const res = await fetch("/api/v1/runtime", {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (!res.ok) throw new Error();
+          const state = await res.json();
+          if (!disposed)
+            setMode(
+              state.redis === "ready"
+                ? state.queue === "celery"
+                  ? "active"
+                  : "waiting"
+                : state.redis === "offline"
+                  ? "offline"
+                  : "local",
+            );
+        } catch {
+          if (!disposed) setMode("unknown");
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+      if (!disposed) timer = setTimeout(check, 15000);
+    }
+    void check();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      controller?.abort();
+    };
+  }, []);
+  const label = {
+    active: localize("Redis 与 Celery 正常", "Redis and Celery online"),
+    waiting: localize(
+      "Redis 已连接，等待任务回执",
+      "Redis online. Waiting for worker",
+    ),
+    offline: localize(
+      "Redis 离线，使用本机数据库",
+      "Redis offline. Using local storage",
+    ),
+    unknown: localize("暂时无法确认连接", "Connection unconfirmed"),
+    local: localize("本机工作台", "Local workspace"),
+  }[mode];
+  return (
+    <span title={label} data-runtime={mode}>
+      <span
+        className="dot"
+        style={{
+          background:
+            mode === "offline" || mode === "unknown" || mode === "waiting"
+              ? "#da9a45"
+              : undefined,
+        }}
+      />
+      {label}
+    </span>
   );
 }

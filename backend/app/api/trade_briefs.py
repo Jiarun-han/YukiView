@@ -9,11 +9,12 @@ from fastapi import Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from app import accelerator
 from app.domain.csv_import import NY, digest
 from app.errors import Problem
 from app.models import Portfolio, Receipt
 from app.models.positions import TradeBrief
-from app.schemas import Input, Response
+from app.schemas import Failure, Input, Response
 from app.services import decision_memo as dm
 from app.services import decision_review as v7
 from app.services import deepseek, order_window, vault
@@ -360,7 +361,54 @@ def current_brief(
     req: Request, db: Db, portfolio_id: UUID, decision_id: UUID
 ) -> Response[BriefView]:
     p, s, record = find(req, db, portfolio_id, decision_id)
-    return respond(req, current(req, db, s, record), p)
+    store = accelerator.for_db(db)
+    if not store or not record or not record.reports:
+        return respond(req, current(req, db, s, record), p)
+    # Authorization, current scene and the durable payment marker are always read first.
+    marker = rd.latest(db, p.owner_id, s.local_scope)
+    name = store.key(
+        "review",
+        [
+            "checked-9.1",
+            p.owner_id,
+            s.local_scope,
+            s.ledger_version,
+            s.model_dump(mode="json"),
+            record.context,
+            record.reports,
+            marker.response if marker else None,
+            v7.VERSION,
+            v7.PROMPT,
+            deepseek.MODEL,
+            rd.COUNTER,
+            bool(req.app.state.deepseek_key),
+            vault.location(req.app.state.settings) is not None,
+        ],
+    )
+    hot = store.load(name, BriefView)
+    if hot and hot.scene.local_scope == s.local_scope:
+        # Never replay a confirmation or a transient dispatch state from the cache.
+        dispatch = hot.dispatch
+        dispatch.actions = []
+        rd.present(
+            dispatch,
+            hot.signature,
+            req.app.state.clock(),
+            dispatch.attempt,
+            hot.issue,
+            marker,
+            complete=bool(hot.memo and not hot.issue),
+            recheck=hot.can_recheck,
+        )
+        return respond(req, hot, p)
+    item = view(req, s, record, marker)
+    if item.dispatch.status not in {"processing", "unknown"}:
+        copy = item.model_copy(deep=True)
+        copy.dispatch.confirmation_id = None
+        copy.dispatch.expires_at = None
+        copy.dispatch.actions = []
+        store.put(name, copy.model_dump_json().encode(), 600)
+    return respond(req, item, p)
 
 
 class SettingsInput(Input):
@@ -473,7 +521,7 @@ def sources(
     return write(req, db, key, body, 200, BriefView, act, portfolio_id)
 
 
-@router.post(ROOT + "/analyze", operation_id="R63")
+@router.post(ROOT + "/analyze", operation_id="R63", responses={429: {"model": Failure}})
 def analyze_brief(
     req: Request, db: Db, portfolio_id: UUID, decision_id: UUID, key: Key, body: Approval
 ) -> Response[BriefView]:
@@ -516,52 +564,53 @@ def analyze_brief(
         if not item.preview_json or plan.blocked or not req.app.state.deepseek_key:
             raise Problem(409, "insufficient_evidence")
         snapshot = json.loads(item.preview_json)
-        attempt = rd.reserve(
-            db,
-            p.owner_id,
-            s.local_scope,
-            now,
-            item.signature,
-            plan,
-            body.intent,
-            body.confirmation_id,
-            body.previous_attempt,
-        )
-        meta: dict[str, object] = {
-            "snapshot": snapshot,
-            "version": v7.VERSION,
-            "provider_model": deepseek.MODEL,
-            "at": now.isoformat(),
-            "attempt_id": attempt,
-            "prompt": digest(v7.PROMPT),
-            "counter": rd.COUNTER,
-            "estimate": plan.input_estimate,
-            "revision": s.ledger_version,
-            "scope": s.local_scope,
-            "archive": archived_reports(previous, row.context),
-        }
-        try:
-            secret = req.app.state.deepseek_key
-            raw = dm.completion(secret, v7.PROMPT, snapshot)
-            meta.update(dm.usage(raw))
-            original_text = dm.unpack(secret, raw)
-            meta["saved"] = original_text
-            memo = v7.parse(original_text, snapshot, now)
-            if memo.version != v7.VERSION:
-                raise dm.ReplyProblem("sections", original_text)
-        except dm.ReplyProblem as exc:
-            if exc.saved:
-                meta["saved"] = exc.saved
-            row.reports = {**meta, "issue": exc.reason}
-        except Problem as exc:
-            row.reports = {
-                **meta,
-                "issue": "uncertain" if exc.code == "deepseek_unavailable" else exc.code,
+        with accelerator.lock(accelerator.for_db(db), [p.owner_id, "decision", s.local_scope]):
+            attempt = rd.reserve(
+                db,
+                p.owner_id,
+                s.local_scope,
+                now,
+                item.signature,
+                plan,
+                body.intent,
+                body.confirmation_id,
+                body.previous_attempt,
+            )
+            meta: dict[str, object] = {
+                "snapshot": snapshot,
+                "version": v7.VERSION,
+                "provider_model": deepseek.MODEL,
+                "at": now.isoformat(),
+                "attempt_id": attempt,
+                "prompt": digest(v7.PROMPT),
+                "counter": rd.COUNTER,
+                "estimate": plan.input_estimate,
+                "revision": s.ledger_version,
+                "scope": s.local_scope,
+                "archive": archived_reports(previous, row.context),
             }
-        else:
-            row.reports = {**meta, **memo.model_dump(mode="json")}
-        db.flush()
-        return respond(req, current(req, db, s, row), p)
+            try:
+                secret = req.app.state.deepseek_key
+                raw = dm.completion(secret, v7.PROMPT, snapshot)
+                meta.update(dm.usage(raw))
+                original_text = dm.unpack(secret, raw)
+                meta["saved"] = original_text
+                memo = v7.parse(original_text, snapshot, now)
+                if memo.version != v7.VERSION:
+                    raise dm.ReplyProblem("sections", original_text)
+            except dm.ReplyProblem as exc:
+                if exc.saved:
+                    meta["saved"] = exc.saved
+                row.reports = {**meta, "issue": exc.reason}
+            except Problem as exc:
+                row.reports = {
+                    **meta,
+                    "issue": "uncertain" if exc.code == "deepseek_unavailable" else exc.code,
+                }
+            else:
+                row.reports = {**meta, **memo.model_dump(mode="json")}
+            db.flush()
+            return respond(req, current(req, db, s, row), p)
 
     return write(req, db, key, body, 200, BriefView, act, portfolio_id)
 

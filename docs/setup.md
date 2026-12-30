@@ -9,11 +9,21 @@ Start Docker with Linux containers and the Compose plugin. Run the following fro
 | Command | Effect |
 | --- | --- |
 | `python start.py check` | Create local credentials if missing and validate the Compose configuration. |
-| `python start.py` | Build the images, start PostgreSQL, migrate, start the services and wait for readiness. |
+| `python start.py` | Build the images, start PostgreSQL and Redis, migrate, start the services and wait for readiness. |
 | `python start.py logs` | Inspect recent service logs. Keep logs private. |
 | `python start.py down` | Stop services and retain the named volume. |
 
 Open the [workspace](http://127.0.0.1:8080) and check [readiness](http://127.0.0.1:8080/ready). Keep `private/workspace.env` alongside the volume. Replacing the file does not reset an initialized database's passwords. A new workspace contains no portfolios or demo records. See [the review guide](reviews.md) for all optional model features.
+
+## Redis and jobs
+
+The launcher generates a separate random Redis secret under `private/redis/`. Keep the private directory outside version control. The full stack shares a loopback network namespace and does not publish the Redis port. [Check task delivery](http://127.0.0.1:8080/api/v1/runtime) to see Redis connectivity and the last worker acknowledgement. Allow time for startup. Long tasks can delay that acknowledgement.
+
+- Redis holds encrypted, disposable cached data. A manual quote lasts 60 seconds, price history five minutes, news 15 minutes and financial disclosures six hours. Order time and publication checks still run for each request.
+- A saved review lasts ten minutes in cache. It remains in PostgreSQL. Reopening a review issues a fresh confirmation and makes no AI calls. Ledger revisions invalidate affected profiles. Profile summaries live for an hour, dashboard summaries for 15 minutes.
+- The owner budget allows six model requests per rolling minute. A paired run reserves two. The API returns HTTP 429 before dispatch on exhaustion. An uncertain provider response still counts. Database reservations, request keys and confirmation checks remain in force across cache loss.
+- Celery messages carry only due job IDs. Workers claim a database lease, commit progress and validate the lease before writing results. A lost message can be recovered after 15 seconds. The database scheduler takes over if Redis becomes unavailable. Paid reviews stay outside the task queue.
+- To test with a native backend, run `python tools/redis_local.py`, then `docker compose -f infra/containers/redis.yml up -d --wait`. Point `YUKIVIEW_REDIS_PASSWORD_FILE` at the absolute path to `private/redis/password`. The standalone port is 16379 on loopback. Run the isolated Python tests before the browser tests. Without this file the backend uses PostgreSQL alone and skips broker-specific tests.
 
 ## Import your records
 

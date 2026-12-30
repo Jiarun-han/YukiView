@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.domain.csv_import import digest
 from app.errors import Problem
 from app.models import Receipt
-from app.services import deepseek
+from app.services import deepseek, quota
 
 Intent = Literal["read_saved", "generate", "regenerate"]
 COUNTER = "flash-utf8-ceiling-v1"
@@ -167,6 +167,7 @@ def reserve(
         marker = latest(journal, owner, scope)
         if marker and marker.response["attempt"] != previous:
             raise Problem(409, "brief_changed")
+        quota.record(db, journal, owner, now, op)
         seq = marker.response["sequence"] + 1 if marker else 1
         journal.add(
             Receipt(

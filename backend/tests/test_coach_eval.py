@@ -3,6 +3,7 @@
 import json
 from uuid import UUID, uuid4
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -161,6 +162,16 @@ def test_review_freeze_replay_feedback_and_isolation(api, monkeypatch):
     assert len(failed) == 2 and all(
         r["grade"]["status"] == "error" and not r["answer"] for r in failed
     )
+    # Already used two individual calls and two pairs, including unsuccessful responses.
+    monkeypatch.setattr(ds, "transport", lambda *a: pytest.fail("over-budget call"))
+    blocked = api.c.post(
+        url + "/play",
+        json=pay,
+        headers={"Origin": "http://127.0.0.1:8100", "Idempotency-Key": str(uuid4())},
+    )
+    assert blocked.status_code == 429 and blocked.headers["Retry-After"] == "60"
+    assert blocked.json()["error"]["code"] == "ai_rate_limit"
+    assert run == send(api, url + "/play", pay, once)
     with Session(api.engine) as db, db.begin():
         case = db.get(CoachCase, UUID(ex["case_id"]))
         case.manifest = {**case.manifest, "inputs": {"buys": "free text"}}
@@ -172,6 +183,7 @@ def test_positive_control_negative_feedback_and_verified_recovery(api, monkeypat
     ins = path + "/insights"
     url = path + "/evaluations/deepseek"
     monkeypatch.setattr(replay, "portfolio", lambda _: F)
+    api.app.state.deepseek_key = uuid4().hex
     monkeypatch.setattr(ds, "interpret", lambda *a: IDEA)
     focus = {"day": api.now.date().isoformat(), "lang": "en"}
     sig = api.c.get(ins, params=focus).json()["data"]["signature"]

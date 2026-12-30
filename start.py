@@ -8,6 +8,8 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+
+from tools.redis_local import prepare
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -92,6 +94,8 @@ def main() -> None:
                 name + "=" + secrets.token_hex(32) + "\n"
                 for name in ("YUKIVIEW_APP_PASS", "YUKIVIEW_DB_PASS")
             )
+    if action in ("up","check"):
+        prepare()
     if action == "check":
         run("config", "--quiet")
     elif action == "up":
@@ -101,7 +105,7 @@ def main() -> None:
     elif action == "down":
         run("down")
     else:
-        run("logs", "--tail", "60", "api", "worker", "migrate")
+        run("logs", "--tail", "60", "api", "worker", "migrate", "redis")
 
 
 if __name__ == "__main__":

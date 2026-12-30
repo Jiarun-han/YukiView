@@ -1,0 +1,28 @@
+# Common definition for the standalone and all-in-one Docker workspaces.
+services:
+  cache:
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: "999:999"
+    entrypoint: ["/bin/sh","-eu","-c"]
+    command:
+      - |
+        umask 077
+        secret=$$(cat /run/secrets/yukiview_redis)
+        case "$$secret" in *[!0-9a-f]*|'') exit 1 ;; esac
+        test "$${#secret}" = 64
+        printf 'requirepass %s\n' "$$secret" > /tmp/redis.conf
+        unset secret
+        exec redis-server /tmp/redis.conf --bind "$$BIND_IP" --protected-mode yes --save "" --appendonly no --maxmemory 160mb --maxmemory-policy noeviction --maxclients 512
+    secrets: [yukiview_redis]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1m,mode=1777
+      - /data:rw,noexec,nosuid,size=8m,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/yukiview_redis) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12

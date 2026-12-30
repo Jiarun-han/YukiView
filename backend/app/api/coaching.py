@@ -4,11 +4,12 @@ from uuid import UUID
 from fastapi import Request
 from sqlalchemy import Integer, func, select
 
+from app import accelerator
 from app.domain.csv_import import NY, digest
 from app.errors import Problem
 from app.models import Portfolio, Receipt
 from app.models.memory import Item
-from app.schemas import Response
+from app.schemas import Failure, Response
 from app.schemas import coach as s
 from app.services import coach, coach_focus, filings, review_history
 from app.services import review_dispatch as rd
@@ -54,7 +55,27 @@ def current_focus(
         .limit(1)
     )
     if previous:
-        item.report = coach_focus.CoachAnswer.model_validate(previous.response["data"])
+        store = accelerator.for_db(db)
+        report_key = (
+            store.key(
+                "coaching",
+                [
+                    p.owner_id,
+                    p.id,
+                    p.data_version,
+                    item.signature,
+                    previous.id,
+                    previous.response["data"],
+                ],
+            )
+            if store
+            else ""
+        )
+        item.report = store.load(report_key, coach_focus.CoachAnswer) if store else None
+        if not item.report:
+            item.report = coach_focus.CoachAnswer.model_validate(previous.response["data"])
+            if store:
+                store.put(report_key, item.report.model_dump_json().encode(), 600)
     marker = rd.latest(db, p.owner_id, digest(["coach", item.signature]))
     last = item.report
     rd.present(
@@ -88,7 +109,7 @@ def recent_focus(
     return respond(req, item, p)
 
 
-@router.post(ROOT + "/focus/analyze", operation_id="R66")
+@router.post(ROOT + "/focus/analyze", operation_id="R66", responses={429: {"model": Failure}})
 def analyze_focus(
     req: Request, db: Db, portfolio_id: UUID, key: Key, body: coach_focus.RequestFocus
 ) -> Response[coach_focus.CoachAnswer]:
@@ -108,18 +129,19 @@ def analyze_focus(
             if body.intent == "read_saved" and body.previous_attempt != view.report.attempt:
                 raise Problem(409, "brief_changed")
             return respond(req, view.report, p)
-        attempt = rd.reserve(
-            db,
-            p.owner_id,
-            digest(["coach", view.signature]),
-            now,
-            view.signature,
-            view.dispatch,
-            body.intent,
-            body.confirmation_id,
-            body.previous_attempt,
-        )
-        return respond(req, coach_focus.analyze(view, req.app.state.deepseek_key, attempt), p)
+        with accelerator.lock(accelerator.for_db(db), [p.owner_id, "coach", view.signature]):
+            attempt = rd.reserve(
+                db,
+                p.owner_id,
+                digest(["coach", view.signature]),
+                now,
+                view.signature,
+                view.dispatch,
+                body.intent,
+                body.confirmation_id,
+                body.previous_attempt,
+            )
+            return respond(req, coach_focus.analyze(view, req.app.state.deepseek_key, attempt), p)
 
     return write(req, db, key, body, 200, coach_focus.CoachAnswer, act, portfolio_id)
 

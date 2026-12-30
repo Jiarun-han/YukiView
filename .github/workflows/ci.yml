@@ -68,6 +68,11 @@ jobs:
           YUKIVIEW_APP_PASS=ci-config-only YUKIVIEW_DB_PASS=ci-admin-config-only docker compose -f infra/containers/compose.yml config -q
       - name: Verify public files
         run: python tools/check_public.py
+      - name: Start loopback Redis and verify authenticated readiness
+        run: |
+          python tools/redis_local.py
+          docker compose -f infra/containers/redis.yml up --detach --wait --wait-timeout 90
+          echo "YUKIVIEW_REDIS_PASSWORD_FILE=$PWD/private/redis/password" >> "$GITHUB_ENV"
       - name: Python, migrations, API and isolated PostgreSQL tests
         working-directory: backend
         run: |

@@ -281,6 +281,28 @@ def test_per_decision_cache_no_paid_replay_or_portfolio_scan(api, monkeypatch, b
     assert requests == ["public", "model"]
     # Even rejected responses must be locatable without implying they passed review.
     assert record() == "saved"
+    from app import accelerator
+    from app.api import trade_briefs
+
+    first = api.c.get(base).json()["data"]
+    if store := accelerator.configured(api.app.state.settings):
+        names = list(store.client.scan_iter(store.prefix + "review:*"))
+        assert len(names) == 1 and 0 < store.client.ttl(names[0]) <= 600
+        payload = store.client.get(names[0])
+        assert first["raw"].encode() not in payload
+        assert api.app.state.deepseek_key.encode() not in payload
+        assert b"confirmation_id" not in payload
+        assert json.loads(store.get(names[0].decode()))["dispatch"]["confirmation_id"] is None
+        with monkeypatch.context() as branch:
+            branch.setattr(trade_briefs, "view", lambda *a: pytest.fail("expected cache hit"))
+            assert first == api.c.get(base).json()["data"]
+            api.now += timedelta(seconds=5)
+            later = api.c.get(base).json()["data"]
+            assert first["dispatch"]["confirmation_id"] != later["dispatch"]["confirmation_id"]
+            assert first["memo"] == later["memo"]
+            api.now -= timedelta(seconds=5)
+        store.client.set(names[0], b"bad record", ex=5)
+        assert api.c.get(base).json()["data"] == first
     assert requests == ["public", "model"]
     if bad_reference:
         assert api.c.get(base).json()["data"]["issue"] == "quality"

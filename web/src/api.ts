@@ -201,6 +201,14 @@ export const messages: Record<string, string> = {
     "请先添加首笔交易前的期初余额。",
     "Add a starting balance before the first trade.",
   ),
+  ai_rate_limit: localize(
+    "一分钟内最多生成 6 次，双版本评测占 2 次。本次未发送，请稍后手动确认。",
+    "Limit of 6 model calls per minute. Paired evaluations count twice. Nothing was sent. Try again later.",
+  ),
+  ai_attempt_recorded: localize(
+    "这次请求已登记，结果可能尚未返回。请先查看已保存的复盘，避免重复计费。",
+    "This attempt is recorded. Check saved results before authorizing another charge.",
+  ),
   in_progress: localize(
     "请求处理中，请刷新后重试。",
     "A request is in progress. Refresh before retrying.",

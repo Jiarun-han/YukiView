@@ -3,7 +3,7 @@
 from bisect import bisect_left
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from statistics import median
 from threading import RLock
@@ -15,7 +15,8 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.domain.csv_import import NY
+from app.accelerator import Store, for_db
+from app.domain.csv_import import NY, digest
 from app.models import Ledger
 from app.models.positions import Decision, Revision
 from app.services import behavior_paths as paths
@@ -126,7 +127,9 @@ class Focus(BaseModel):
     symbol: str | None
 
 
-def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
+def rounds(
+    rows: list[tuple[str, Revision]], cut: datetime, *, first_day: date | None = None
+) -> list[Example]:
     """Only score complete, ordered rounds within the window, strictly before cut."""
     from app.services.order_window import valid
 
@@ -136,7 +139,7 @@ def rounds(rows: list[tuple[str, Revision]], cut: datetime) -> list[Example]:
     result = []
     known: set[UUID] = set()
     oldest = min((r.last_at for _, r in rows if r.last_at and r.last_at < cut), default=cut)
-    window_start = oldest.astimezone(NY).date()
+    window_start = first_day or oldest.astimezone(NY).date()
     for symbol, r in sorted(rows, key=lambda pair: pair[1].last_at or cut):
         if not r.last_at or r.last_at >= cut:
             continue
@@ -385,6 +388,10 @@ class Index:
         default_factory=OrderedDict, compare=False, repr=False
     )
 
+    versions: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
+    store: Store | None = field(default=None, repr=False, compare=False)
+    namespace: str = ""
+
     def before(self, cut: datetime) -> list[Example]:
         # A round becomes evidence only once the final sell has completed.
         return list(reversed(self.completed[: bisect_left(self.dates, cut)]))
@@ -407,25 +414,55 @@ def index(db: Session, ledger: Ledger) -> Index:
         if key in _index:
             _index.move_to_end(key)
             return _index[key]
-        rows = [
-            (sym, rev)
-            for sym, rev in db.execute(
-                select(Decision.symbol, Revision)
-                .join(Decision, Decision.id == Revision.decision_id)
-                .where(
-                    *where,
-                    Decision.ledger_id == ledger.id,
-                    Decision.portfolio_id == ledger.portfolio_id,
-                )
-                .ext(distinct_on(Revision.decision_id))
-                .order_by(Revision.decision_id, Revision.version.desc())
+        # Fetch only revision pointers on change. Rebuild the affected symbols, including
+        # their previous exits. A backfill changing the left edge can affect every symbol.
+        previous = next((v for k, v in reversed(_index.items()) if k[:4] == key[:4]), None)
+        heads = db.execute(
+            select(Decision.symbol, Revision.decision_id, Revision.id, Revision.last_at)
+            .join(Decision, Decision.id == Revision.decision_id)
+            .where(
+                *where,
+                Decision.ledger_id == ledger.id,
+                Decision.portfolio_id == ledger.portfolio_id,
             )
-        ]
-        orders = tuple(sorted((r.last_at, r.decision_id, sym) for sym, r in rows if r.last_at))
-        from datetime import UTC
-
-        closed = tuple(reversed(rounds(rows, datetime.max.replace(tzinfo=UTC))))
-        cached = Index(orders, tuple(x.at for x in closed), closed)
+            .ext(distinct_on(Revision.decision_id))
+            .order_by(Revision.decision_id, Revision.version.desc())
+        ).all()
+        orders = tuple(sorted((at, did, sym) for sym, did, _, at in heads if at))
+        groups: dict[str, list[UUID]] = defaultdict(list)
+        for sym, _, rid, _ in heads:
+            groups[sym].append(rid)
+        versions = {sym: digest(ids) for sym, ids in groups.items()}
+        first = orders[0][0].astimezone(NY).date() if orders else None
+        if previous and previous.orders and first == previous.orders[0][0].astimezone(NY).date():
+            unchanged = {sym for sym, v in versions.items() if previous.versions.get(sym) == v}
+            retained = [x for x in previous.completed if x.symbol in unchanged]
+        else:
+            unchanged = set()
+            retained = []
+        affected = [rid for sym, ids in groups.items() if sym not in unchanged for rid in ids]
+        if affected:
+            rows = [
+                (sym, rev)
+                for sym, rev in db.execute(
+                    select(Decision.symbol, Revision)
+                    .join(Decision, Decision.id == Revision.decision_id)
+                    .where(*where, Revision.id.in_(affected))
+                    .order_by(Revision.decision_id)
+                )
+            ]
+            retained.extend(rounds(rows, datetime.max.replace(tzinfo=UTC), first_day=first))
+        closed = tuple(sorted(retained, key=lambda x: (x.at, x.decision)))
+        cached = Index(
+            orders,
+            tuple(x.at for x in closed),
+            closed,
+            versions=versions,
+            store=for_db(db),
+            namespace=digest(
+                ["behavior-v9.1", ledger.owner_id, ledger.portfolio_id, ledger.id, versions]
+            ),
+        )
         # Keep summaries and opening notionals locally, never sessions, notes or ORM entities.
         _index[key] = cached
         if len(_index) > 4:
@@ -436,6 +473,11 @@ def index(db: Session, ledger: Ledger) -> Index:
 def focus(db: Session, ledger: Ledger, cut: datetime) -> Focus:
     idx = index(db, ledger)
     n = idx.count(cut)
+    shared = idx.store
+    name = shared.key("focus", [idx.namespace, n, bisect_left(idx.dates, cut)]) if shared else ""
+    if shared and (hot := shared.load(name, Focus)):
+        hot.through = cut
+        return hot
     examples = idx.before(cut)
     groups = [compare(examples, k) for k in TOPICS]
     groups.sort(
@@ -452,7 +494,7 @@ def focus(db: Session, ledger: Ledger, cut: datetime) -> Focus:
                 selected.add(opposite.decision)
     from app.services import behavior_profile
 
-    return Focus(
+    result = Focus(
         profile=behavior_profile.build(idx, cut),
         sensitivity=sensitivity(examples),
         through=cut,
@@ -464,3 +506,6 @@ def focus(db: Session, ledger: Ledger, cut: datetime) -> Focus:
         latest=idx.orders[n - 1][1] if n else None,
         symbol=idx.orders[n - 1][2] if n else None,
     )
+    if shared:
+        shared.put(name, result.model_dump_json().encode(), 900)
+    return result

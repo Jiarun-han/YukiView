@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc" font-family="Inter, Segoe UI, Arial, sans-serif">
-<title id="title">One ledger, two ways to review a trade</title><desc id="desc">A browser talks to FastAPI on loopback. PostgreSQL holds the ledger and queue. Workers run analytics and review jobs. Published reports and evidence return through the API.</desc><defs>
+<title id="title">One ledger, two ways to review a trade</title><desc id="desc">A browser talks to FastAPI on loopback. PostgreSQL holds the ledger and queue. Redis caches results and carries task IDs to Celery. Workers run analytics and review jobs. Published reports and evidence return through the API.</desc><defs>
 <marker id="a96B0FF" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#96B0FF" stroke-width="1.25"/></marker>
 <marker id="aFFCD87" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#FFCD87" stroke-width="1.25"/></marker>
 <marker id="a8FCAFF" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#8FCAFF" stroke-width="1.25"/></marker>
@@ -45,7 +45,7 @@
 <g transform="translate(901 446) scale(1.21)">
 <path d="M12 2L21 7 21 17 12 22 3 17 3 7ZM13 7l-4 6h5l-3 5" stroke="#96B0FF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
 </g>
-<text x="942" y="469" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">Python worker</text>
+<text x="942" y="469" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">Celery + Redis</text>
 <text x="902" y="505" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Claim with a time-limited lease</text>
 <text x="902" y="533" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Check the version on completion</text>
 <rect x="465" y="425" width="350" height="139" rx="17" fill="#1B2745" stroke="#40517A"/>

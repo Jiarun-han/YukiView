@@ -6,6 +6,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event, text
 
+from app.accelerator import attach
 from app.config import DATABASES, Settings
 
 
@@ -38,6 +39,7 @@ def build_engine(settings: Settings) -> Engine:
         finally:
             dbapi.rollback()
 
+    attach(engine, settings)
     return engine
 
 
