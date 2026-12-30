@@ -8,11 +8,11 @@ from pathlib import PurePosixPath
 
 # Only manually reviewed images from an isolated synthetic workspace.
 MEDIA = {
-    "docs/media/overview.png": "a5073488bb0bf480b688137b5008bee7c233b2977e163fff3e31abc3e5f9fa34",
-    "docs/media/night.png": "e2a9bf6790dea2b5a7bd8112d2e970246e9465b64d311a79f246af50d0fb0423",
-    "docs/media/review.png": "8e65a4615f88181e521da671ee01eac202fb84269451452e91b64af1877776ce",
-    "docs/media/coach.png": "3f6031d6e0d30df4ce6256ee800967a44f564853a6fddb8ac01cc021e5e19edb",
-    "docs/media/warehouse.png": "2157e2ca76805b35fbfd519ecc0b1dbf7ae8e0bcce760a5c7cecd9e9acc02024",
+    "docs/media/overview.png": "8bf15d7fb4a86df4a72aab47aa0d8e882c803317e9767e847f6b39d2943bd4c8",
+    "docs/media/night.png": "a89e6a5086a3dc2854d9feca9140c3e5210e00f1618b9aabb3333aeded9177d3",
+    "docs/media/review.png": "de7719b6edd237d659bdbe7062a394f55c9f433d81f905ab66ccfb52760f860c",
+    "docs/media/coach.png": "0011e86b2acd03995decae1835aa4448a52bc844ca3ed2819784a0782402e1fb",
+    "docs/media/warehouse.png": "4de34fa45d1c0d9ef2ba57b643266e96508b57f7adb3d03abf5fd3a3b0771a0b",
 }
 PRIVATE = {
     "private",

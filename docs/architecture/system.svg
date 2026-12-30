@@ -1,78 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc" font-family="Inter, Segoe UI, Arial, sans-serif">
-<title id="title">One ledger, two ways to review a trade</title><desc id="desc">A browser talks to FastAPI on loopback. PostgreSQL holds the ledger and queue. Redis caches results and carries task IDs to Celery. Workers run analytics and review jobs. Published reports and evidence return through the API.</desc><defs>
-<marker id="a96B0FF" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#96B0FF" stroke-width="1.25"/></marker>
-<marker id="aFFCD87" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#FFCD87" stroke-width="1.25"/></marker>
-<marker id="a8FCAFF" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#8FCAFF" stroke-width="1.25"/></marker>
-<marker id="aC8B6FF" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#C8B6FF" stroke-width="1.25"/></marker>
-<marker id="aB6C5E7" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1 1 L7 4 1 7" fill="none" stroke="#B6C5E7" stroke-width="1.25"/></marker>
-<radialGradient id="glow" cx="85%" cy="0%" r="94%"><stop stop-color="#24366E"/><stop offset="1" stop-color="#10162A"/></radialGradient><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#C3CFED" opacity=".14"/></pattern></defs>
-<rect x="0" y="0" width="1280" height="760" rx="25" fill="url(#glow)" stroke="none"/>
-<rect x="0" y="0" width="1280" height="760" rx="25" fill="url(#grid)" stroke="none"/>
-<text x="48" y="50" font-size="15.5" fill="#96B0FF" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">YukiView     /     SYSTEM DESIGN</text>
-<text x="1230" y="50" font-size="17" fill="#B6C5E7" font-weight="600" text-anchor="end" letter-spacing="1" font-family="Consolas,monospace">01   /   03</text>
-<text x="46" y="111" font-size="41" fill="#F3F6FF" font-weight="660" text-anchor="start" letter-spacing="-1">One ledger, two ways to review a trade</text>
-<text x="48" y="170" font-size="15.5" fill="#8FCAFF" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">01    INTERACTION</text>
-<text x="465" y="170" font-size="15.5" fill="#8FCAFF" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">02    REQUESTS</text>
-<text x="880" y="170" font-size="15.5" fill="#8FCAFF" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">03    PERSISTENCE</text>
-<rect x="48" y="193" width="350" height="137" rx="17" fill="#1B2745" stroke="#40517A"/>
-<g transform="translate(69 214) scale(1.21)">
-<path d="M2 5Q2 3 4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19ZM2 9H22M6 6h.1M9 6h.1M6 17l4-4 3 2 5-4" stroke="#8FCAFF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="110" y="237" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">React + TypeScript</text>
-<text x="70" y="273" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Calendar, trades and AI review</text>
-<text x="70" y="301" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Local browser · 127.0.0.1</text>
-<rect x="465" y="193" width="350" height="137" rx="17" fill="#1B2745" stroke="#40517A"/>
-<g transform="translate(486 214) scale(1.21)">
-<path d="M8 6L2 12l6 6M16 6l6 6-6 6M14 3l-4 18" stroke="#8FCAFF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="527" y="237" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">FastAPI</text>
-<text x="487" y="273" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Validate imports and versions</text>
-<text x="487" y="301" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Scope each read to one ledger</text>
-<rect x="880" y="193" width="352" height="137" rx="17" fill="#1B2745" stroke="#40517A"/>
-<g transform="translate(901 214) scale(1.21)">
-<path d="M3 6C3 1 21 1 21 6S3 11 3 6ZM3 6V18C3 23 21 23 21 18V6M3 12C3 17 21 17 21 12" stroke="#8FCAFF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="942" y="237" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">PostgreSQL</text>
-<text x="902" y="273" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Fills, snapshots and evidence</text>
-<text x="902" y="301" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Job queue and report history</text>
-<path d="M398 262H454" stroke="#8FCAFF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a8FCAFF)"/>
-<path d="M815 262H870" stroke="#8FCAFF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a8FCAFF)"/>
-
-<path d="M1056 330V412" stroke="#96B0FF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a96B0FF)"/>
-<text x="1073" y="379" font-size="18" fill="#96B0FF" font-weight="550" text-anchor="start" letter-spacing="0">Claim a job</text>
-<text x="48" y="387" font-size="15.5" fill="#96B0FF" font-weight="600" text-anchor="start" letter-spacing="1.3" font-family="Consolas,monospace">04    BACKGROUND WORK</text>
-<rect x="880" y="425" width="352" height="139" rx="17" fill="#1B2745" stroke="#40517A"/>
-<g transform="translate(901 446) scale(1.21)">
-<path d="M12 2L21 7 21 17 12 22 3 17 3 7ZM13 7l-4 6h5l-3 5" stroke="#96B0FF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="942" y="469" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">Celery + Redis</text>
-<text x="902" y="505" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Claim with a time-limited lease</text>
-<text x="902" y="533" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Check the version on completion</text>
-<rect x="465" y="425" width="350" height="139" rx="17" fill="#1B2745" stroke="#40517A"/>
-<g transform="translate(486 446) scale(1.21)">
-<path d="M12 2L22 7 12 12 2 7ZM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#96B0FF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="527" y="469" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">Data pipeline</text>
-<text x="487" y="505" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">dbt models on PostgreSQL</text>
-<text x="487" y="533" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Local Snowflake SQL checks</text>
-<rect x="48" y="425" width="350" height="139" rx="17" fill="#1B2745" stroke="#40517A"/>
-<g transform="translate(69 446) scale(1.21)">
-<path d="M10 4l2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4ZM19 2v6M16 5h6" stroke="#C8B6FF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="110" y="469" font-size="23" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">AI review + evaluation</text>
-<text x="70" y="505" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Build evidence at a cutoff</text>
-<text x="70" y="533" font-size="18.5" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Validate, freeze and replay</text>
-<path d="M880 485H826" stroke="#96B0FF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a96B0FF)"/>
-<path d="M942 425V404H223V416" stroke="#C8B6FF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#aC8B6FF)"/>
-<path d="M223 564V599H1056V575" stroke="#B6C5E7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7" />
-<path d="M640 564V599" stroke="#B6C5E7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7" />
-<path d="M1056 599H1251V264H1241" stroke="#B6C5E7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7" marker-end="url(#aB6C5E7)"/>
-<rect x="398" y="580" width="481" height="40" rx="18" fill="#1c2948" stroke="none"/>
-<text x="638" y="606" font-size="18" fill="#F3F6FF" font-weight="550" text-anchor="middle" letter-spacing="0">Reports, traces and scores return to the ledger</text>
-<rect x="48" y="649" width="1184" height="77" rx="16" fill="#141D35" stroke="#344368"/>
-<g transform="translate(71 672) scale(1.25)">
-<path d="M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3" stroke="#96B0FF" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<text x="121" y="681" font-size="21" fill="#F3F6FF" font-weight="650" text-anchor="start" letter-spacing="0">Local deployment</text>
-<text x="121" y="708" font-size="18" fill="#B6C5E7" font-weight="450" text-anchor="start" letter-spacing="0">Only the web port is published. The database and worker stay inside the local network namespace.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="650" viewBox="0 0 1100 650" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif">
+<title id="title">How the workspace runs | YukiView</title>
+<desc id="description">The browser talks to FastAPI. PostgreSQL holds the ledger and jobs. Redis caches encrypted results and delivers IDs to Celery. Workers claim jobs in PostgreSQL. Only explicit requests contact external sources and DeepSeek.</desc>
+<defs>
+<marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#59827d" stroke-width="1.8"/></marker>
+<marker id="start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M9 1L1 5L9 9" fill="none" stroke="#59827d" stroke-width="1.8"/></marker>
+</defs>
+<rect x="1" y="1" width="1098" height="648" rx="18" fill="#f4f7f5" stroke="#cddbd6" stroke-width="1.5" />
+<path fill="#112b30" d="M1 98V19Q1 1 19 1H1081Q1099 1 1099 19V98Z"/>
+<text x="36" y="33" font-size="19" fill="#84e1cc" font-weight="700">YukiView</text>
+<text x="36" y="77" font-size="31" fill="#ffffff" font-weight="650">How the workspace runs</text>
+<text x="1064" y="42" font-size="16" fill="#c7e1d9" font-weight="600" text-anchor="end" letter-spacing="1.4">01   /   SYSTEM</text>
+<rect x="949" y="62" width="24" height="5" rx="2" fill="#84e1cc" stroke="none" stroke-width="1.5" />
+<rect x="978" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5" />
+<rect x="1007" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5" />
+<rect x="1036" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5" />
+<rect x="36" y="130" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
+<text x="56" y="162" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">BROWSER</text>
+<text x="56" y="198" font-size="25" fill="#112b30" font-weight="650">React + TypeScript</text>
+<text x="56" y="233" font-size="19" fill="#38555a">Portfolio and orders</text>
+<text x="56" y="260" font-size="19" fill="#38555a">Coach and review tools</text>
+<rect x="404" y="130" width="292" height="152" rx="12" fill="#e1f4ef" stroke="#93cec0" stroke-width="1.5" />
+<text x="424" y="162" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">APPLICATION</text>
+<text x="424" y="198" font-size="25" fill="#112b30" font-weight="650">FastAPI</text>
+<text x="424" y="233" font-size="19" fill="#38555a">Validate imports</text>
+<text x="424" y="260" font-size="19" fill="#38555a">Build evidence by time</text>
+<rect x="772" y="130" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
+<text x="792" y="162" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">DURABLE STATE</text>
+<text x="792" y="198" font-size="25" fill="#112b30" font-weight="650">PostgreSQL</text>
+<text x="792" y="233" font-size="19" fill="#38555a">Ledger, reviews and jobs</text>
+<text x="792" y="260" font-size="19" fill="#38555a">Versions and leases</text>
+<rect x="36" y="372" width="292" height="152" rx="12" fill="#fdf2de" stroke="#cc9f63" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="56" y="404" font-size="16" fill="#96551e" font-weight="700" letter-spacing="1.45">EXTERNAL · OPTIONAL</text>
+<text x="56" y="440" font-size="25" fill="#112b30" font-weight="650">Sources + DeepSeek</text>
+<text x="56" y="475" font-size="19" fill="#38555a">Historical lookups</text>
+<text x="56" y="502" font-size="19" fill="#38555a">AI after confirmation</text>
+<rect x="404" y="372" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
+<text x="424" y="404" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">LOCAL SERVICE</text>
+<text x="424" y="440" font-size="25" fill="#112b30" font-weight="650">Redis</text>
+<text x="424" y="475" font-size="19" fill="#38555a">Encrypted result cache</text>
+<text x="424" y="502" font-size="19" fill="#38555a">Rate limits and job IDs</text>
+<rect x="772" y="372" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
+<text x="792" y="404" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">BACKGROUND WORK</text>
+<text x="792" y="440" font-size="25" fill="#112b30" font-weight="650">Celery worker</text>
+<text x="792" y="475" font-size="19" fill="#38555a">Claim a database lease</text>
+<text x="792" y="502" font-size="19" fill="#38555a">dbt builds and replays</text>
+<path d="M335 213L397 213" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="366" y="198" font-size="15" fill="#38555a" font-weight="600" text-anchor="middle">HTTP</text>
+<path d="M703 213L765 213" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="734" y="198" font-size="15" fill="#38555a" font-weight="600" text-anchor="middle">SQL</text>
+<path d="M463 288V313Q463 324 452 324H194Q182 324 182 336V365" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)" stroke-dasharray="7 6"/>
+<text x="298" y="351" font-size="17" fill="#96551e" font-weight="600" text-anchor="middle">On request</text>
+<path d="M560 289L560 365" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="576" y="333" font-size="17" fill="#38555a" font-weight="600">Cache</text>
+<path d="M918 289L918 365" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="935" y="333" font-size="17" fill="#38555a" font-weight="600">Job state</text>
+<path d="M703 449L765 449" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)"/>
+<text x="734" y="433" font-size="16" fill="#38555a" font-weight="600" text-anchor="middle">IDs</text>
+<rect x="36" y="552" width="1028" height="69" rx="10" fill="#112b30" stroke="none" stroke-width="1.5" />
+<circle cx="65" cy="586" r="5" fill="#84e1cc"/>
+<text x="86" y="593" font-size="21" fill="#84e1cc" font-weight="650">Recovery</text>
+<text x="207" y="593" font-size="20" fill="#ffffff">If Redis goes offline, the worker can claim due jobs directly from PostgreSQL.</text>
 </svg>

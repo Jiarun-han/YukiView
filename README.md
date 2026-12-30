@@ -1,23 +1,21 @@
 # YukiView
 
-[![CI](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-3853ee)](LICENSE) [中文说明](docs/README.zh-CN.md) · [Setup](docs/setup.md) · [Review guide](docs/reviews.md) · [Architecture](docs/architecture/README.md) · [Contributing](CONTRIBUTING.md)
+[![YukiView checks](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-06675f)](LICENSE) **[中文说明](docs/README.zh-CN.md)** · [Quick start](#quick-start) · [Review a trade](#review-a-trade) · [Architecture](docs/architecture/README.md) · [Contributing](CONTRIBUTING.md)
 
-**What drove a day’s P&L, and what did you know when you made the trade?**
-
-YukiView is a local journal for US equities. Reconcile a broker statement, find the orders behind a gain or loss and compare a decision with your own earlier trades. An optional bilingual AI review uses the evidence available at each step.
+**A local trading journal for US equities.** Trace a day's profit or loss to the orders behind it, compare a decision with your own earlier trades and inspect what was public when you acted. Optional AI reviews cover both English and Simplified Chinese.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/night.png">
-  <img alt="Realized P&L, the selected session and reconciled positions in YukiView" src="docs/media/overview.png" width="100%">
+  <img alt="YukiView portfolio overview with a realized P&amp;L chart, trading calendar and separate tabs for open and closed positions" src="docs/media/overview.png" width="100%">
 </picture>
 
-[Light view](docs/media/overview.png) · [Dark view](docs/media/night.png) · [Order review](docs/media/review.png) · [Trading coach](docs/media/coach.png) · [Data pipeline](docs/media/warehouse.png)
+[Light view](docs/media/overview.png) · [Dark view](docs/media/night.png) · [Trading coach](docs/media/coach.png) · [Order review](docs/media/review.png) · [Data pipeline](docs/media/warehouse.png)
 
-*The screenshots use a separate synthetic account. Every installation starts empty. No sample transactions, evaluation cases or model weights are bundled.*
+*All screenshots show the same synthetic paper portfolio. A new workspace starts empty. No broker statements, preloaded trades, benchmark cases or model weights are bundled.*
 
-## Run locally
+## Quick start
 
-Start Docker with Linux containers and the Compose plugin. With Python 3.10+ installed, run
+Install Python 3.10+ and start Docker with Linux containers and the Compose plugin. The ledger, trading profile and reporting pipeline work without an AI key or a cloud warehouse.
 
 ```sh
 git clone https://github.com/Jiarun-han/YukiView.git
@@ -25,34 +23,38 @@ cd YukiView
 python start.py
 ```
 
-Open [YukiView on this machine](http://127.0.0.1:8080). Switch between English and Simplified Chinese in the header. Keep `private/workspace.env` for future starts. Run `python start.py down` to stop the services and retain the volume.
+Open [the workspace](http://127.0.0.1:8080). Create a portfolio, enter opening positions and preview a **Revolut Stocks** export or standard execution CSV. Reconcile against a separate broker snapshot before relying on the totals. [File headers and first import](docs/setup.md#import-your-records)
 
-## Review a trading day
+Use `python start.py down` to stop the stack and retain the database volume. Keep `private/workspace.env` and `private/redis/` private. [Setup and recovery](docs/setup.md) · [Worker status](http://127.0.0.1:8080/api/v1/runtime)
 
-| Question | Where to start | What to check |
-| --- | --- | --- |
-| Can I trust the ledger? | [Imports and Data quality](docs/setup.md#import-your-records) | Confirm starting shares, preview fills and reconcile against a separate broker snapshot. |
-| What moved my results? | [Overview and Performance](docs/setup.md#read-the-ledger) | Follow a session to a sale. Distinguish realized P&L, remaining shares and statement cash adjustments. |
-| Is the pattern recurring? | [Trading coach](docs/reviews.md#review-account-habits) | Compare closed rounds across the portfolio through your cutoff. Open both a supporting example and a counterexample. |
-| Was this particular action justified? | [AI review](docs/reviews.md#review-a-single-execution) | Find an entry, add, trim or exit. Compare earlier actions with the public evidence available at that point. |
-| Can I reproduce the report? | [Data pipeline](docs/architecture/README.md#data-pipeline) | Follow a verified snapshot through dbt, cross-check the daily totals and inspect the last successful publication. |
+## Review a trade
 
-## Where AI fits
+In the [example order](docs/media/review.png), a trader sells five shares after adding to a position. Ten shares remain. **Was the sale a sensible way to reduce exposure, and what justified keeping the rest?** The realized gain answers neither question on its own.
 
-Ledger calculations, historical comparisons and reading saved answers require no model. Requesting historical sources contacts external providers. A confirmed single-order review or habit analysis makes one billable DeepSeek request for both languages with thinking disabled. Check [what leaves the machine](docs/reviews.md#before-you-confirm) first.
+1. **Find the order.** Select a session in Overview. Follow the day's P&L to a fill, then open its review. Check the position before and after the order.
+2. **Look for a pattern.** Trading coach compares completed rounds across the portfolio through your selected date. In this example, 221 rounds have closed by that cutoff. Only 218 had closed before this position opened. The order review uses that earlier history to find comparable choices and exceptions.
+3. **Reconstruct the decision.** Inspect the entry, add and sale. Each step has its own cutoff for prices, benchmark sessions and company disclosures. You can add a remembered plan or position limit. The record alone cannot establish intent.
+4. **Request a review if useful.** Check the proposed input first. The review asks what worked, which decision deserves scrutiny, what action was feasible and what evidence would change that judgment. Read the original reply alongside any flagged claims.
 
-For a partial sale, a useful answer explains both the amount sold and the exposure retained. An accurate account of an earlier purchase can still miss that question. YukiView preserves readable disputed replies alongside the checks.
-
-[TraceDance](docs/reviews.md#review-and-regression) supports local evidence replays and a separate regression workflow for earlier ledger suggestions. Current single-order and account-habit reviews do not automatically become benchmark cases.
+[How the time boundaries work](docs/architecture/review.svg) · [Evidence, limits and examples](docs/reviews.md) · [Account habits](docs/reviews.md#review-account-habits)
 
 ## Architecture
 
-![Browser, API, ledger, leased worker and local analytics paths](docs/architecture/system.svg)
+![React and FastAPI exchange typed requests. PostgreSQL owns the ledger and jobs. Redis caches encrypted results and delivers job IDs to Celery. External lookups and AI reviews are optional.](docs/architecture/system.svg)
 
-React and TypeScript use a [generated FastAPI contract](contracts/openapi.json). PostgreSQL owns the ledger and durable jobs. Redis caches encrypted results, coordinates paid calls and delivers job IDs to Celery. dbt builds reports in candidate schemas. FakeSnow checks Snowflake-style SQL locally. [Explore the code and diagrams](docs/architecture/README.md)
+| Follow the code | What to look for |
+| --- | --- |
+| [React + TypeScript](web/src) and [FastAPI](backend/app) | The client uses [generated OpenAPI types](contracts/api.d.ts). The server reconciles executions and constructs time-bounded evidence. |
+| [Redis and Celery](docs/architecture/README.md#redis-and-background-jobs) | Short-lived encrypted results, model request limits and delivery of committed job IDs. Workers claim PostgreSQL leases and can fall back to database polling. |
+| [Reporting pipeline](docs/architecture/README.md#data-pipeline) | Seven dbt models build a candidate report in PostgreSQL. FakeSnow checks Snowflake-style SQL locally. Publication requires matching totals and a current ledger version. |
+| [TraceDance](docs/architecture/README.md#review-and-regression) | Failed checks and feedback become candidates for human review and frozen local replay. Earlier ledger suggestions have a separate paid A/B workflow. Current order and habit reviews stay outside automatic benchmark creation. |
 
-## Scope and privacy
+[System diagrams and source map](docs/architecture/README.md) · [Design decisions](DESIGN.md) · [Automated checks](.github/workflows/ci.yml)
 
-Run YukiView on a trusted machine for one user. Keep the listener on loopback. Account files, model responses, evaluation traces and backups can contain private information. The application cannot place orders. Results depend on statement coverage, opening cost and the chosen accounting basis.
+## Privacy and model usage
 
-[Privacy and reporting](SECURITY.md) · [MIT license](LICENSE)
+Use a trusted, single-user machine and keep the workspace on loopback. Viewing orders, switching language and checking saved replies make **zero model calls**. Historical lookups send symbols and date ranges to external providers. A confirmed new order or habit review sends one bilingual request to DeepSeek Flash with thinking disabled and no automatic paid retry. Relative figures and public excerpts may still reveal trading behavior or company identity.
+
+Review [what leaves the machine](docs/reviews.md#before-you-confirm) before generating. YukiView cannot place orders. Model output can be wrong. Keep statements, keys, logs, saved responses and database backups out of public issues and commits.
+
+[Security](SECURITY.md) · [MIT license](LICENSE)
