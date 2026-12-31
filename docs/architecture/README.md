@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [Setup](../setup.md) · [Review guide](../reviews.md) · [中文导览](../README.zh-CN.md)
 
-[System](#system-boundary) · [Redis and jobs](#redis-and-background-jobs) · [Order review](#single-order-review) · [Data pipeline](#data-pipeline) · [TraceDance](#review-and-regression)
+[System](#system-boundary) · [Redis and jobs](#redis-and-background-jobs) · [Order review](#single-order-review) · [Data pipeline](#data-pipeline) · [Run lifecycle](#following-one-run) · [TraceDance](#review-and-regression)
 
 This page follows the running code. The [V9 implementation notes](../review/implementation.md) and [product requirements](../review/product.md) distinguish offline verification from proposed acceptance tests.
 
@@ -57,7 +57,7 @@ Compare the implementation with the [review tests](../../backend/tests/test_trad
 
 ## Data pipeline
 
-![From import validation through dbt and a local SQL cross-check](pipeline.svg)
+![React submits a build and polls its ID. A worker claims a PostgreSQL lease, checks a dbt report and rejects a publication if the source ledger changed.](pipeline.svg)
 
 1. **Read.** Take a repeatable-read snapshot. Check opening quantities, cost basis, closing broker quantities and fill order. Release the database transaction before dbt runs.
 2. **Build.** Create a candidate schema. Compare fingerprints per instrument. Earlier corrections can affect all later cost allocations, so a changed instrument is rebuilt from the beginning. Unchanged instruments can reuse prior results.
@@ -66,11 +66,29 @@ Compare the implementation with the [review tests](../../backend/tests/test_trad
 
 ### Following one run
 
-- [Submit](../../backend/app/api/pipeline.py) with `POST /api/v1/portfolios/{portfolio_id}/pipeline` (R51). A 202 response identifies the job. The first default run builds in full. Identical launches for the same ledger revision share an active job. Conflicting active work returns 409. Invalid mode combinations and future backfill dates return 422.
-- The [dispatcher](../../backend/app/job_queue.py) reads committed jobs. Celery passes only a job ID as its business argument. A [worker](../../backend/app/worker.py) obtains a 270-second PostgreSQL lease before running the build. If publication fails or the worker loses its lease, it attempts to remove only its own candidate schema.
-- The [React client](../../web/src/usePipeline.ts) checks `GET …/pipeline/runs/{job_id}` (R69) about every 1.6 seconds during a run. It reads `GET …/pipeline` (R50) after completion. A failed read keeps the last report visible with an unconfirmed status. The client retries reads with backoff and reconciles against R50 after repeated failures. It never automatically resubmits the launch.
+The [Run pipeline button](../../web/src/Pipeline.tsx) starts a job. The page shows **the most recent run** and **the most recent successful report** separately. If a correction arrives during a build, the newest run can fail while an older report remains available.
 
-[Delivery tests](../../backend/tests/test_pipeline_delivery.py) · [UI tests](../../web/src/Pipeline.test.tsx)
+The [pipeline routes](../../backend/app/api/pipeline.py) share the prefix `/api/v1/portfolios/{portfolio_id}`. The [OpenAPI contract](../../contracts/openapi.json) defines the response types.
+
+| Operation | When the client calls it | What comes back |
+| --- | --- | --- |
+| R51 · `POST /pipeline` | On explicit submission, with an `Idempotency-Key` | HTTP 202 and a job summary. The default first run builds in full. |
+| R69 · `GET /pipeline/runs/{job_id}` | Roughly every 1.6 seconds while queued or running | One job summary and the current ledger version. A job outside this ledger or of another type returns 404. |
+| R50 · `GET /pipeline` | On entry, refresh, completion or recovery | The last successful report and up to ten run summaries. Active jobs appear first. |
+
+**Submission.** PostgreSQL commits the [job](../../backend/app/services/pipeline.py) and [request receipt](../../backend/app/services/transactions.py) together. The same key and payload can replay the saved response. Separate submissions with the same ledger version, mode and cutoff share active work. A conflicting run returns 409. A future backfill date or conflicting modes return 422.
+
+**Delivery.** In [Docker Compose](../../infra/containers/compose.yml), the worker service runs both the [dispatcher and the Celery consumer](../../backend/app/job_queue.py). The dispatcher reads committed, eligible rows. A short-lived marker in [Redis DB 0](../../backend/app/accelerator.py) limits repeat sends for the same job ID and revision. Redis DB 1 carries the Celery message with one business argument, the job ID. PostgreSQL stores the result.
+
+**Publication.** The [worker](../../backend/app/worker.py) claims a job with `FOR UPDATE SKIP LOCKED`, sets a fresh token and a 270-second lease, then commits before computation. On completion, it locks the portfolio and checks the running job, token, expiry, archive status and ledger version again. A late worker cannot overwrite a newer attempt. A ledger change produces `source_changed`. On rejection, the worker attempts to drop only the candidate schema assigned to this attempt.
+
+| Interruption | Recovery |
+| --- | --- |
+| Lost submission response | The [client](../../web/src/Pipeline.tsx) reads history to look for matching work. It retains the original key for a manual retry if the submission remains uncertain. |
+| Lost progress response | The [polling hook](../../web/src/usePipeline.ts) keeps the last report visible, marks the status unconfirmed and retries reads with backoff. Two consecutive failures trigger an R50 refresh. The client never resubmits automatically. |
+| Redis outage or lost delivery | An offline broker allows direct database claims. A job that stays eligible in the dispatcher's pending set for 15 seconds can also be claimed directly. An active lease must expire before another attempt can claim it. |
+
+[Delivery tests](../../backend/tests/test_pipeline_delivery.py) · [Broker and fallback tests](../../backend/tests/test_redis.py) · [UI tests](../../web/src/Pipeline.test.tsx)
 
 ## Review and regression
 

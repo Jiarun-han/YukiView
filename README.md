@@ -1,6 +1,6 @@
 # YukiView
 
-[![YukiView checks](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-06675f)](LICENSE) **[中文说明](docs/README.zh-CN.md)** · [Quick start](#quick-start) · [Review a trade](#review-a-trade) · [Architecture](docs/architecture/README.md) · [Contributing](CONTRIBUTING.md)
+[![YukiView checks](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jiarun-han/YukiView/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-06675f)](LICENSE) **[中文说明](docs/README.zh-CN.md)** · [Quick start](#quick-start) · [Review a trade](#review-a-trade) · [Run a report](#run-a-report) · [Architecture](#architecture) · [Contributing](CONTRIBUTING.md)
 
 **A local trading journal for US equities.** Trace a day's profit or loss to the orders behind it, compare a decision with your own earlier trades and inspect what was public when you acted. Optional AI reviews cover both English and Simplified Chinese.
 
@@ -38,15 +38,23 @@ In the [example order](docs/media/review.png), a trader sells five shares after 
 
 [How the time boundaries work](docs/architecture/review.svg) · [Evidence, limits and examples](docs/reviews.md) · [Account habits](docs/reviews.md#review-account-habits)
 
+## Run a report
+
+After reconciling your trades, open **Data pipeline → Run pipeline**. The first run builds the full ledger. Later runs can reuse unchanged symbols. A date backfill rebuilds the history of symbols traded on or after the selected day. You can leave the page while the worker runs. Reporting uses local data and makes no AI calls.
+
+**The last successful report stays visible during a rebuild.** If you correct a trade in another tab, the worker checks the ledger version again before publishing. The page marks an older report as stale and shows both versions. If the connection drops, the page marks the status as unconfirmed and retries the lookup without submitting a second build.
+
+[View the report](docs/media/warehouse.png) · [Follow one job through Redis and Celery](docs/architecture/README.md#following-one-run) · [Resolve a stale report](docs/setup.md#troubleshooting)
+
 ## Architecture
 
-![React and FastAPI exchange typed requests. PostgreSQL owns the ledger and jobs. Redis caches encrypted results and delivers job IDs to Celery. External lookups and AI reviews are optional.](docs/architecture/system.svg)
+![React tracks each build through FastAPI. PostgreSQL holds the ledger and published reports. A dispatcher sends committed job IDs through Redis to Celery. The worker can claim jobs directly during a Redis outage.](docs/architecture/system.svg)
 
 | Follow the code | What to look for |
 | --- | --- |
 | [React + TypeScript](web/src) and [FastAPI](backend/app) | The client uses [generated OpenAPI types](contracts/api.d.ts). The server reconciles executions and constructs time-bounded evidence. |
 | [Redis and Celery](docs/architecture/README.md#redis-and-background-jobs) | Short-lived encrypted results, model request limits and delivery of committed job IDs. Workers claim PostgreSQL leases and can fall back to database polling. |
-| [Reporting pipeline](docs/architecture/README.md#data-pipeline) | Seven dbt models build a candidate report in PostgreSQL. FakeSnow checks Snowflake-style SQL locally. Publication requires matching totals and a current ledger version. |
+| [Reporting pipeline](docs/architecture/README.md#data-pipeline) | Seven dbt models build a candidate report in PostgreSQL. FakeSnow checks Snowflake-style SQL locally. [Publication](docs/architecture/pipeline.svg) requires matching totals, a current ledger version and a valid worker lease. |
 | [TraceDance](docs/architecture/README.md#review-and-regression) | Failed checks and feedback become candidates for human review and frozen local replay. Earlier ledger suggestions have a separate paid A/B workflow. Current order and habit reviews stay outside automatic benchmark creation. |
 
 [System diagrams and source map](docs/architecture/README.md) · [Design decisions](DESIGN.md) · [Automated checks](.github/workflows/ci.yml)

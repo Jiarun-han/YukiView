@@ -54,7 +54,7 @@ The USD-only option explicitly excludes EUR rows. It performs no FX conversion. 
 - **Overview** uses New York trading dates. Follow a day to the orders behind it. Clear the date filter to find other sessions.
 - **Performance** separates holdings, closed positions and holdings awaiting verification. A sale releases moving-average cost. A partial exit realizes a result while shares remain open. Statement cash differences can include rounding and costs.
 - **Trading coach** compares completed flat-to-flat rounds through a selected date. An open round can contribute realized P&L before it appears in closed-round statistics.
-- **Data pipeline** publishes only after its checks pass. Use a full build for the first publication. Incremental runs can recalculate changed instruments. A failed build leaves the previous report available.
+- **Data pipeline** starts with a full build by default. Choose **Incremental** to recalculate changed symbols, **Full rebuild** to recompute everything, or **Backfill by date** to rebuild the history of symbols traded on or after a chosen New York date. The last successful report stays available if a build fails. [Follow one run](architecture/README.md#following-one-run)
 
 You can inspect a single order without rebuilding the warehouse or generating an AI answer.
 
@@ -64,7 +64,9 @@ You can inspect a single order without rebuilding the warehouse or generating an
 | --- | --- |
 | The browser cannot connect | Check port 8080, the readiness URL and `python start.py logs`. Keep the existing volume and credential file together. |
 | A position has no value | Check opening shares, opening cost, the latest holding time and the date of the available price. |
-| A report looks stale | Compare the last successful publication with the newest ledger change. Inspect the failed job before resubmitting. |
+| **Stale report** | Compare the displayed report and ledger versions. If a correction arrived during the build, wait for the active job to finish, check the latest trades and run the pipeline again. |
+| **Status unconfirmed** or a lost submission response | Allow the page to reconnect or use **Refresh status**. Check the latest runs before retrying. The page retries reads automatically and never resubmits the build on its own. |
+| A build remains queued | Check [worker status](#redis-and-jobs) and the worker logs. A recent Redis health check alone cannot confirm that a worker is consuming messages. |
 | A review has missing sources or an interrupted request | [Inspect the saved status and input](reviews.md#saved-and-disputed-answers) before considering a new billable request. |
 
 ## Native development

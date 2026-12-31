@@ -1,63 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="650" viewBox="0 0 1100 650" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="712" viewBox="0 0 1100 712" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif">
 <title id="title">How the workspace runs | YukiView</title>
-<desc id="description">The browser talks to FastAPI. PostgreSQL holds the ledger and jobs. Redis caches encrypted results and delivers IDs to Celery. Workers claim jobs in PostgreSQL. Only explicit requests contact external sources and DeepSeek.</desc>
+<desc id="description">React talks to FastAPI on loopback. PostgreSQL stores ledger versions, jobs, leases and reports. The dispatcher sends committed job IDs through Redis to a Celery consumer. During an outage the worker can claim due jobs directly. External calls require a user action.</desc>
 <defs>
 <marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#59827d" stroke-width="1.8"/></marker>
 <marker id="start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M9 1L1 5L9 9" fill="none" stroke="#59827d" stroke-width="1.8"/></marker>
 </defs>
-<rect x="1" y="1" width="1098" height="648" rx="18" fill="#f4f7f5" stroke="#cddbd6" stroke-width="1.5" />
+<rect x="1" y="1" width="1098" height="710" rx="18" fill="#f4f7f5" stroke="#cddbd6" stroke-width="1.5"/>
 <path fill="#112b30" d="M1 98V19Q1 1 19 1H1081Q1099 1 1099 19V98Z"/>
-<text x="36" y="33" font-size="19" fill="#84e1cc" font-weight="700">YukiView</text>
-<text x="36" y="77" font-size="31" fill="#ffffff" font-weight="650">How the workspace runs</text>
+<text x="36" y="33" font-size="19" fill="#84e1cc" font-weight="700" text-anchor="start">YukiView</text>
+<text x="36" y="77" font-size="31" fill="#ffffff" font-weight="650" text-anchor="start">How the workspace runs</text>
 <text x="1064" y="42" font-size="16" fill="#c7e1d9" font-weight="600" text-anchor="end" letter-spacing="1.4">01   /   SYSTEM</text>
-<rect x="949" y="62" width="24" height="5" rx="2" fill="#84e1cc" stroke="none" stroke-width="1.5" />
-<rect x="978" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5" />
-<rect x="1007" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5" />
-<rect x="1036" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5" />
-<rect x="36" y="130" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
-<text x="56" y="162" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">BROWSER</text>
-<text x="56" y="198" font-size="25" fill="#112b30" font-weight="650">React + TypeScript</text>
-<text x="56" y="233" font-size="19" fill="#38555a">Portfolio and orders</text>
-<text x="56" y="260" font-size="19" fill="#38555a">Coach and review tools</text>
-<rect x="404" y="130" width="292" height="152" rx="12" fill="#e1f4ef" stroke="#93cec0" stroke-width="1.5" />
-<text x="424" y="162" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">APPLICATION</text>
-<text x="424" y="198" font-size="25" fill="#112b30" font-weight="650">FastAPI</text>
-<text x="424" y="233" font-size="19" fill="#38555a">Validate imports</text>
-<text x="424" y="260" font-size="19" fill="#38555a">Build evidence by time</text>
-<rect x="772" y="130" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
-<text x="792" y="162" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">DURABLE STATE</text>
-<text x="792" y="198" font-size="25" fill="#112b30" font-weight="650">PostgreSQL</text>
-<text x="792" y="233" font-size="19" fill="#38555a">Ledger, reviews and jobs</text>
-<text x="792" y="260" font-size="19" fill="#38555a">Versions and leases</text>
-<rect x="36" y="372" width="292" height="152" rx="12" fill="#fdf2de" stroke="#cc9f63" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="56" y="404" font-size="16" fill="#96551e" font-weight="700" letter-spacing="1.45">EXTERNAL · OPTIONAL</text>
-<text x="56" y="440" font-size="25" fill="#112b30" font-weight="650">Sources + DeepSeek</text>
-<text x="56" y="475" font-size="19" fill="#38555a">Historical lookups</text>
-<text x="56" y="502" font-size="19" fill="#38555a">AI after confirmation</text>
-<rect x="404" y="372" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
-<text x="424" y="404" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">LOCAL SERVICE</text>
-<text x="424" y="440" font-size="25" fill="#112b30" font-weight="650">Redis</text>
-<text x="424" y="475" font-size="19" fill="#38555a">Encrypted result cache</text>
-<text x="424" y="502" font-size="19" fill="#38555a">Rate limits and job IDs</text>
-<rect x="772" y="372" width="292" height="152" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5" />
-<text x="792" y="404" font-size="16" fill="#06675f" font-weight="700" letter-spacing="1.45">BACKGROUND WORK</text>
-<text x="792" y="440" font-size="25" fill="#112b30" font-weight="650">Celery worker</text>
-<text x="792" y="475" font-size="19" fill="#38555a">Claim a database lease</text>
-<text x="792" y="502" font-size="19" fill="#38555a">dbt builds and replays</text>
-<path d="M335 213L397 213" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
-<text x="366" y="198" font-size="15" fill="#38555a" font-weight="600" text-anchor="middle">HTTP</text>
-<path d="M703 213L765 213" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
-<text x="734" y="198" font-size="15" fill="#38555a" font-weight="600" text-anchor="middle">SQL</text>
-<path d="M463 288V313Q463 324 452 324H194Q182 324 182 336V365" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)" stroke-dasharray="7 6"/>
-<text x="298" y="351" font-size="17" fill="#96551e" font-weight="600" text-anchor="middle">On request</text>
-<path d="M560 289L560 365" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
-<text x="576" y="333" font-size="17" fill="#38555a" font-weight="600">Cache</text>
-<path d="M918 289L918 365" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
-<text x="935" y="333" font-size="17" fill="#38555a" font-weight="600">Job state</text>
-<path d="M703 449L765 449" stroke="#59827d" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)"/>
-<text x="734" y="433" font-size="16" fill="#38555a" font-weight="600" text-anchor="middle">IDs</text>
-<rect x="36" y="552" width="1028" height="69" rx="10" fill="#112b30" stroke="none" stroke-width="1.5" />
-<circle cx="65" cy="586" r="5" fill="#84e1cc"/>
-<text x="86" y="593" font-size="21" fill="#84e1cc" font-weight="650">Recovery</text>
-<text x="207" y="593" font-size="20" fill="#ffffff">If Redis goes offline, the worker can claim due jobs directly from PostgreSQL.</text>
+<rect x="949" y="62" width="24" height="5" rx="2" fill="#84e1cc" stroke="none" stroke-width="1.5"/>
+<rect x="978" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5"/>
+<rect x="1007" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5"/>
+<rect x="1036" y="62" width="24" height="5" rx="2" fill="#426166" stroke="none" stroke-width="1.5"/>
+<g>
+<rect x="36" y="130" width="284" height="164" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5"/>
+<text x="55" y="164" font-size="16" fill="#06675f" font-weight="700" text-anchor="start" letter-spacing="1.3">BROWSER</text>
+<text x="55" y="202" font-size="24" fill="#112b30" font-weight="650" text-anchor="start">React + TypeScript</text>
+<text x="55" y="240" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Review trades and habits</text>
+<text x="55" y="267" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Track each build by ID</text>
+</g>
+<g>
+<rect x="408" y="130" width="284" height="164" rx="12" fill="#e1f4ef" stroke="#93cec0" stroke-width="1.5"/>
+<text x="427" y="164" font-size="16" fill="#06675f" font-weight="700" text-anchor="start" letter-spacing="1.3">APPLICATION</text>
+<text x="427" y="202" font-size="24" fill="#112b30" font-weight="650" text-anchor="start">FastAPI</text>
+<text x="427" y="240" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Validate imports and jobs</text>
+<text x="427" y="267" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Serve status and reports</text>
+</g>
+<g>
+<rect x="780" y="130" width="284" height="164" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5"/>
+<text x="799" y="164" font-size="16" fill="#06675f" font-weight="700" text-anchor="start" letter-spacing="1.3">DURABLE STATE</text>
+<text x="799" y="202" font-size="24" fill="#112b30" font-weight="650" text-anchor="start">PostgreSQL</text>
+<text x="799" y="240" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Ledger, reviews, reports</text>
+<text x="799" y="267" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Jobs, versions and leases</text>
+</g>
+<g>
+<rect x="36" y="400" width="284" height="164" rx="12" fill="#fdf2de" stroke="#cc9f63" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="55" y="434" font-size="16" fill="#90521e" font-weight="700" text-anchor="start" letter-spacing="1.3">OPTIONAL SERVICES</text>
+<text x="55" y="472" font-size="24" fill="#112b30" font-weight="650" text-anchor="start">Sources + DeepSeek</text>
+<text x="55" y="510" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Historical market data</text>
+<text x="55" y="537" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">AI after confirmation</text>
+</g>
+<g>
+<rect x="408" y="400" width="284" height="164" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5"/>
+<text x="427" y="434" font-size="16" fill="#06675f" font-weight="700" text-anchor="start" letter-spacing="1.3">LOCAL SERVICE</text>
+<text x="427" y="472" font-size="24" fill="#112b30" font-weight="650" text-anchor="start">Redis</text>
+<text x="427" y="510" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Encrypted cache and limits</text>
+<text x="427" y="537" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Queue of job IDs</text>
+</g>
+<g>
+<rect x="780" y="400" width="284" height="164" rx="12" fill="#ffffff" stroke="#cddbd6" stroke-width="1.5"/>
+<text x="799" y="434" font-size="16" fill="#06675f" font-weight="700" text-anchor="start" letter-spacing="1.3">WORKER SERVICE</text>
+<text x="799" y="472" font-size="24" fill="#112b30" font-weight="650" text-anchor="start">Dispatcher + Celery</text>
+<text x="799" y="510" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Read due jobs, claim leases</text>
+<text x="799" y="537" font-size="19" fill="#38555a" font-weight="400" text-anchor="start">Run dbt and replay cases</text>
+</g>
+<path d="M328 219H400" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="364" y="204" font-size="16" fill="#38555a" font-weight="600" text-anchor="middle">HTTP</text>
+<path d="M700 219H772" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="736" y="204" font-size="16" fill="#38555a" font-weight="600" text-anchor="middle">SQL</text>
+<path d="M468 302V333Q468 345 456 345H190Q178 345 178 357V392" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)" stroke-dasharray="7 6"/>
+<text x="315" y="374" font-size="17" fill="#90521e" font-weight="600" text-anchor="middle">On request</text>
+<path d="M550 302V392" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="568" y="353" font-size="17" fill="#38555a" font-weight="600" text-anchor="start">Cache and limits</text>
+<path d="M922 302V392" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="938" y="353" font-size="17" fill="#38555a" font-weight="600" text-anchor="start">Job state</text>
+<path d="M772 467H700" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)"/>
+<text x="736" y="454" font-size="16" fill="#38555a" font-weight="600" text-anchor="middle">Send</text>
+<path d="M700 511H772" stroke="#59827d" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#end)"/>
+<text x="736" y="538" font-size="16" fill="#38555a" font-weight="600" text-anchor="middle">Deliver</text>
+<rect x="36" y="596" width="1028" height="84" rx="10" fill="#112b30" stroke="none" stroke-width="1.5"/>
+<text x="60" y="631" font-size="20" fill="#84e1cc" font-weight="650" text-anchor="start">Redis offline</text>
+<text x="217" y="631" font-size="19" fill="#ffffff" font-weight="400" text-anchor="start">The worker can claim due jobs directly from PostgreSQL.</text>
+<text x="60" y="659" font-size="18" fill="#d6e8e4" font-weight="400" text-anchor="start">Only a worker with a valid lease and a matching ledger version can publish a new report.</text>
 </svg>
