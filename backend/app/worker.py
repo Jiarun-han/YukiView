@@ -95,9 +95,11 @@ def tick(
         except Exception:
             error = "evaluation_failed"
     report: Data = {}
+    candidate: UUID | None = None
     if warehouse and not error:
+        candidate = uuid4()
         try:
-            report = pipeline.compute(engine, *warehouse, now)
+            report = pipeline.compute(engine, *warehouse, now, candidate)
         except pipeline.Blocked as exc:
             error = str(exc)
         except (TimeoutError, subprocess.TimeoutExpired):
@@ -138,6 +140,8 @@ def tick(
         )
         end = at or datetime.now(UTC)
         if not cur or not cur.lease_until or cur.lease_until <= end:
+            if candidate:
+                pipeline.discard(db, candidate)
             return True
         ledger = db.get_one(Ledger, cur.ledger_id)
         if p.archived_at:
@@ -175,6 +179,8 @@ def tick(
                 nominate(db, r, error)
         elif not error:
             due(db, ledger, cur, end)
+        if error and candidate:
+            pipeline.discard(db, candidate)
         cur.status = "failed" if error else "succeeded"
         if warehouse:
             logging.getLogger("uvicorn.error").info(

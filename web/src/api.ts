@@ -1,6 +1,6 @@
 import { say as localize } from "./language";
 import { say, language, displayCode } from "./language";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "../../contracts/api";
 export type Schema = components["schemas"];
 export type Portfolio = Schema["PortfolioOut"];
@@ -53,6 +53,19 @@ export const pretty = (s?: string | null) =>
     ? displayCode(s)
     : s?.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase()) || "—";
 export const messages: Record<string, string> = {
+  pipeline_in_progress: say(
+    "已有不同范围或版本的任务在运行。请等它结束后再提交这次请求。",
+    "Another build is active with a different scope or ledger version. Wait for it to finish before submitting this run.",
+  ),
+  future_date: say(
+    "补跑起始日不能晚于纽约今天。",
+    "Backfill cannot start after today in New York.",
+  ),
+  conflicting_modes: say("只能选择一种构建模式。", "Select one build mode."),
+  analytics_missing: say(
+    "本机数仓环境未就绪。",
+    "The local warehouse is unavailable.",
+  ),
   credential_storage: say(
     "无法更新 Windows 加密存储，请检查目录权限。",
     "Cannot update Windows credential storage. Check directory access.",
@@ -390,7 +403,20 @@ export function useWrite(owner?: string) {
       if (alive.current) setBusy(false);
     }
   }
-  return { send, busy, error, clearError: () => setError("") };
+  // A read may confirm work even when its POST response was lost. Keep the
+  // retry key until the caller has seen the matching operation in its history.
+  const confirmInterrupted = useCallback(() => {
+    if (!retry.current) return;
+    retry.current = null;
+    setError("");
+  }, []);
+  return {
+    send,
+    busy,
+    error,
+    clearError: () => setError(""),
+    confirmInterrupted,
+  };
 }
 export const query = (params: Record<string, string | undefined>) => {
   const q = new URLSearchParams();

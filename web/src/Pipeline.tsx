@@ -1,7 +1,7 @@
 import { say as localize } from "./language";
 import { PositionTabs } from "./PositionTabs";
 import { positionGroup, usePositionGroup } from "./positionView";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Database,
   Layers3,
@@ -19,11 +19,11 @@ import {
   base,
   money,
   asDate,
-  useRead,
   useWrite,
   type Schema,
 } from "./api";
 import { type Screen, ErrorNote, Pending } from "./ui";
+import { usePipeline } from "./usePipeline";
 import "./pipeline.css";
 
 type Report = Schema["Release"];
@@ -39,6 +39,22 @@ const states: Record<string, string> = {
   failed: localize("发布失败", "Publication failed"),
 };
 const reasons: Record<string, string> = {
+  ambiguous_fill: localize(
+    "无法确认成交顺序，请核对时间。",
+    "Check the execution times and their order.",
+  ),
+  lease_exhausted: localize(
+    "后台任务多次中断，请检查后台服务后重试。",
+    "Worker interrupted repeatedly. Check the worker before retrying.",
+  ),
+  timeout: localize(
+    "计算超时，请检查后台服务。",
+    "The build timed out. Check the worker.",
+  ),
+  analytics_failed: localize(
+    "构建失败，请检查本机数仓环境。",
+    "Build failed. Check the local warehouse environment.",
+  ),
   partial_amounts: localize(
     "部分成交缺少收付金额",
     "Statement amounts missing",
@@ -61,24 +77,80 @@ const reasons: Record<string, string> = {
   ledger_totals: localize("与工作台收益不一致", "Mismatch with performance"),
 };
 
-export function Pipeline({ p, params }: Screen) {
+function failure(code?: string | null) {
+  return (
+    reasons[code ?? ""] ??
+    localize(
+      "后台核对未通过，请查看运行记录。",
+      "Build checks failed. See run history.",
+    )
+  );
+}
+
+export function Pipeline({ p, params, refresh }: Screen) {
   const day = params.get("day") || "";
   const root = base(p.id) + "/pipeline";
-  const q = useRead<Schema["Pipeline"]>(root, p.id),
-    w = useWrite(p.id);
+  const q = usePipeline(root, p.id);
+  const w = useWrite(p.id);
   const [mode, pick] = useState("incremental"),
     [since, start] = useState("");
   const d = q.data,
     latest = d?.runs[0],
-    busy = latest && ["queued", "running"].includes(latest.status);
+    busy = !!q.active;
+  const { load } = q;
+  const notified = useRef("");
+  const submitted = useRef<{
+    known: Set<string>;
+    version: number;
+    full: boolean;
+    since: string | null;
+  } | null>(null);
+  const { confirmInterrupted } = w;
   useEffect(() => {
-    if (!busy) return;
-    const t = setTimeout(q.retry, 1600);
-    return () => clearTimeout(t);
-  }, [busy, q.retry]);
-  if (!d) return <Pending retry={q.retry} error={q.error} />;
+    const sent = submitted.current;
+    if (!w.error || !sent || !latest || sent.known.has(latest.id)) return;
+    if (
+      latest.version === sent.version &&
+      latest.full === sent.full &&
+      latest.since === sent.since
+    ) {
+      confirmInterrupted();
+      submitted.current = null;
+    }
+  }, [w.error, latest, confirmInterrupted]);
+  useEffect(() => {
+    // A second tab can update the ledger while we wait. Refresh the shared
+    // portfolio list once, so returning to Overview uses the same revision.
+    if (q.version != null && q.version > p.data_version) {
+      const key = p.id + "/" + q.version;
+      if (notified.current !== key) {
+        notified.current = key;
+        refresh();
+      }
+    }
+  }, [q.version, p.id, p.data_version, refresh]);
+  useEffect(() => {
+    // A lost POST response can still mean the server accepted the job.
+    if (w.error) load();
+  }, [w.error, load]);
+  if (!d) return <Pending retry={() => load()} error={q.error} />;
   const r = d.report,
     pub = d.published;
+  const version = Math.max(q.version ?? p.data_version, p.data_version);
+  const stale = pub && pub.version !== version;
+  const shownMode = q.active
+    ? q.active.full
+      ? "full"
+      : q.active.since
+        ? "since"
+        : "incremental"
+    : mode;
+  const runs = q.active
+    ? [q.active, ...d.runs.filter((run) => run.id !== q.active?.id)].slice(
+        0,
+        10,
+      )
+    : d.runs;
   return (
     <div className="pl">
       <div className="heading">
@@ -94,28 +166,36 @@ export function Pipeline({ p, params }: Screen) {
         <div className="pl-controls">
           <button
             aria-label={localize("刷新状态", "Refresh status")}
-            onClick={q.retry}
+            onClick={() => {
+              w.clearError();
+              load();
+            }}
+            disabled={w.busy || q.checking}
           >
             <RefreshCw />
           </button>
           <select
             aria-label={localize("运行模式", "Run mode")}
-            value={mode}
+            disabled={w.busy || busy}
+            value={shownMode}
             onChange={(e) => pick(e.target.value)}
           >
             <option value="incremental">
-              {localize("增量更新", "Incremental")}
+              {pub
+                ? localize("增量更新", "Incremental")
+                : localize("首次全量构建", "First full build")}
             </option>
             <option value="full">{localize("全量重建", "Full rebuild")}</option>
             <option value="since">
               {localize("按日期补跑", "Backfill by date")}
             </option>
           </select>
-          {mode === "since" && (
+          {shownMode === "since" && (
             <input
               aria-label={localize("补跑起始日", "Backfill from")}
               type="date"
-              value={since}
+              disabled={w.busy || busy}
+              value={q.active?.since ?? since}
               onChange={(e) => start(e.target.value)}
             />
           )}
@@ -123,26 +203,35 @@ export function Pipeline({ p, params }: Screen) {
             className="primary"
             disabled={
               !d.enabled ||
-              !!busy ||
+              busy ||
+              q.checking ||
+              !!q.error ||
               w.busy ||
               !!p.archived_at ||
               (mode === "since" && !since)
             }
-            onClick={() =>
-              w.send(
-                root,
-                {
-                  full: mode === "full",
-                  since: mode === "since" ? since : null,
-                },
-                q.retry,
-              )
-            }
+            onClick={() => {
+              const body = {
+                full: mode === "full",
+                since: mode === "since" ? since : null,
+              };
+              submitted.current = {
+                known: new Set(d.runs.map((r) => r.id)),
+                version,
+                full: body.full || (!body.since && !pub),
+                since: body.since,
+              };
+              void w.send<Schema["Build"]>(root, body, load);
+            }}
           >
             <Play />
-            {busy
-              ? localize("运行中…", "Running…")
-              : localize("运行管道", "Run pipeline")}
+            {q.active?.status === "queued"
+              ? localize("排队中…", "Queued…")
+              : busy
+                ? localize("运行中…", "Running…")
+                : w.busy
+                  ? localize("提交中…", "Submitting…")
+                  : localize("运行管道", "Run pipeline")}
           </button>
         </div>
       </div>
@@ -155,36 +244,64 @@ export function Pipeline({ p, params }: Screen) {
           )}
         </p>
       )}
-      {busy && (
-        <div className="pl-notice" role="status">
+      {q.error && (
+        <div className="pl-notice warn" role="alert">
           {localize(
-            "正在核对账本、构建 dbt 模型并运行本地 Snowflake SQL。完成前保留上一版结果。",
-            "Checking the ledger, building dbt models and running Snowflake SQL locally. Previous results stay visible until completion.",
+            "暂时无法刷新状态。保留上次读取的结果，正在自动重连。请勿重复提交。",
+            "Status unavailable. Showing the last snapshot while reconnecting. No need to resubmit.",
           )}
         </div>
       )}
-      {latest?.status === "failed" && (
+      {busy && (
+        <div className="pl-notice" role="status">
+          {q.active?.status === "queued"
+            ? localize(
+                "任务已排队，等待后台领取。可以离开页面，稍后回来查看。",
+                "Job queued. Waiting for a worker. You can leave this page and return later.",
+              )
+            : localize(
+                "后台正在核对账本并构建报表。完成前保留上一版结果。",
+                "Running ledger checks and building the report. Previous results stay visible until completion.",
+              )}
+        </div>
+      )}
+      {!busy && latest?.status === "failed" && (
         <div role="alert" className="pl-notice warn">
-          {reasons[latest.error || ""] || latest.error}
-          {localize("。本次未发布。", ". No report published.")}{" "}
+          {failure(latest.error)}{" "}
+          {localize("本次未发布。", "No new report published.")}{" "}
           <a href={route(p.id, "quality")}>
             {localize("检查账本", "Check ledger")}
           </a>
         </div>
       )}
-      {r && pub ? (
+      {r && pub && !r.days.length ? (
+        <div role="alert" className="pl-notice warn">
+          {localize(
+            "这份报表缺少每日记录，请全量重建。",
+            "This report has no daily rows. Run a full rebuild.",
+          )}
+        </div>
+      ) : r && pub ? (
         <>
           <div className="pl-banner">
             <div>
               <div className="pl-check">
-                <CircleCheck />{" "}
-                {pub.version === p.data_version
-                  ? localize("已与当前账本核对", "Matched current ledger")
-                  : localize(
-                      "旧版结果 · 请重新运行",
-                      "Stale report · Run again",
-                    )}{" "}
+                {!stale && !q.error && <CircleCheck />}{" "}
+                {q.error
+                  ? localize(
+                      "上次读取的报表 · 状态待确认",
+                      "Last report · Status unconfirmed",
+                    )
+                  : !stale
+                    ? localize("已与当前账本核对", "Matched current ledger")
+                    : localize(
+                        "旧版结果 · 请重新运行",
+                        "Stale report · Run again",
+                      )}{" "}
                 · v{pub.version}
+                {stale &&
+                  !q.error &&
+                  localize(" · 当前账本 v", " · Ledger v") + version}
               </div>
               <h2>{usd(r.net)}</h2>
               <p>
@@ -201,7 +318,13 @@ export function Pipeline({ p, params }: Screen) {
             <div className="pl-numbers">
               {[
                 [r.total.toLocaleString("en-US"), localize("成交", "Fills")],
-                [r.positions.length, localize("标的", "Symbol")],
+                [
+                  r.positions.length,
+                  localize(
+                    "标的",
+                    r.positions.length === 1 ? "Symbol" : "Symbols",
+                  ),
+                ],
                 [r.days.length, localize("成交日", "Trading days")],
                 [r.activity.length, localize("标的日记录", "Symbol-days")],
               ].map(([n, k]) => (
@@ -246,7 +369,12 @@ export function Pipeline({ p, params }: Screen) {
                   title: localize("账本对照", "Ledger comparison"),
                   sub:
                     r.positions.length +
-                    localize(" 个标的 · 0 差异", "  symbols · 0 differences"),
+                    localize(
+                      " 个标的 · 0 差异",
+                      r.positions.length === 1
+                        ? " symbol · 0 differences"
+                        : " symbols · 0 differences",
+                    ),
                   ms: r.times.ledger,
                 },
                 {
@@ -351,7 +479,7 @@ export function Pipeline({ p, params }: Screen) {
           {!day && <Curve key={pub.id} r={r} pid={p.id} />}
           <Positions r={r} pid={p.id} />
         </>
-      ) : (
+      ) : busy ? null : (
         <section className="pl-section">
           <h2>{localize("建立第一份报表", "Create your first report")}</h2>
           <p>
@@ -384,7 +512,7 @@ export function Pipeline({ p, params }: Screen) {
               </tr>
             </thead>
             <tbody>
-              {d.runs.map((b) => (
+              {runs.map((b) => (
                 <tr key={b.id}>
                   <td>{asDate(b.created_at, true)}</td>
                   <td>
@@ -396,7 +524,7 @@ export function Pipeline({ p, params }: Screen) {
                   </td>
                   <td>v{b.version}</td>
                   <td className={b.error ? "pl-neg" : "pl-pos"}>
-                    {states[b.status] || b.status} {b.error}
+                    {states[b.status] || b.status} {b.error && failure(b.error)}
                   </td>
                   <td>{b.ms ? (b.ms / 1000).toFixed(1) + " s" : "—"}</td>
                   <td>{b.checksum?.slice(0, 12) || "—"}</td>
@@ -415,9 +543,13 @@ export function Pipeline({ p, params }: Screen) {
           {localize(" 次", "  times")}
         </p>
         <small>
-          {localize("组合全部任务 · 进行中 ", "Active portfolio jobs  ")}
-          {d.queued}
-          {localize(" · 历史失败 ", " · Past failures ")}
+          {!busy && !q.error && (
+            <>
+              {localize("组合全部任务 · 进行中 ", "Active portfolio jobs  ")}
+              {d.queued} ·{" "}
+            </>
+          )}
+          {localize("历史失败 ", "Past failures ")}
           {d.failed}
           {localize(" · 最近估值日", " · Latest valuation")}{" "}
           {d.quote_day || localize("暂无", "None")}

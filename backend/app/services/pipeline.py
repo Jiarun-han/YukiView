@@ -1,6 +1,7 @@
 """Freeze a read-only portfolio view. Only a completed, current job can be published."""
 
 import json
+import logging
 import os
 import subprocess
 import time
@@ -11,8 +12,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, select, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy.schema import DropSchema
 
 from app.domain.csv_import import NY
 from app.models import Ledger, Portfolio
@@ -138,7 +140,19 @@ def load(engine: Engine, pid: UUID, lid: UUID, request: Data, now: datetime) -> 
         return dict(snap=snap, previous=prev, force=request.get("since"))
 
 
-def compute(engine: Engine, pid: UUID, lid: UUID, request: Data, now: datetime) -> Data:
+def discard(db: Session, candidate: UUID) -> None:
+    """Only this attempt's server-generated staging name, never a returned or prior schema."""
+    try:
+        with db.begin_nested():
+            db.execute(DropSchema("wh_" + candidate.hex, cascade=True, if_exists=True))
+    except SQLAlchemyError as exc:
+        # Keep the original job failure visible if cleanup itself is unavailable.
+        logging.getLogger(__name__).warning("Candidate cleanup failed: %s", type(exc).__name__)
+
+
+def compute(
+    engine: Engine, pid: UUID, lid: UUID, request: Data, now: datetime, candidate: UUID
+) -> Data:
     if not PYTHON.is_file():
         raise Blocked("analytics_missing")
     start = time.monotonic()
@@ -180,6 +194,7 @@ def compute(engine: Engine, pid: UUID, lid: UUID, request: Data, now: datetime) 
         }
     }
     env.update(PYTHONUTF8="1", DBT_SEND_ANONYMOUS_USAGE_STATS="false")
+    input_data["candidate_id"] = candidate.hex
     process = subprocess.run(
         [str(PYTHON), str(ROOT / "orchestration" / "build.py")],
         input=json.dumps(input_data),
@@ -201,23 +216,59 @@ def compute(engine: Engine, pid: UUID, lid: UUID, request: Data, now: datetime) 
     return value
 
 
+def runs(db: Session, ledger: Ledger, target: UUID | None = None) -> list[s.Build]:
+    """History and polling only need metadata. Never load daily rows for every run."""
+    query = select(
+        Job.id,
+        Job.status,
+        Job.payload["version"].as_integer().label("version"),
+        Job.payload["full"].as_boolean().label("full"),
+        Job.payload["since"].as_string().label("since"),
+        Job.error_code.label("error"),
+        Job.created_at,
+        Job.finished_at,
+        Job.payload["ms"].as_integer().label("ms"),
+        Job.payload["result"]["checksum"].as_string().label("checksum"),
+    ).filter_by(**scope(ledger), kind="pipeline")
+    if target is not None:
+        query = query.where(Job.id == target)
+    else:
+        query = query.order_by(
+            Job.status.in_(("running", "queued")).desc(), Job.created_at.desc(), Job.id.desc()
+        ).limit(10)
+    return [s.Build.model_validate(row) for row in db.execute(query).mappings()]
+
+
 def enqueue(db: Session, p: Portfolio, ledger: Ledger, now: datetime, b: s.Launch) -> Job:
+    if b.since and b.full:
+        raise Blocked("conflicting_modes")
+    if b.since and b.since > now.astimezone(NY).date():
+        raise Blocked("future_date")
+    jobs = select(Job.id).filter_by(**scope(ledger), kind="pipeline")
+    full = b.full or (
+        b.since is None and not db.scalar(jobs.where(Job.status == "succeeded").limit(1))
+    )
+    params = {
+        "version": p.data_version,
+        "full": full,
+        "since": b.since.isoformat() if b.since else None,
+    }
+    # The caller locks the portfolio. Identical launches share work, but a different
+    # cutoff, ledger revision or rebuild mode must never be silently accepted.
     active = db.scalar(
         select(Job)
         .filter_by(**scope(ledger), kind="pipeline")
         .where(Job.status.in_(("running", "queued")))
     )
     if active:
+        if any(active.payload.get(k) != v for k, v in params.items()):
+            raise Blocked("pipeline_in_progress")
         return active
-    if b.since and b.full:
-        raise Blocked("conflicting_modes")
-    if b.since and b.since > now.astimezone(NY).date():
-        raise Blocked("future_date")
     job = Job(
         **scope(ledger),
         kind="pipeline",
         dedup_key=str(uuid4()),
-        payload={"version": p.data_version, **b.model_dump(mode="json")},
+        payload=params,
         available_at=now,
         created_at=now,
     )

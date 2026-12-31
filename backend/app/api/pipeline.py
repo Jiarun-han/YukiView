@@ -24,12 +24,6 @@ PATH = "/{portfolio_id}/pipeline"
 @router.get(PATH, operation_id="R50")
 def info(req: Request, db: Db, portfolio_id: UUID) -> Response[s.Pipeline]:
     p, lgr = access(req, db, portfolio_id)
-    jobs = db.scalars(
-        select(Job)
-        .filter_by(**scope(lgr), kind="pipeline")
-        .order_by(Job.created_at.desc(), Job.id.desc())
-        .limit(10)
-    )
     j = pipeline.latest(db, lgr)
     timing = list(req.app.state.requests)
     count = len(timing)
@@ -41,7 +35,7 @@ def info(req: Request, db: Db, portfolio_id: UUID) -> Response[s.Pipeline]:
     return respond(
         req,
         s.Pipeline(
-            runs=[pipeline.show(x) for x in jobs],
+            runs=pipeline.runs(db, lgr),
             published=pipeline.show(j) if j else None,
             report=s.Release.model_validate(j.payload["result"]) if j else None,
             enabled=pipeline.PYTHON.is_file(),
@@ -58,6 +52,15 @@ def info(req: Request, db: Db, portfolio_id: UUID) -> Response[s.Pipeline]:
     )
 
 
+@router.get(PATH + "/runs/{job_id}", operation_id="R69")
+def run_status(req: Request, db: Db, portfolio_id: UUID, job_id: UUID) -> Response[s.Build]:
+    p, ledger = access(req, db, portfolio_id)
+    runs = pipeline.runs(db, ledger, job_id)
+    if not runs:
+        raise Problem(404, "not_found")
+    return respond(req, runs[0], p)
+
+
 @router.post(PATH, operation_id="R51", status_code=202)
 def start(req: Request, db: Db, portfolio_id: UUID, key: Key, body: s.Launch) -> Response[s.Build]:
     def act(now: datetime) -> Response[s.Build]:
@@ -69,7 +72,7 @@ def start(req: Request, db: Db, portfolio_id: UUID, key: Key, body: s.Launch) ->
             if "request_id" not in job.payload:
                 job.payload = {**job.payload, "request_id": str(req.state.rid)}
         except pipeline.Blocked as exc:
-            raise Problem(422, str(exc)) from exc
+            raise Problem(409 if str(exc) == "pipeline_in_progress" else 422, str(exc)) from exc
         return respond(req, pipeline.show(job), p)
 
     return write(req, db, key, body, 202, s.Build, act, portfolio_id)

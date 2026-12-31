@@ -14,7 +14,7 @@ from decimal import Decimal as D
 from fractions import Fraction as F
 from pathlib import Path
 from time import perf_counter
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg2
 from psycopg2.extras import execute_values
@@ -258,7 +258,7 @@ def snow_check(data, models):
         fs.close()
 
 
-def build(snap, previous=None, force=None, interrupt=False):
+def build(snap, previous=None, force=None, interrupt=False, candidate_id=None):
     if os.getenv("PGHOST") != "127.0.0.1" or os.getenv("PGDATABASE") not in (
         "yukiview_dev",
         "yukiview_test",
@@ -266,7 +266,9 @@ def build(snap, previous=None, force=None, interrupt=False):
         "cockpit_test",
     ):
         raise ValueError("local_only")
-    schema = "wh_" + uuid4().hex
+    # The worker assigns a fresh ID per attempt. Standalone checks allocate their own.
+    schema = "wh_" + (UUID(candidate_id) if candidate_id else uuid4()).hex
+    staged = False
     times = {}
     t = perf_counter()
 
@@ -282,6 +284,7 @@ def build(snap, previous=None, force=None, interrupt=False):
     try:
         with conn, conn.cursor() as c:
             info = stage(c, schema, snap, rows, sigs, previous or {}, force)
+        staged = True
         step("stage")
         with tempfile.TemporaryDirectory(prefix="yukiview_") as tmp:
             tests, models = dbt_run(Path(tmp), schema)
@@ -343,8 +346,9 @@ def build(snap, previous=None, force=None, interrupt=False):
         )
     except Exception:
         conn.rollback()
-        with conn, conn.cursor() as c:
-            c.execute(f"drop schema if exists {schema} cascade")
+        if staged:
+            with conn, conn.cursor() as c:
+                c.execute(f"drop schema if exists {schema} cascade")
         raise
     finally:
         conn.close()

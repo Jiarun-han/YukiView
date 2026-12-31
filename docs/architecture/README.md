@@ -64,6 +64,14 @@ Compare the implementation with the [review tests](../../backend/tests/test_trad
 3. **Check.** The [dbt project](../../warehouse/dbt/models) builds seven models. The [daily mart](../../warehouse/dbt/models/mart_portfolio_review.sql) aggregates by portfolio and New York trading day. A [local build process](../../warehouse/orchestration/build.py) cross-checks output with FakeSnow and [monthly ranking SQL](../../warehouse/snowflake/monthly.sql). Both paths share the input. Broker reconciliation remains independent. Hosted Snowflake performance is outside this check.
 4. **Publish.** Verify totals, version and job lease. Retain the previous successful release on failure. The pipeline page keeps the job history. A source change can make an older report stale.
 
+### Following one run
+
+- [Submit](../../backend/app/api/pipeline.py) with `POST /api/v1/portfolios/{portfolio_id}/pipeline` (R51). A 202 response identifies the job. The first default run builds in full. Identical launches for the same ledger revision share an active job. Conflicting active work returns 409. Invalid mode combinations and future backfill dates return 422.
+- The [dispatcher](../../backend/app/job_queue.py) reads committed jobs. Celery passes only a job ID as its business argument. A [worker](../../backend/app/worker.py) obtains a 270-second PostgreSQL lease before running the build. If publication fails or the worker loses its lease, it attempts to remove only its own candidate schema.
+- The [React client](../../web/src/usePipeline.ts) checks `GET …/pipeline/runs/{job_id}` (R69) about every 1.6 seconds during a run. It reads `GET …/pipeline` (R50) after completion. A failed read keeps the last report visible with an unconfirmed status. The client retries reads with backoff and reconciles against R50 after repeated failures. It never automatically resubmits the launch.
+
+[Delivery tests](../../backend/tests/test_pipeline_delivery.py) · [UI tests](../../web/src/Pipeline.test.tsx)
+
 ## Review and regression
 
 ![Evidence workflow from a failed check through human approval, freezing and local replay](evaluation.svg)
